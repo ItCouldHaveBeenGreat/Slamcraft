@@ -6,7 +6,7 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [ROADMAP.md](ROADMAP.md) for p
 
 - Keep one concise, versioned Markdown spec per feature in `specs/`. Link it from the index so future sessions can find it.
 - During planning, capture agreed behavior and mark open decisions. Ask about ambiguities that change the experience or implementation. Commit the agreed spec before implementation, then keep it current as decisions change. Update it with code changes that alter agreed behavior.
-- When you identify a concrete mistake or pitfall, append a short entry to [mistakes.md](mistakes.md). Capture what happened, its effect, and what to check next time. Add evidence when available. Use repeated entries to inform later improvements to skills or project guidance.
+- Record concrete development mistakes and process failures in [mistakes.md](mistakes.md). Examples include a regression introduced without adequate verification, a test that passed without exercising the intended behavior, or a broken deployment. Include the effect and a preventive check. Treat ideas, design tradeoffs, and tuning changes during planning as part of the spec discussion.
 
 ## Implementation
 
