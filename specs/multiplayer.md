@@ -4,9 +4,17 @@
 
 One room contains a shared solar system and up to eight players, including one browser host. Players use the existing Slamcraft site on desktop or mobile. Everyone can aim from Earth. Each player has a room-scoped ID, display name, and distinct color. Probes and trails carry their owner's color. Cameras and aim previews are local. Solo play remains available from the static site.
 
+## Landing and waiting lobby
+
+- The project root opens to a lobby. **Play vs. Bot** starts a fresh game with the existing solo defaults. **Host Multiplayer** creates a room, opens the waiting lobby, and provides a copyable invite link.
+- An invited guest enters a display name and goes to the same waiting lobby. Show player names, colors, and readiness. The solar-system clock and launches start only after the host starts the game.
+- Guests start unready and can toggle **Ready**. Only the host can start, with at least one guest and all guest seats occupied by connected, ready players. **Start Game** is the host's ready signal. If a guest disconnects before start, clear their Ready status and reserve the seat for the existing grace period.
+- The room service checks the start conditions together and changes the room from waiting to started. The host starts one fresh simulation at day zero. Guests enter the game using its authoritative state.
+- A started room rejects new memberships, even with a valid invite. Rejoining uses the existing room session credential and reserved seat. A guest whose seat has expired cannot enter the active game as a new player.
+
 ## Room and network
 
-- The host creates a temporary room and copies its invite link. Anyone holding a valid link can join immediately if the host is online and there is a seat. Forwarding the link grants the same access. No accounts or public room list.
+- The host creates a temporary room and copies its invite link. Anyone holding a valid link can join the waiting lobby if the host is online and there is a seat. Forwarding the link grants the same access. No accounts or public room list.
 - Generate invite tokens with at least 128 bits of cryptographic randomness. The signaling service checks the token, expires it when the room closes, enforces capacity, and issues separate room-scoped session credentials for host and guests. A guest's reconnect credential restores their seat and color during the grace period.
 - The host runs the authoritative simulation and has one WebRTC data connection per guest. Use relay-only ICE with managed TURN and short-lived credentials issued by the signaling service. Signaling exchanges connection details over HTTPS or secure WebSocket. Keep provider credentials on the service. Players do not exchange direct network addresses.
 - Signaling manages room membership and introductions. TURN carries encrypted game traffic. The host validates messages and derives player identity and probe ownership from the associated connection. Bound message sizes and rates, and reject malformed, stale, or duplicate launch commands.
@@ -24,9 +32,10 @@ A guest disconnect leaves their launched probes in flight. Hold their seat for 3
 ## Acceptance checks
 
 - Join from a phone and a desktop browser on different networks. Verify shared orbits, launch ownership and color, impacts, and relay-only connectivity.
-- Fill all eight seats and verify a ninth guest is denied. A forwarded valid link works when there is room. Invalid and expired tokens fail.
+- Fill all eight seats and verify a ninth guest is denied. A forwarded valid link works when there is room in the waiting lobby. Invalid and expired tokens fail. Check that a fresh join fails after start, even when there is space.
 - Hold an aim as Earth moves. Verify the host uses the recorded launch state, release after expiry fails, and replays create no duplicate probes.
 - Reconnect a guest and verify restored identity, color, and world state. Suspend and close the host tab in separate checks.
-- Verify solo play without network services.
+- Verify that only the host can start and that an unready guest blocks start. Confirm the simulation stays at day zero until start and every player enters the same game.
+- Verify that **Play vs. Bot** starts the default solo game without network services.
 
 The signaling service uses JSON over HTTPS and a single in-memory room registry. The managed TURN integration uses Cloudflare Realtime credentials. Configure a deployed signaling origin and TURN key to test the relay across separate networks. The local direct test mode is restricted to loopback.
