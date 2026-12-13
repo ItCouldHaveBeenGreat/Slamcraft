@@ -57,6 +57,45 @@ test('an inactive guest loses their seat and an inactive host closes the room', 
   await assert.rejects(request('join', { invite: host.invite, name: 'Guest' }), { status: 410 });
 });
 
+test('only the host can start with every guest ready, then invites admit no new players', async () => {
+  const { request } = fixture();
+  const host = await request('create', { name: 'Host' });
+  assert.equal(host.phase, 'waiting');
+  await assert.rejects(request('start', {}, host.key), { status: 409 });
+  const first = await request('join', { invite: host.invite, name: 'First' });
+  const second = await request('join', { invite: host.invite, name: 'Second' });
+  await assert.rejects(request('start', {}, first.key), { status: 403 });
+  await assert.rejects(request('ready', { ready: true }, host.key), { status: 403 });
+  await request('ready', { ready: true }, first.key);
+  await assert.rejects(request('start', {}, host.key), { status: 409 });
+  await request('ready', { ready: true }, second.key);
+  await request('ready', { ready: false }, first.key);
+  await assert.rejects(request('start', {}, host.key), { status: 409 });
+  await request('ready', { ready: true }, first.key);
+  assert.deepEqual(await request('start', {}, host.key), { phase: 'started' });
+  await assert.rejects(request('join', { invite: host.invite, name: 'Late' }), { status: 409 });
+  const resumed = await request('reconnect', {}, first.key);
+  assert.equal(resumed.phase, 'started');
+  assert.equal(resumed.player.id, first.player.id);
+  assert.equal(resumed.player.color, first.player.color);
+});
+
+test('a disconnected guest clears ready and reserves their seat until reconnect or expiry', async () => {
+  const { request, clock } = fixture();
+  const host = await request('create', { name: 'Host' });
+  const guest = await request('join', { invite: host.invite, name: 'Guest' });
+  await request('ready', { ready: true }, guest.key);
+  clock(9000);
+  const { players } = await request('poll', {}, host.key);
+  assert.deepEqual(players[1], { ...guest.player, online: false, ready: false });
+  await assert.rejects(request('start', {}, host.key), { status: 409 });
+  const resumed = await request('reconnect', {}, guest.key);
+  assert.equal(resumed.player.ready, false);
+  assert.equal(resumed.player.online, true);
+  await request('ready', { ready: true }, guest.key);
+  assert.deepEqual(await request('start', {}, host.key), { phase: 'started' });
+});
+
 test('the host enforces aim ownership, press-time state, expiry, and exactly one launch', () => {
   const simulation = new SolarSimulation();
   let at = 0;

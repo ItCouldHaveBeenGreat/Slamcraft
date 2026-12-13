@@ -29,6 +29,8 @@ async function describe(peer, type) {
 export function createNetwork(origin, callbacks) {
   let session;
   let active = false;
+  let phase = 'waiting';
+  let startedAt = 0;
   let timer;
   let generation = 0;
   let nextAim = 0;
@@ -65,8 +67,19 @@ export function createNetwork(origin, callbacks) {
     link?.peer?.close();
   }
 
+  function setPhase(next) {
+    if (next !== 'started' || phase === next) return;
+    phase = next;
+    startedAt = performance.now();
+    callbacks.begin(session.player.host ? 'host' : 'guest');
+  }
+
+  const connected = link => link?.channel?.readyState === 'open' &&
+    link.peer?.connectionState === 'connected';
+
   function end(reason) {
     active = false;
+    phase = 'waiting';
     generation++;
     clearTimeout(timer);
     for (const link of peers.values()) closeLink(link);
@@ -84,6 +97,12 @@ export function createNetwork(origin, callbacks) {
 
   function attach(link, channel) {
     link.channel = channel;
+    channel.onopen = () => callbacks.connection();
+    channel.onclose = () => {
+      if (!active || session.player.host || hostLink !== link) return;
+      callbacks.connection();
+      if (phase === 'waiting') api('ready', { ready: false }).catch(() => {});
+    };
     channel.onmessage = event => {
       if (!active || link.peer.connectionState === 'closed' ||
           typeof event.data !== 'string' || event.data.length > 24_576) return;
@@ -91,6 +110,7 @@ export function createNetwork(origin, callbacks) {
       try { message = JSON.parse(event.data); } catch { return; }
       if (!message || typeof message !== 'object') return;
       if (session.player.host) {
+        if (phase !== 'started') return;
         if (performance.now() - link.windowStart > 1000) {
           link.windowStart = performance.now();
           link.count = 0;
@@ -107,7 +127,7 @@ export function createNetwork(origin, callbacks) {
         if (message.final) {
           lastState = performance.now();
           callbacks.state(parts.day, parts.shots, parts.economy);
-          callbacks.status('Connected to host');
+          if (phase === 'started') callbacks.status('Connected to host');
           parts = null;
         }
       } else if (message.type === 'aim-accepted') {
@@ -173,8 +193,10 @@ export function createNetwork(origin, callbacks) {
 
   async function syncGuest(signals, epoch) {
     const timestamp = performance.now();
-    if (hostLink && ((!lastState && timestamp - hostLink.started > 15000) ||
-        (lastState && timestamp - lastState > 5000)) && timestamp - lastRetry > 10000) {
+    const waitingForLink = hostLink && !connected(hostLink) && timestamp - hostLink.started > 15000;
+    const staleGame = phase === 'started' && (lastState ? timestamp - lastState > 5000
+      : hostLink && timestamp - Math.max(startedAt, hostLink.started) > 15000);
+    if ((waitingForLink || staleGame) && timestamp - lastRetry > 10000) {
       callbacks.status('Host disconnected. Reconnecting…');
       lastRetry = timestamp;
       const { player } = await api('reconnect');
@@ -183,6 +205,7 @@ export function createNetwork(origin, callbacks) {
       closeLink(hostLink);
       hostLink = null;
       lastState = 0;
+      callbacks.connection();
       return;
     }
     const offer = signals.find(signal => signal.generation === session.player.generation);
@@ -207,8 +230,9 @@ export function createNetwork(origin, callbacks) {
 
   async function poll(epoch) {
     try {
-      const { players, signals } = await api('poll');
+      const { players, signals, phase: next } = await api('poll');
       if (epoch !== generation) return;
+      setPhase(next);
       callbacks.players(players);
       if (session.player.host) await syncHost(players, signals, epoch);
       else await syncGuest(signals, epoch);
@@ -226,7 +250,11 @@ export function createNetwork(origin, callbacks) {
       // Release the seat if TURN credentials cannot be issued.
       session = saved ?? await api(action, body);
       try {
-        if (saved) ({ player: session.player } = await api('reconnect'));
+        if (saved) {
+          const resumed = await api('reconnect');
+          session.player = resumed.player;
+          session.phase = resumed.phase;
+        }
         rtc = api('ice');
         await rtc;
       } catch (error) {
@@ -238,6 +266,7 @@ export function createNetwork(origin, callbacks) {
       active = true;
       lastRetry = -Infinity;
       callbacks.started(session);
+      setPhase(session.phase);
       poll(++generation);
       return session;
     },
@@ -247,8 +276,20 @@ export function createNetwork(origin, callbacks) {
       end();
     },
     get canLaunch() {
-      return active && (session.player.host || (hostLink?.channel?.readyState === 'open' &&
+      return active && phase === 'started' && (session.player.host || (hostLink?.channel?.readyState === 'open' &&
         lastState && performance.now() - lastState < 3000));
+    },
+    connected(id) {
+      return !!connected(id ? peers.get(id) : hostLink);
+    },
+    setReady(ready) {
+      if (!connected(hostLink)) throw Error('Wait for the host connection.');
+      return api('ready', { ready });
+    },
+    async begin() {
+      const epoch = generation;
+      const result = await api('start');
+      if (epoch === generation) setPhase(result.phase);
     },
     input(type, data = {}) {
       const message = { ...data, type };

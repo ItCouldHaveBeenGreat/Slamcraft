@@ -13,6 +13,36 @@
 [hidden] { display: none !important; }
 body { margin: 0; }
 
+.landing {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 42%, #172841 0%, #101826 42%, #090d16 76%);
+}
+.landing-options { width: min(100%, 440px); }
+.landing h1 { margin: 0 0 28px; font-size: clamp(52px, 12vw, 80px); letter-spacing: -.085em; line-height: .95; }
+.landing-actions { display: grid; gap: 10px; }
+.landing-actions button {
+  min-height: 53px;
+  text-align: left;
+  padding: 0 17px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+  color: inherit;
+  font: 650 15px system-ui, sans-serif;
+  cursor: pointer;
+}
+.landing-actions button:first-child { color: #09141c; background: var(--accent); border-color: var(--accent); }
+.landing-actions button:hover { filter: brightness(1.12); }
+.landing-actions button:disabled { opacity: .55; cursor: default; }
+.landing-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lobby-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#room-start:not(:disabled), #room-ready[aria-pressed="true"] { color: #09141c; background: var(--accent); }
+#room-players .ready-status { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+
 .app {
   position: relative;
   height: 100vh;

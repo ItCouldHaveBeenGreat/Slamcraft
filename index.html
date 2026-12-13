@@ -5,11 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d16">
   <title>Slamcraft — Solar System</title>
-  <link rel="stylesheet" href="./solar/style.css?v=resources1">
-  <script type="module" src="./solar/app.mjs?v=bothome1"></script>
+  <link rel="stylesheet" href="./solar/style.css?v=lobby1">
+  <script type="module" src="./solar/app.mjs?v=lobby1"></script>
 </head>
 <body>
-  <main class="app">
+  <main id="landing" class="landing">
+    <section class="landing-options" aria-labelledby="landing-title">
+      <h1 id="landing-title">Slamcraft</h1>
+      <div class="landing-actions">
+        <button id="solo-game" type="button" disabled>Play vs. Bot</button>
+        <button id="host-game" type="button" disabled>Host Multiplayer</button>
+      </div>
+    </section>
+  </main>
+  <main id="game-app" class="app" hidden>
     <canvas id="map" tabindex="0" aria-label="Solar system map, centered on the inner planets"
       aria-describedby="instructions"></canvas>
 
@@ -23,7 +32,7 @@
         </dl>
       </section>
       <div class="header-actions">
-        <button id="room-open" type="button">Multiplayer</button>
+        <button id="room-open" type="button">Lobby</button>
         <button id="bot-toggle" type="button" aria-pressed="false">Add bot</button>
       </div>
       <p id="room-summary" role="status" hidden></p>
@@ -63,8 +72,8 @@
   </main>
   <dialog id="multiplayer" aria-labelledby="room-title">
     <div class="room-heading">
-      <h2 id="room-title">Multiplayer</h2>
-      <button id="room-close" type="button" aria-label="Close multiplayer">×</button>
+      <h2 id="room-title">Multiplayer lobby</h2>
+      <button id="room-close" type="button" aria-label="Close lobby">×</button>
     </div>
     <form id="room-setup">
       <label for="player-name">Display name</label>
@@ -81,7 +90,11 @@
         </div>
       </div>
       <ul id="room-players" aria-label="Players"></ul>
-      <button id="room-leave" type="button">Leave room</button>
+      <div class="lobby-actions">
+        <button id="room-ready" type="button" aria-pressed="false" hidden>Ready</button>
+        <button id="room-start" type="button" hidden>Start Game</button>
+        <button id="room-leave" type="button">Leave room</button>
+      </div>
     </section>
     <p id="room-error" role="status"></p>
   </dialog>

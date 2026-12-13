@@ -2,21 +2,21 @@ import { bodies } from './orbits.mjs?v=slow1';
 import { SolarSimulation, launchState } from './simulation.mjs?v=slow1';
 import { SolarMap } from './map.mjs?v=slow1';
 import { roomAuthority } from './room-authority.mjs?v=bothome1';
-import { roomsUI } from './room-ui.mjs?v=boost1';
+import { roomsUI } from './room-ui.mjs?v=lobby1';
 import { BoostEconomy, launchCost, minStrength, soloStartingBoost } from './boost.mjs?v=bothome1';
 import { botPlayer, createBot, pickBotHome } from './playtest-bot.mjs?v=bothome1';
 import { resourcePanels } from './resource-panels.mjs?v=resources1';
 
 const get = id => document.getElementById(id);
+const landing = get('landing');
+const gameApp = get('game-app');
 const canvas = get('map');
 const map = new SolarMap(canvas);
 const simulation = new SolarSimulation();
 const soloPlayer = { id: 'solo', name: 'You', color: '#7fe9e1' };
 let economy = new BoostEconomy();
-economy.join(soloPlayer, soloStartingBoost);
-economy.capture('earth', soloPlayer.id);
 let authority = roomAuthority(simulation, economy);
-let roomMode = 'solo';
+let roomMode = 'lobby';
 let walletId = soloPlayer.id;
 let remoteEconomy = null;
 let bot = null;
@@ -114,6 +114,17 @@ botToggle.addEventListener('click', () => {
   if (roomMode === 'solo') toggleBot(!bot);
 });
 
+function showGame(visible) {
+  gameApp.hidden = !visible;
+  landing.hidden = visible;
+  if (visible) {
+    map.resize();
+    map.fit(false);
+    fullSystem = false;
+    systemButton.textContent = 'Full system';
+  }
+}
+
 const network = roomsUI({
   started(mode, player) {
     roomMode = mode;
@@ -121,31 +132,39 @@ const network = roomsUI({
     pointers.clear();
     botToggle.hidden = mode !== 'solo';
     if (mode === 'ended') return;
+    showGame(mode === 'solo');
     toggleBot(false);
     walletId = player?.id ?? soloPlayer.id;
     remoteEconomy = null;
     simulation.sync(settings.startDay, []);
     simulation.nextId = 1;
     economy = new BoostEconomy();
-    if (mode === 'host') economy.join(player);
+    if (mode === 'waiting-host') economy.join(player);
     if (mode === 'solo') {
       economy.join(soloPlayer, soloStartingBoost);
       economy.capture('earth', walletId);
     }
     authority = roomAuthority(simulation, economy);
     pendingDays = 0;
+    dayReadout.textContent = '0.0';
+    flightCount.textContent = '0';
     view.trails.clear();
     view.effects = [];
     view.ownership = {};
     lastEvent.hidden = true;
     if (mode === 'solo') toggleBot(true);
   },
+  begin(mode) {
+    roomMode = mode;
+    lastFrame = performance.now();
+    showGame(true);
+  },
   input(player, message) {
     const result = playerInput(player, message);
     return result?.type === 'launched' ? null : result;
   },
   players(players) {
-    if (roomMode === 'host') economy.retain(players);
+    if (roomMode === 'host' || roomMode === 'waiting-host') economy.retain(players);
   },
   forget: id => authority.forget(id),
   state(day, shots, balances) {
@@ -323,6 +342,11 @@ function advance(now) {
 }
 
 function frame(now) {
+  if (gameApp.hidden) {
+    lastFrame = now;
+    requestAnimationFrame(frame);
+    return;
+  }
   if (roomMode === 'solo' || (roomMode === 'host' && !document.hidden)) {
     pendingDays += Math.max(0, Math.min(.2, (now - lastFrame) / 1000)) * daysPerSecond;
     advance(now);
@@ -355,5 +379,4 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-toggleBot(true);
 requestAnimationFrame(frame);
