@@ -11,8 +11,8 @@ const fullTurn = 2 * Math.PI;
 const rows = [
   // id, label, a (AU), e, longitude, perihelion, longitude/century, GM (km³/s²),
   // physical radius (km), gameplay hit radius (AU), map radius (CSS px), color
-  ['sun', 'Sun', 0, 0, 0, 0, 0, 132712440042, 695700, .034, 28, '#ffce75'],
-  ['mercury', 'Mercury', .38709927, .20563593, 252.25032350, 77.45779628, 149472.67411175, 22032, 2440, .014, 4.5, '#bca99a'],
+  ['sun', 'Sun', 0, 0, 0, 0, 0, 132712440042, 695700, .10, 0, '#ffce75'],
+  ['mercury', 'Mercury', .38709927, .20563593, 252.25032350, 77.45779628, 149472.67411175, 22032, 2440, .014, 6.5, '#bca99a'],
   ['venus', 'Venus', .72333566, .00677672, 181.97909950, 131.60246718, 58517.81538729, 324859, 6052, .019, 6.5, '#e6b882'],
   ['earth', 'Earth', 1.00000261, .01671123, 100.46457166, 102.93768193, 35999.37244981, 398600, 6371, .021, 8, '#68c9ff'],
   ['mars', 'Mars', 1.52371034, .09339410, -4.55343205, -23.94362959, 19140.30268499, 42828, 3390, .025, 7, '#f38a69'],
@@ -23,19 +23,32 @@ const rows = [
   ['pluto', 'Pluto', 39.482, .2488, 238.929, 224.068, 145.312, 870, 1188, .015, 4, '#d0bbaa'],
 ];
 
+// Keep the Earth-to-Mars corridor at its original scale. Compress more
+// distant orbits smoothly toward a finite outer limit.
+const marsAxis = rows.find(([id]) => id === 'mars')[2];
+function gameAxis(id, axis) {
+  if (id === 'mercury') return .49;
+  const beyondMars = Math.max(0, axis - marsAxis);
+  return axis - beyondMars + beyondMars / (1 + beyondMars / 10);
+}
+
 export const bodies = rows.map(([
   id, label, axis, e, longitude, perihelion, rate, gm,
   radiusKm, hitRadius, mapRadius, color,
-]) => ({
-  id, label, axis, e, hitRadius, mapRadius, color,
-  meanAnomaly: (longitude - perihelion) * radians,
-  meanMotion: rate * radians / 36525,
-  cosPerihelion: Math.cos(perihelion * radians),
-  sinPerihelion: Math.sin(perihelion * radians),
-  minorRatio: Math.sqrt(1 - e ** 2),
-  mu: gm * gmToAuDays,
-  radiusSquared: (radiusKm / auKm) ** 2,
-}));
+]) => {
+  const scaledAxis = gameAxis(id, axis);
+  const motionScale = axis ? (axis / scaledAxis) ** 1.5 : 1;
+  return {
+    id, label, axis: scaledAxis, e, hitRadius, mapRadius, color,
+    meanAnomaly: (longitude - perihelion) * radians,
+    meanMotion: rate * radians / 36525 * motionScale,
+    cosPerihelion: Math.cos(perihelion * radians),
+    sinPerihelion: Math.sin(perihelion * radians),
+    minorRatio: Math.sqrt(1 - e ** 2),
+    mu: gm * gmToAuDays,
+    radiusSquared: (radiusKm / auKm) ** 2,
+  };
+});
 
 function rotate(body, x, y) {
   return {

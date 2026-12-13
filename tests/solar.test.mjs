@@ -59,7 +59,7 @@ test('nearby planetary gravity changes the velocity of a probe passing Jupiter',
   }, positiveX, 0);
   assert.deepEqual(simulation.step(), []);
   // At this distance the Sun alone cannot produce this impulse in one tick.
-  const solarImpulseBound = bodies[0].mu / 4.9 ** 2 * defaults.tickDays;
+  const solarImpulseBound = bodies[0].mu / (Math.hypot(jupiter.position.x, jupiter.position.y) - .2) ** 2 * defaults.tickDays;
   assert.ok(shot.velocity.x < -2 * solarImpulseBound);
 });
 
@@ -91,4 +91,18 @@ test('lifetime expiry removes only the affected probe at the configured instant'
   assert.equal(event?.day, .4);
   assert.equal(event?.shotId, early.id);
   assert.deepEqual(simulation.shots.map(shot => shot.id), [late.id]);
+});
+
+test('a fast probe crossing the visible solar disk collides with the Sun', () => {
+  const simulation = new SolarSimulation();
+  const sun = bodies[0];
+  simulation.launch({
+    bodyId: 'earth',
+    position: { x: -.2, y: sun.hitRadius * .8 },
+    velocity: { x: 4, y: 0 },
+  }, positiveX, 0);
+  const [event] = simulation.step();
+  assert.equal(event?.body.id, 'sun');
+  assert.ok(Math.abs(Math.hypot(event.position.x, event.position.y)
+    - sun.hitRadius - defaults.projectileRadius) < 1e-9);
 });

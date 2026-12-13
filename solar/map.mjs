@@ -2,6 +2,7 @@ import { bodies, orbitPoint } from './orbits.mjs';
 
 const accent = '#8de9e1';
 const earthIndex = bodies.findIndex(body => body.id === 'earth');
+const outerDiameter = 2.25 * Math.max(...bodies.map(body => body.axis * (1 + body.e)));
 const orbitPaths = bodies.map(body => Array.from({ length: 181 },
   (_, index) => orbitPoint(body, index * Math.PI / 90)));
 const stars = Array.from({ length: 240 }, (_, i) => ({
@@ -50,7 +51,7 @@ export class SolarMap {
 
   fit(outer) {
     this.center = { x: 0, y: 0 };
-    this.scale = Math.max(.8, Math.min(this.width, this.height) / (outer ? 113 : 4.4));
+    this.scale = Math.max(.8, Math.min(this.width, this.height) / (outer ? outerDiameter : 4.4));
   }
 
   centerOn(position) {
@@ -130,7 +131,7 @@ export class SolarMap {
     const onScreen = [];
     for (const [index, body] of bodies.entries()) {
       const { x, y } = this.screen(states[index].position);
-      const radius = body.mapRadius;
+      const radius = body.id === 'sun' ? body.hitRadius * this.scale : body.mapRadius;
       if (x < -radius || x > this.width + radius || y < -radius || y > this.height + radius) continue;
       if (body.id === 'sun') {
         const glow = ctx.createRadialGradient(x, y, radius * .6, x, y, radius * 2.6);
@@ -151,11 +152,11 @@ export class SolarMap {
         ctx.strokeStyle = '#e0c998ae';
         ctx.stroke();
       }
-      onScreen.push({ body, x, y });
+      onScreen.push({ body, radius, x, y });
     }
-    for (const { body, x, y } of onScreen) {
+    for (const { body, radius, x, y } of onScreen) {
       ctx.font = (body.id === 'earth' ? '600 ' : '') + '12px system-ui';
-      const left = x + body.mapRadius + (body.id === 'earth' ? 10 : 6);
+      const left = x + radius + (body.id === 'earth' ? 10 : 6);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#090d16';
       ctx.strokeText(body.label, left, y + 4);

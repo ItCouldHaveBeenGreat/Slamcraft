@@ -7,3 +7,7 @@ Use a dated heading with a short title. Describe what happened, its effect, and 
 ## 2026-12-12 — An arbitrary flyby assertion rejected valid motion
 
 The first Jupiter flyby test used an impulse threshold without deriving it from the fixture. It failed even though the simulated probe was measurably deflected by Jupiter. The test now compares the measured deflection with an upper bound on what the Sun alone could produce during the tested tick. Derive numerical assertions from the fixture and the behavior the test needs to distinguish.
+
+## 2026-12-12 — The solar disk and collision boundary disagreed
+
+The Sun kept a fixed screen radius while collision checks used a radius in world coordinates. At low zoom, a shot could cross the visible disk without hitting. Draw collision-critical boundaries from the same world radius used by collision checks, and verify fast crossings as well as changes in zoom.

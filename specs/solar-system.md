@@ -8,7 +8,7 @@ One local player starts with an authorized launch site on Earth. Model a player'
 
 ## World and camera
 
-- Use real solar-system orbital motion, distances, and masses as the baseline. Gravity assists are possible. Run the simulation at an accelerated rate and tune it against the flight benchmark below.
+- Use real solar-system masses and orbits as the baseline. Move Mercury outward and compress orbital distances beyond Mars, adjusting orbital periods to the new distances. Preserve the Earth-to-Mars orbital scale. Gravity assists are possible. Run the simulation at an accelerated rate and tune it against the flight benchmark below.
 - Keep gravity, collision size, and display size independent. Planetary hit radii are larger than their real radii. Compress displayed sizes so Mercury remains a visible circle, Jupiter appears larger, and the Sun is largest. As a rough visual reference, Jupiter can appear three times Mercury's diameter and the Sun twice Jupiter's.
 - The camera stays where the player puts it. Drag the map to pan, and use pinch or the mouse wheel to zoom. On an authorized launch site, a press and drag aims instead. If a second finger joins while aiming, cancel the shot and use the gesture for navigation.
 
