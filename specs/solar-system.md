@@ -1,0 +1,37 @@
+# Solar system prototype
+
+## Scope
+
+Slamcraft opens to a top-down solar system where a player can launch projectiles with a slingshot gesture and watch them curve under gravity. It runs entirely in the browser at the existing GitHub Pages project root. If the spaceship builder is easy to preserve, make it available by direct URL at the project-relative `spaceship/` route. The solar system has no link to it.
+
+One local player starts with an authorized launch site on Earth. Model a player's launch access as a collection of sites. Future players may have access to several bases. Multiplayer networking and base building are outside the prototype.
+
+## World and camera
+
+- Use real solar-system orbital motion, distances, and masses as the baseline. Gravity assists are possible. Run the simulation at an accelerated rate and tune it against the flight benchmark below.
+- Keep gravity, collision size, and display size independent. Planetary hit radii are larger than their real radii. Compress displayed sizes so Mercury remains a visible circle, Jupiter appears larger, and the Sun is largest. As a rough visual reference, Jupiter can appear three times Mercury's diameter and the Sun twice Jupiter's.
+- The camera stays where the player puts it. Drag the map to pan, and use pinch or the mouse wheel to zoom. On an authorized launch site, a press and drag aims instead. If a second finger joins while aiming, cancel the shot and use the gesture for navigation.
+
+## Aim and launch
+
+1. Press an authorized launch site, pull back by dragging, and release to fire. Use the same gesture for touch and mouse.
+2. On press, snapshot the launch site's position and orbital velocity in simulation coordinates. The snapshot stays fixed while the planets continue to move. On release, start from the captured position with the captured velocity plus the velocity imparted by the pull. The projectile experiences gravity from the bodies at their current positions throughout flight.
+3. Launch opposite the pull. Longer pulls increase launch speed up to a configurable maximum. Show pullback visually and report strength in fictional thrust units. Shake the aiming indicator once strength reaches 90% of maximum.
+4. Preview the first 20 simulation ticks of the trajectory by default. Calculate what would happen if the player released now, using the same starting state and physics as a live shot. Update the preview as the aim or the planets move. The preview horizon is configurable per player for future upgrades.
+5. Cancel a held aim when the configurable timer expires. Start with 15 real seconds. A new press takes a fresh snapshot from the launch site's current position and velocity.
+
+## Flight and impact
+
+- Players can keep launching while earlier projectiles are in flight. There is no initial limit on shot count or concurrent flights. The maximum launch speed limits what the gesture adds. There is no separate in-flight speed cap or speed-of-light mechanic.
+- A hit on the Sun, a planet, or another collidable object removes the projectile and shows a poof at the impact point. A brief screen shake is optional. Damage, scoring, and other impact effects are open. Allow a projectile to exit its launch body's expanded hit radius before checking it against that body, so it can depart and still hit that body on a later pass.
+- A projectile expires after a configurable lifetime, initially one simulated year. On expiry, remove it and show a poof at its current position.
+- Keep maximum launch speed, preview horizon, projectile lifetime, and projectile collision radius independently configurable. Include projectile radius in collision checks so larger projectiles can hit more easily. The simulation rate, hold timeout, and body sizes are also tunable.
+
+## Prototype checks
+
+- Establish a repeatable Earth-to-Mars case with a recorded starting orbital state and direction. A maximum-power shot should hit Mars within 10 real seconds of release at the default simulation rate. Tune the rate and launch speed together. This is a pacing benchmark.
+- Hold an aim as Earth moves. Verify that the launch position and inherited velocity stay fixed. Verify that the preview updates with moving bodies and matches the start of a shot released from the same simulation state.
+- Check that aiming, panning, and zooming work with touch and mouse. A pinch or aim timeout cancels without firing. Moving the camera during flight leaves the shot in flight.
+- Launch a second shot while the first is in flight. Verify that collisions and lifetime expiry remove the appropriate projectiles and place the poof correctly.
+
+The simulation rate, launch speed, and size scales will be tuned during implementation. The orbital data and numerical method are implementation choices subject to the flight and preview checks above.
