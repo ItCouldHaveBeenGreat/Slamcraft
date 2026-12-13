@@ -1,6 +1,14 @@
 # Development guidance
 
-Read PROJECT_CONTEXT.md and ROADMAP.md before making changes.
+Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [ROADMAP.md](ROADMAP.md) for project background. Read the relevant [spec](specs/README.md) and scan [mistakes.md](mistakes.md) before changing the project.
+
+## Specs and mistakes
+
+- Keep one concise, versioned Markdown spec per feature in `specs/`. Link it from the index so future sessions can find it.
+- During planning, capture agreed behavior and mark open decisions. Ask about ambiguities that change the experience or implementation. Commit the agreed spec before implementation, then keep it current as decisions change. Update it with code changes that alter agreed behavior.
+- When you identify a concrete mistake or pitfall, append a short entry to [mistakes.md](mistakes.md). Capture what happened, its effect, and what to check next time. Add evidence when available. Use repeated entries to inform later improvements to skills or project guidance.
+
+## Implementation
 
 - Prioritize a usable mechanics sandbox over production architecture or visual polish.
 - Use browser JavaScript and static hosting; no backend or mandatory local server for the user. Keep dependencies minimal. Preserve GitHub Pages compatibility, including repository-relative paths.
@@ -10,4 +18,4 @@ Read PROJECT_CONTEXT.md and ROADMAP.md before making changes.
 - Prioritize phone usability. Distinguish taps from drags/pinches; provide explicit touch-accessible selection, movement and rotation controls; do not require keyboard modifiers.
 - Inspect and test the existing HTML before assuming reported features work. Preserve existing layouts/save format where practical; document changes if necessary.
 - Keep changes small and testable. Report what was actually tested and what remains unverified. Do not claim a deployment exists until verified.
-- Do not implement speculative mechanics prematurely. The next task is making the visual editor usable and hosted; propose gameplay rule choices separately.
+- Resolve material gameplay rules in the feature spec before implementing them.

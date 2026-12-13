@@ -1,0 +1,7 @@
+# Feature specs
+
+Slamcraft’s feature specs live here. Keep each spec in its own Markdown file with a descriptive name and link it from this index.
+
+Describe the goal, agreed behavior, constraints, open decisions, and how to verify the feature. Use concrete examples when they clarify a rule. Commit the agreed spec before implementation starts. Revise it as decisions change and keep it aligned with the implemented behavior.
+
+See [AGENTS.md](../AGENTS.md) for the workflow and [mistakes.md](../mistakes.md) for project pitfalls.
