@@ -7,3 +7,4 @@ Describe the goal, agreed behavior, constraints, open decisions, and how to veri
 See [AGENTS.md](../AGENTS.md) for the workflow and [mistakes.md](../mistakes.md) for project pitfalls.
 
 - [Solar system prototype](solar-system.md)
+- [Invite-only multiplayer](multiplayer.md)
