@@ -1,4 +1,4 @@
-import { bodies, orbitPoint } from './orbits.mjs';
+import { bodies, orbitPoint } from './orbits.mjs?v=124d90f';
 
 const accent = '#8de9e1';
 const earthIndex = bodies.findIndex(body => body.id === 'earth');

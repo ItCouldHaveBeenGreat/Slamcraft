@@ -1,6 +1,6 @@
-import { bodies } from './orbits.mjs';
-import { SolarSimulation, launchState } from './simulation.mjs';
-import { SolarMap } from './map.mjs';
+import { bodies } from './orbits.mjs?v=124d90f';
+import { SolarSimulation, launchState } from './simulation.mjs?v=124d90f';
+import { SolarMap } from './map.mjs?v=124d90f';
 
 const get = id => document.getElementById(id);
 const canvas = get('map');
