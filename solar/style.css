@@ -35,10 +35,32 @@ body { margin: 0; }
 #map[data-gesture="pan"] { cursor: grabbing; }
 #map[data-gesture="aim"] { cursor: crosshair; }
 
-.header, .telemetry, .launch-panel, .map-controls { position: absolute; }
+.header, .map-status, .launch-panel, .map-controls { position: absolute; }
 .header { top: 26px; left: 30px; pointer-events: none; }
 .header h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); line-height: 1; letter-spacing: -.065em; }
-.header p { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+.header p { margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.header-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.map-status { top: 26px; right: 28px; width: 248px; display: grid; gap: 8px; pointer-events: none; }
+.resources, .leaderboard, .telemetry {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 10px 13px;
+}
+.resources { margin-top: 12px; width: max-content; }
+.resources h2, .leaderboard h2 { margin: 0 0 7px; font-size: 13px; font-weight: 650; }
+.personal-boost { display: flex; gap: 18px; margin: 0; }
+.personal-boost dt, .leaderboard thead { color: var(--muted); font-size: 11px; }
+.personal-boost dd { margin: 3px 0 0; font: 600 16px ui-monospace, monospace; }
+.leaderboard table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 12px; }
+.leaderboard th { font-weight: 500; }
+.leaderboard th, .leaderboard td { padding: 4px 0; white-space: nowrap; text-align: right; }
+.leaderboard th:first-child, .leaderboard td:first-child { width: 48%; text-align: left; padding-right: 6px; }
+.leaderboard td { border-top: 1px solid #33445985; }
+.leaderboard td:nth-child(n+2) { font-family: ui-monospace, monospace; }
+.leaderboard-player { display: flex; align-items: center; gap: 5px; }
+.leaderboard-name { overflow: hidden; text-overflow: ellipsis; }
+.leaderboard .player-chip { width: 7px; height: 7px; }
 #room-open, #bot-toggle, #multiplayer button {
   min-height: 44px;
   padding: 0 13px;
@@ -51,7 +73,7 @@ body { margin: 0; }
   font-weight: 600;
   cursor: pointer;
 }
-#room-open, #bot-toggle { display: block; margin-top: 8px; pointer-events: auto; }
+#room-open, #bot-toggle { display: block; pointer-events: auto; }
 #bot-toggle[aria-pressed="true"] { color: var(--accent); }
 #room-summary { max-width: 160px; line-height: 1.35; }
 #multiplayer {
@@ -87,18 +109,6 @@ body { margin: 0; }
 #room-players { list-style: none; padding: 0; display: grid; gap: 8px; }
 #room-players li { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .player-chip { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
-
-.telemetry {
-  top: 26px;
-  right: 28px;
-  min-width: 198px;
-  max-width: 280px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--panel);
-  padding: 12px 15px;
-  pointer-events: none;
-}
 
 .telemetry dl { margin: 0; display: grid; gap: 8px; }
 .telemetry dl div { display: flex; justify-content: space-between; gap: 16px; }
@@ -143,9 +153,16 @@ body { margin: 0; }
 .zoom-controls button:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
 
 @media (max-width: 700px) {
-  .header { top: 19px; left: 14px; }
+  .header { top: 16px; left: 12px; max-width: calc(49% - 15px); }
   .header p { margin-top: 6px; font-size: 12px; }
-  .telemetry { top: 15px; right: 12px; min-width: 145px; max-width: 165px; padding: 9px 10px; }
+  .map-status { top: 15px; right: 12px; width: min(49%, 248px); gap: 6px; }
+  .resources, .leaderboard, .telemetry { padding: 8px; }
+  .resources { margin-top: 9px; }
+  .personal-boost { gap: 10px; }
+  .personal-boost dd { font-size: 14px; }
+  .leaderboard table { font-size: 11px; }
+  .leaderboard th:first-child, .leaderboard td:first-child { width: 40%; }
+  #room-open, #bot-toggle { padding: 0 7px; font-size: 11px; }
   .telemetry dl { gap: 6px; }
   .telemetry dl div { gap: 7px; }
   .launch-panel { left: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); max-width: calc(100% - 24px); padding: 9px 11px; }

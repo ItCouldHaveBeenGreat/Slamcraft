@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bodyIncome, BoostEconomy, launchCost, minStrength } from '../solar/boost.mjs';
+import { bodyIncome, BoostEconomy, launchCost, minStrength, rankBoost } from '../solar/boost.mjs';
 import { botPlayer, createBot } from '../solar/playtest-bot.mjs';
 import { roomAuthority } from '../solar/room-authority.mjs';
 import { SolarSimulation } from '../solar/simulation.mjs';
@@ -42,6 +42,20 @@ test('capture moves all future income to the new owner and the Sun is excluded',
   economy.retain([pilot]);
   assert.equal(economy.snapshot().owners.earth, undefined);
   assert.equal(economy.capture('earth', botPlayer.id), null);
+});
+
+test('the leaderboard ranks balances and shows current income even before it accrues', () => {
+  const economy = new BoostEconomy();
+  economy.retain([pilot, botPlayer]);
+  economy.capture('earth', pilot.id);
+  economy.capture('mars', pilot.id);
+  economy.spend(pilot.id, 1);
+  assert.deepEqual(rankBoost(economy.snapshot()).map(({ id, boost, income }) => ({ id, boost, income })), [
+    { id: botPlayer.id, boost: 40, income: 0 },
+    { id: pilot.id, boost: 20, income: 2 },
+  ]);
+  economy.capture('earth', botPlayer.id);
+  assert.deepEqual(rankBoost(economy.snapshot()).map(({ income }) => income), [1, 1]);
 });
 
 test('the playtest bot buys a shot and claims a holdable body', () => {

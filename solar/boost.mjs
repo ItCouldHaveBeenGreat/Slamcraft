@@ -15,6 +15,16 @@ export function affordableStrength(balance) {
   return fraction < 0 ? 0 : minStrength + fraction * (1 - minStrength);
 }
 
+export function rankBoost(snapshot) {
+  const income = new Map();
+  for (const [body, owner] of Object.entries(snapshot?.owners ?? {})) {
+    income.set(owner.id, (income.get(owner.id) ?? 0) + bodyIncome(body));
+  }
+  return (snapshot?.players ?? []).map(player => ({
+    ...player, boost: snapshot.balances[player.id], income: income.get(player.id) ?? 0,
+  })).sort((a, b) => b.boost - a.boost || b.income - a.income || a.name.localeCompare(b.name));
+}
+
 export class BoostEconomy {
   constructor() {
     this.wallets = new Map();
@@ -63,6 +73,7 @@ export class BoostEconomy {
 
   snapshot() {
     return {
+      players: [...this.wallets.values()].map(({ player }) => player),
       balances: Object.fromEntries([...this.wallets].map(([id, { boost }]) => [id, boost])),
       owners: Object.fromEntries([...this.owners].map(([body, id]) => [body, this.wallets.get(id).player])),
     };

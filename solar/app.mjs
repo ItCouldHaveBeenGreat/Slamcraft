@@ -3,8 +3,9 @@ import { SolarSimulation, launchState } from './simulation.mjs?v=boost1';
 import { SolarMap } from './map.mjs?v=boost1';
 import { roomAuthority } from './room-authority.mjs?v=boost1';
 import { roomsUI } from './room-ui.mjs?v=boost1';
-import { BoostEconomy, launchCost, minStrength } from './boost.mjs?v=boost1';
+import { BoostEconomy, launchCost, minStrength } from './boost.mjs?v=resources1';
 import { botPlayer, createBot } from './playtest-bot.mjs?v=boost1';
+import { resourcePanels } from './resource-panels.mjs?v=resources1';
 
 const get = id => document.getElementById(id);
 const canvas = get('map');
@@ -31,7 +32,7 @@ const dayReadout = get('sim-day');
 const flightCount = get('flight-count');
 const aimDetails = get('aim-details');
 const thrustReadout = get('thrust');
-const boostReadout = get('boost-balance');
+const updateResources = resourcePanels();
 const boostCost = get('boost-cost');
 const botToggle = get('bot-toggle');
 const aimTime = get('aim-time');
@@ -335,7 +336,7 @@ function frame(now) {
   const shared = roomMode === 'guest' || roomMode === 'ended' ? remoteEconomy : economy.snapshot();
   view.ownership = shared?.owners ?? view.ownership;
   const balance = shared?.balances?.[walletId];
-  boostReadout.textContent = balance?.toFixed(1) ?? '—';
+  updateResources(shared, walletId);
   if (view.aim) boostCost.dataset.unaffordable = String((balance ?? 0) + 1e-9 < launchCost(view.aim.strength));
   if (roomMode === 'host') network.publish(simulation.day, simulation.shots, shared, now);
   map.draw(simulation, view, now);

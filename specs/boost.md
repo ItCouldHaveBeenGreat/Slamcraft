@@ -7,7 +7,7 @@ Boost is a player resource in solo play and shared rooms. Each player starts wit
 - A body pays its current owner 1 Boost per real second of active play. Earn nothing from unclaimed bodies. Each named planet, dwarf planet, and large asteroid on the map is holdable. The Sun pays 0, cannot be held, and gives no reward for an impact.
 - A successful launch spends Boost. The cost rises linearly from 10 for the weakest shot to 20 at full pull, rounded up to a whole Boost. A player with insufficient funds cannot launch. Cancelled and expired aims cost nothing.
 - When a probe crashes, ownership of a holdable body transfers to the probe's owner immediately. One player holds a body at a time. Hitting a body you already hold keeps it. An expired probe gives no reward.
-- Show the player's balance, the cost while aiming, and the income value next to each body. Use the owner's color to mark claimed bodies.
+- Show personal Boost and income in the top-left resources panel. Show every player's Boost and income in the top-right leaderboard, sorted by Boost balance, then income. Use a rocket icon for Boost. Show the cost while aiming and the income value next to each body. Use the owner's color to mark claimed bodies.
 - The room host decides costs, incomes, and captures and sends the results in world snapshots. A player keeps their holdings while their room seat is reserved for reconnection. When they lose the seat, their bodies become unclaimed.
 
 ## Solo playtest bot
