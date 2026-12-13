@@ -1,4 +1,4 @@
-import { bodies, orbitalState } from './orbits.mjs?v=belt1';
+import { bodies, orbitalState } from './orbits.mjs?v=belt2';
 
 export const defaults = Object.freeze({
   startDay: 0,
@@ -6,7 +6,7 @@ export const defaults = Object.freeze({
   tickDays: .125,
   aimSeconds: 15,
   pullPixels: 100,
-  maxLaunchSpeed: .09, // AU per simulated day
+  maxLaunchSpeed: .117, // AU per simulated day
   previewTicks: 200,
   lifetimeDays: 365.25,
   projectileRadius: .0015,

@@ -23,6 +23,8 @@ const rows = [
   // NASA asteroid fact sheet. Starting phases are chosen for the game map.
   ['ceres', 'Ceres', 2.768, .0758, 78, 73, 7826, 62.63, 470, .010, 4, '#c8b6a2'],
   ['pallas', 'Pallas', 2.772, .2310, 224, 310, 7809, 13.68, 259, .008, 3.5, '#a3acb8'],
+  ['vesta', 'Vesta', 2.36, .09, 166, 151, 9924, 17.29, 262, .009, 3.8, '#e0c4a1'],
+  ['hygiea', 'Hygiea', 3.14, .11, 316, 312, 6475, 5.83, 217, .008, 3.5, '#9eabaf'],
   ['pluto', 'Pluto', 39.482, .2488, 238.929, 224.068, 145.312, 870, 1188, .015, 4, '#d0bbaa'],
 ];
 
@@ -32,7 +34,7 @@ const marsAxis = rows.find(([id]) => id === 'mars')[2];
 function gameAxis(id, axis) {
   if (id === 'mercury') return .49;
   const beyondMars = Math.max(0, axis - marsAxis);
-  return axis - beyondMars + beyondMars / (1 + beyondMars / 5.5);
+  return axis - beyondMars + beyondMars / (1 + beyondMars / 3);
 }
 
 export const bodies = rows.map(([
@@ -43,6 +45,7 @@ export const bodies = rows.map(([
   const motionScale = axis ? (axis / scaledAxis) ** 1.5 : 1;
   return {
     id, label, axis: scaledAxis, e, hitRadius, mapRadius, color,
+    beltMember: ['ceres', 'pallas', 'vesta', 'hygiea'].includes(id),
     meanAnomaly: (longitude - perihelion) * radians,
     meanMotion: rate * radians / 36525 * motionScale,
     cosPerihelion: Math.cos(perihelion * radians),

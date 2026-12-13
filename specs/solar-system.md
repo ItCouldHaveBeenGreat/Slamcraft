@@ -29,7 +29,7 @@ One local player starts with an authorized launch site on Earth. Model a player'
 
 ## Prototype checks
 
-- Establish a repeatable Earth-to-Mars case with a recorded starting orbital state and direction. A maximum-power shot should hit Mars within 10 real seconds of release at the default simulation rate. Tune the rate and launch speed together. The baseline starts at J2000 day zero and fires at −7.4° from ecliptic +X. At 220,000× with a maximum launch velocity change of 0.09 AU per simulated day, the baseline reaches Mars in 8.93 real seconds.
+- Establish a repeatable Earth-to-Mars case with a recorded starting orbital state and direction. A maximum-power shot should hit Mars within 10 real seconds of release at the default simulation rate. Tune the rate and launch speed together. The baseline starts at J2000 day zero and fires at −14.65° from ecliptic +X. At 220,000× with a maximum launch velocity change of 0.117 AU per simulated day, the baseline reaches Mars in 6.58 real seconds.
 - Hold an aim as Earth moves. Verify that the launch position and inherited velocity stay fixed. Verify that the preview updates with moving bodies and matches the start of a shot released from the same simulation state.
 - Check that aiming, panning, and zooming work with touch and mouse. A pinch or aim timeout cancels without firing. Moving the camera during flight leaves the shot in flight.
 - Launch a second shot while the first is in flight. Verify that collisions and lifetime expiry remove the appropriate projectiles and place the poof correctly.

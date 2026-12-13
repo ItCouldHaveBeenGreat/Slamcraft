@@ -1,4 +1,4 @@
-import { bodies, orbitPoint } from './orbits.mjs?v=belt1';
+import { bodies, orbitPoint } from './orbits.mjs?v=belt2';
 
 const accent = '#8de9e1';
 const earthIndex = bodies.findIndex(body => body.id === 'earth');
@@ -115,7 +115,7 @@ export class SolarMap {
     ctx.lineWidth = 1;
     for (let i = 1; i < bodies.length; i++) {
       ctx.strokeStyle = i === earthIndex ? '#345772' : '#364058aa';
-      if (bodies[i].id !== 'ceres' && bodies[i].id !== 'pallas') this.path(orbitPaths[i]);
+      if (!bodies[i].beltMember) this.path(orbitPaths[i]);
     }
     this.drawBodies(simulation.states);
 

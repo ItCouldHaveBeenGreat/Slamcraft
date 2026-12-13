@@ -38,7 +38,7 @@ test('preview matches the subsequent flight even after holding a launch', () => 
 
 test('a maximum-power J2000 shot from Earth reaches Mars within 10 seconds', () => {
   const simulation = new SolarSimulation();
-  const heading = -7.4 * Math.PI / 180;
+  const heading = -14.65 * Math.PI / 180;
   simulation.launch(earthShot(simulation), { x: Math.cos(heading), y: Math.sin(heading) }, 1);
   const deadline = 10 * defaults.simulationRate / 86400;
   let event;
