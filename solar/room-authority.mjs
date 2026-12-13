@@ -1,6 +1,7 @@
-import { launchState } from './simulation.mjs?v=rooms1';
+import { launchState } from './simulation.mjs?v=boost1';
+import { launchCost, minStrength } from './boost.mjs?v=boost1';
 
-export function roomAuthority(simulation, now = () => performance.now()) {
+export function roomAuthority(simulation, economy, now = () => performance.now()) {
   const active = new Map();
   const seen = new Map();
   return {
@@ -23,9 +24,12 @@ export function roomAuthority(simulation, now = () => performance.now()) {
       active.delete(player.id);
       if (now() >= aim.expires) return null;
       const { direction, strength } = message;
-      if (!Number.isFinite(strength) || strength < .04 || strength > 1 ||
+      if (!Number.isFinite(strength) || strength < minStrength || strength > 1 ||
           !Number.isFinite(direction?.x) || !Number.isFinite(direction?.y) ||
           Math.abs(Math.hypot(direction.x, direction.y) - 1) > .001) return null;
+      if (!economy.spend(player.id, strength)) {
+        return { type: 'launch-denied', cost: launchCost(strength) };
+      }
       const shot = simulation.launch(aim.snapshot, direction, strength);
       shot.owner = { id: player.id, name: player.name, color: player.color };
       return { type: 'launched', shot };

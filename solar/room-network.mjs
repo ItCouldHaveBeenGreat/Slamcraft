@@ -100,18 +100,20 @@ export function createNetwork(origin, callbacks) {
           if (response) send(link, response);
         }
       } else if (message.type === 'state' && Array.isArray(message.shots) && Number.isFinite(message.day)) {
-        if (message.part === 0) parts = { day: message.day, shots: [], next: 0 };
+        if (message.part === 0) parts = { day: message.day, shots: [], economy: message.economy, next: 0 };
         if (!parts || parts.day !== message.day || parts.next !== message.part) return;
         parts.next++;
         parts.shots.push(...message.shots);
         if (message.final) {
           lastState = performance.now();
-          callbacks.state(parts.day, parts.shots);
+          callbacks.state(parts.day, parts.shots, parts.economy);
           callbacks.status('Connected to host');
           parts = null;
         }
       } else if (message.type === 'aim-accepted') {
         callbacks.aimAccepted(message.id, message.snapshot);
+      } else if (message.type === 'launch-denied') {
+        callbacks.launchDenied(message.cost);
       } else if (message.type === 'flight-event') {
         callbacks.event(message.event);
       }
@@ -255,7 +257,7 @@ export function createNetwork(origin, callbacks) {
       if (send(hostLink, message)) return { id: message.id };
       return null;
     },
-    publish(day, shots, now) {
+    publish(day, shots, economy, now) {
       if (!active || !session.player.host || now - lastPublish < 60) return;
       lastPublish = now;
       const current = shots.map(({ id, position, owner }) => ({ id, position, owner }));
@@ -263,6 +265,7 @@ export function createNetwork(origin, callbacks) {
         for (let offset = 0; offset < current.length || offset === 0; offset += snapshotChunk) {
           if (!send(link, { type: 'state', day, part: offset / snapshotChunk,
             final: offset + snapshotChunk >= current.length,
+            economy: offset === 0 ? economy : undefined,
             shots: current.slice(offset, offset + snapshotChunk) })) break;
         }
       }

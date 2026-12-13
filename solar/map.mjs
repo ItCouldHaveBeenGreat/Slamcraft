@@ -1,4 +1,5 @@
 import { bodies, orbitPoint } from './orbits.mjs?v=belt2';
+import { bodyIncome } from './boost.mjs?v=boost1';
 
 const accent = '#8de9e1';
 const earthIndex = bodies.findIndex(body => body.id === 'earth');
@@ -117,7 +118,7 @@ export class SolarMap {
       ctx.strokeStyle = i === earthIndex ? '#345772' : '#364058aa';
       if (!bodies[i].beltMember) this.path(orbitPaths[i]);
     }
-    this.drawBodies(simulation.states);
+    this.drawBodies(simulation.states, view.ownership);
 
     for (const shot of simulation.shots) {
       ctx.strokeStyle = shot.owner ? shot.owner.color + 'a8' : '#f1bd728e';
@@ -136,7 +137,7 @@ export class SolarMap {
     if (view.aim) this.drawAim(view.aim, simulation.states, now);
   }
 
-  drawBodies(states) {
+  drawBodies(states, ownership) {
     const ctx = this.ctx;
     const onScreen = [];
     for (const [index, body] of bodies.entries()) {
@@ -149,7 +150,8 @@ export class SolarMap {
         glow.addColorStop(1, '#f9b45b00');
         circle(ctx, x, y, radius * 2.6, glow);
       }
-      if (index === earthIndex) circle(ctx, x, y, radius + 6, null, accent);
+      const owner = ownership[body.id];
+      if (owner || index === earthIndex) circle(ctx, x, y, radius + 6, null, owner?.color ?? accent);
       const shading = ctx.createRadialGradient(x - radius * .28, y - radius * .34, 0,
         x, y, radius * 1.05);
       shading.addColorStop(0, body.id === 'sun' ? '#ffebaf' : body.color);
@@ -162,16 +164,17 @@ export class SolarMap {
         ctx.strokeStyle = '#e0c998ae';
         ctx.stroke();
       }
-      onScreen.push({ body, radius, x, y });
+      onScreen.push({ body, radius, x, y, owner });
     }
-    for (const { body, radius, x, y } of onScreen) {
+    for (const { body, radius, x, y, owner } of onScreen) {
       ctx.font = (body.id === 'earth' ? '600 ' : '') + '12px system-ui';
       const left = x + radius + (body.id === 'earth' ? 10 : 6);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#090d16';
-      ctx.strokeText(body.label, left, y + 4);
-      ctx.fillStyle = body.id === 'earth' ? accent : '#c4cee0';
-      ctx.fillText(body.label, left, y + 4);
+      const label = body.label + ' · +' + bodyIncome(body.id) + '/s';
+      ctx.strokeText(label, left, y + 4);
+      ctx.fillStyle = owner?.color ?? (body.id === 'earth' ? accent : '#c4cee0');
+      ctx.fillText(label, left, y + 4);
     }
     ctx.lineWidth = 1;
   }

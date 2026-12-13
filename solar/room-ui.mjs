@@ -1,5 +1,5 @@
 import { signalingOrigin } from '../multiplayer/config.mjs?v=rooms1';
-import { createNetwork } from './room-network.mjs?v=rooms1';
+import { createNetwork } from './room-network.mjs?v=boost1';
 
 export function roomsUI(callbacks) {
   const get = id => document.getElementById(id);
@@ -40,7 +40,7 @@ export function roomsUI(callbacks) {
     ...callbacks,
     started(session) {
       member = session;
-      callbacks.started(session.player.host ? 'host' : 'guest');
+      callbacks.started(session.player.host ? 'host' : 'guest', session.player);
       if (session.player.host) {
         const link = new URL(location.href);
         link.hash = new URLSearchParams({ join: session.invite }).toString();
@@ -53,6 +53,7 @@ export function roomsUI(callbacks) {
       setStatus(session.player.host ? 'Hosting room' : 'Connecting to host…');
     },
     players(players) {
+      callbacks.players(players);
       roster.replaceChildren(...players.map(player => {
         const item = document.createElement('li');
         const chip = document.createElement('span');

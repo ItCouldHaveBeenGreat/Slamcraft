@@ -1,26 +1,39 @@
 import { bodies } from './orbits.mjs?v=belt2';
-import { SolarSimulation, launchState } from './simulation.mjs?v=rooms1';
-import { SolarMap } from './map.mjs?v=rooms1';
-import { roomAuthority } from './room-authority.mjs?v=rooms1';
-import { roomsUI } from './room-ui.mjs?v=rooms1';
+import { SolarSimulation, launchState } from './simulation.mjs?v=boost1';
+import { SolarMap } from './map.mjs?v=boost1';
+import { roomAuthority } from './room-authority.mjs?v=boost1';
+import { roomsUI } from './room-ui.mjs?v=boost1';
+import { BoostEconomy, launchCost, minStrength } from './boost.mjs?v=boost1';
+import { botPlayer, createBot } from './playtest-bot.mjs?v=boost1';
 
 const get = id => document.getElementById(id);
 const canvas = get('map');
 const map = new SolarMap(canvas);
 const simulation = new SolarSimulation();
-let authority = roomAuthority(simulation);
+const soloPlayer = { id: 'solo', name: 'You', color: '#7fe9e1' };
+let economy = new BoostEconomy();
+economy.join(soloPlayer);
+economy.capture('earth', soloPlayer.id);
+let authority = roomAuthority(simulation, economy);
 let roomMode = 'solo';
+let walletId = soloPlayer.id;
+let remoteEconomy = null;
+let bot = null;
+let soloAimId = 0;
 const settings = simulation.settings;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const launchSites = simulation.player.launchSites.map(site => ({
   site, bodyIndex: bodies.findIndex(body => body.id === site.bodyId),
 }));
 const pointers = new Map();
-const view = { aim: null, effects: [], trails: new Map(), effectDuration: reduceMotion ? 260 : 480 };
+const view = { aim: null, effects: [], trails: new Map(), ownership: {}, effectDuration: reduceMotion ? 260 : 480 };
 const dayReadout = get('sim-day');
 const flightCount = get('flight-count');
 const aimDetails = get('aim-details');
 const thrustReadout = get('thrust');
+const boostReadout = get('boost-balance');
+const boostCost = get('boost-cost');
+const botToggle = get('bot-toggle');
 const aimTime = get('aim-time');
 const lastEvent = get('last-event');
 const systemButton = get('system-view');
@@ -34,7 +47,7 @@ function report(message) {
 
 function registerShot(shot) {
   view.trails.set(shot.id, [shot.position]);
-  report(shot.owner ? shot.owner.name + ' launched probe ' + shot.id + '.'
+  report(shot.owner && shot.owner.id !== soloPlayer.id ? shot.owner.name + ' launched probe ' + shot.id + '.'
     : 'Probe ' + shot.id + ' launched.');
 }
 
@@ -50,7 +63,9 @@ function updateTrails() {
 function showEvent(event, now = performance.now()) {
   view.trails.delete(event.shotId);
   view.effects.push({ position: event.position, start: now });
-  if (event.type === 'impact') report('Probe ' + event.shotId + ' hit ' + event.body.label + '.');
+  if (event.capture) report((event.capture.id === walletId ? 'You' : event.capture.name) +
+    ' captured ' + event.body.label + '.');
+  else if (event.type === 'impact') report('Probe ' + event.shotId + ' hit ' + event.body.label + '.');
   else report('Probe ' + event.shotId + ' expired.');
 }
 
@@ -63,34 +78,72 @@ function setGesture(value) {
   }
 }
 
+function launchDenied(cost) {
+  report('Not enough Boost. This launch costs ' + cost + '.');
+}
+
+function playerInput(player, message) {
+  const result = authority.receive(player, message);
+  if (result?.type === 'launched') registerShot(result.shot);
+  return result;
+}
+
+function toggleBot(enabled) {
+  if (enabled) {
+    economy.join(botPlayer);
+    bot = createBot(simulation, economy, playerInput);
+  } else {
+    economy.remove(botPlayer.id);
+    authority.forget(botPlayer.id);
+    bot = null;
+  }
+  botToggle.setAttribute('aria-pressed', String(enabled));
+  botToggle.textContent = enabled ? 'Remove bot' : 'Add bot';
+}
+
+botToggle.addEventListener('click', () => {
+  if (roomMode === 'solo') toggleBot(!bot);
+});
+
 const network = roomsUI({
-  started(mode) {
+  started(mode, player) {
     roomMode = mode;
     setGesture(null);
     pointers.clear();
+    botToggle.hidden = mode !== 'solo';
     if (mode === 'ended') return;
+    toggleBot(false);
+    walletId = player?.id ?? soloPlayer.id;
+    remoteEconomy = null;
     simulation.sync(settings.startDay, []);
     simulation.nextId = 1;
-    authority = roomAuthority(simulation);
+    economy = new BoostEconomy();
+    if (mode !== 'guest') economy.join(player ?? soloPlayer);
+    if (mode === 'solo') economy.capture('earth', walletId);
+    authority = roomAuthority(simulation, economy);
     pendingDays = 0;
     view.trails.clear();
     view.effects = [];
+    view.ownership = {};
     lastEvent.hidden = true;
   },
   input(player, message) {
-    const result = authority.receive(player, message);
-    if (result?.type !== 'launched') return result;
-    registerShot(result.shot);
-    return null;
+    const result = playerInput(player, message);
+    return result?.type === 'launched' ? null : result;
+  },
+  players(players) {
+    if (roomMode === 'host') economy.retain(players);
   },
   forget: id => authority.forget(id),
-  state(day, shots) {
+  state(day, shots, balances) {
     const ids = new Set(shots.map(shot => shot.id));
     for (const id of view.trails.keys()) if (!ids.has(id)) view.trails.delete(id);
     for (const shot of shots) if (!view.trails.has(shot.id)) registerShot(shot);
     simulation.sync(day, shots);
+    remoteEconomy = balances;
     updateTrails();
   },
+  launchDenied,
   aimAccepted(id, snapshot) {
     if (view.aim?.roomId !== id) return;
     view.aim.snapshot = snapshot;
@@ -131,6 +184,7 @@ function setPull(point) {
     y: aim.direction.y * aim.strength * settings.pullPixels };
   aim.previewDay = null;
   thrustReadout.textContent = Math.round(aim.strength * 100) + ' TU';
+  boostCost.textContent = launchCost(aim.strength) + ' Boost';
 }
 
 canvas.addEventListener('pointerdown', event => {
@@ -147,15 +201,15 @@ canvas.addEventListener('pointerdown', event => {
     setGesture({ type: 'pan', id: event.pointerId });
     return;
   }
-  const accepted = roomMode === 'solo' ? null : network.input('aim');
-  if (roomMode !== 'solo' && !accepted) return;
+  const accepted = roomMode === 'solo' ? playerInput(soloPlayer, { type: 'aim', id: ++soloAimId }) : network.input('aim');
+  if (!accepted) return;
   setGesture({ type: 'aim', id: event.pointerId });
   view.aim = {
     press: point,
-    snapshot: launchState(target.site, simulation.states),
+    snapshot: accepted.snapshot ?? launchState(target.site, simulation.states),
     deadline: performance.now() + settings.aimSeconds * 1000,
     reduceMotion,
-    roomId: accepted?.id,
+    roomId: accepted.id,
   };
   setPull(point);
   aimDetails.hidden = false;
@@ -185,11 +239,11 @@ function endPointer(event, released) {
     setPull(position(event));
     if (performance.now() >= aim.deadline) {
       report('Aim expired. Pull back from Earth again.');
-    } else if (aim.strength >= .04) {
-      if (roomMode === 'solo') registerShot(simulation.launch(aim.snapshot, aim.direction, aim.strength));
-      else if (network?.canLaunch) network.input('launch', {
-        id: aim.roomId, direction: aim.direction, strength: aim.strength,
-      });
+    } else if (aim.strength >= minStrength) {
+      const launch = { type: 'launch', id: aim.roomId, direction: aim.direction, strength: aim.strength };
+      const result = roomMode === 'solo' ? playerInput(soloPlayer, launch)
+        : network?.canLaunch ? network.input('launch', launch) : null;
+      if (result?.type === 'launch-denied') launchDenied(result.cost);
     }
   }
   pointers.delete(event.pointerId);
@@ -244,7 +298,9 @@ let lastFrame = performance.now();
 
 function advance(now) {
   while (pendingDays >= settings.tickDays) {
+    economy.accrue(settings.tickDays / daysPerSecond);
     for (const event of simulation.step()) {
+      if (event.type === 'impact') event.capture = economy.capture(event.body.id, event.ownerId);
       showEvent(event, now);
       if (roomMode === 'host') network.event(event);
     }
@@ -257,7 +313,7 @@ function frame(now) {
   if (roomMode === 'solo' || (roomMode === 'host' && !document.hidden)) {
     pendingDays += Math.max(0, Math.min(.2, (now - lastFrame) / 1000)) * daysPerSecond;
     advance(now);
-    if (roomMode === 'host') network.publish(simulation.day, simulation.shots, now);
+    if (roomMode === 'solo') bot?.(now);
   }
   lastFrame = now;
   const aim = view.aim;
@@ -268,7 +324,7 @@ function frame(now) {
     } else {
       aimTime.textContent = Math.ceil((aim.deadline - now) / 1000) + ' s';
       if (aim.previewDay !== simulation.day) {
-        aim.preview = aim.strength >= .04 ? simulation.preview(aim.snapshot, aim.direction, aim.strength) : null;
+        aim.preview = aim.strength >= minStrength ? simulation.preview(aim.snapshot, aim.direction, aim.strength) : null;
         aim.previewDay = simulation.day;
       }
     }
@@ -276,6 +332,12 @@ function frame(now) {
   view.effects = view.effects.filter(effect => now - effect.start < view.effectDuration);
   dayReadout.textContent = (simulation.day - settings.startDay).toFixed(1);
   flightCount.textContent = simulation.shots.length;
+  const shared = roomMode === 'guest' || roomMode === 'ended' ? remoteEconomy : economy.snapshot();
+  view.ownership = shared?.owners ?? view.ownership;
+  const balance = shared?.balances?.[walletId];
+  boostReadout.textContent = balance?.toFixed(1) ?? '—';
+  if (view.aim) boostCost.dataset.unaffordable = String((balance ?? 0) + 1e-9 < launchCost(view.aim.strength));
+  if (roomMode === 'host') network.publish(simulation.day, simulation.shots, shared, now);
   map.draw(simulation, view, now);
   requestAnimationFrame(frame);
 }

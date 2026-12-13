@@ -133,7 +133,7 @@ function advanceProjectile(shot, tick) {
         x: shot.position.x + (x - shot.position.x) * hit.fraction,
         y: shot.position.y + (y - shot.position.y) * hit.fraction,
       };
-      return { type: 'impact', body: hit.body, position,
+      return { type: 'impact', body: hit.body, position, ownerId: shot.owner?.id,
         day: tick.day + elapsed + step * hit.fraction, shotId: shot.id };
     }
     const second = gravity(tick, elapsed + step, next, speed);
@@ -191,14 +191,14 @@ export class SolarSimulation {
     return events;
   }
 
-  preview(snapshot, direction, strength) {
+  preview(snapshot, direction, strength, ticks = this.player.launchProfile.previewTicks) {
     const profile = this.player.launchProfile;
     const shot = makeProjectile(snapshot, direction, strength, this.day, profile);
     let day = this.day;
     let states = this.states;
     const points = [shot.position];
     let event = null;
-    for (let i = 0; i < profile.previewTicks; i++) {
+    for (let i = 0; i < ticks; i++) {
       const tick = tickAt(day, states, this.settings.tickDays);
       event = advanceProjectile(shot, tick);
       points.push(event?.position ?? shot.position);

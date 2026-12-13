@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRooms } from '../multiplayer/rooms.mjs';
 import { roomAuthority } from '../solar/room-authority.mjs';
 import { SolarSimulation } from '../solar/simulation.mjs';
+import { BoostEconomy } from '../solar/boost.mjs';
 
 const fixture = () => {
   let at = 0;
@@ -59,9 +60,12 @@ test('an inactive guest loses their seat and an inactive host closes the room', 
 test('the host enforces aim ownership, press-time state, expiry, and exactly one launch', () => {
   const simulation = new SolarSimulation();
   let at = 0;
-  const authority = roomAuthority(simulation, () => at);
+  const economy = new BoostEconomy();
+  const authority = roomAuthority(simulation, economy, () => at);
   const pilot = { id: 'pilot', name: 'Pilot', color: '#abcdef' };
   const other = { id: 'other', name: 'Other', color: '#123456' };
+  economy.join(pilot);
+  economy.join(other);
   const launch = { type: 'launch', id: 1, direction: { x: 1, y: 0 }, strength: 1 };
   const aim = authority.receive(pilot, { type: 'aim', id: 1 });
   simulation.step();
@@ -70,6 +74,7 @@ test('the host enforces aim ownership, press-time state, expiry, and exactly one
   const result = authority.receive(pilot, { ...launch, owner: other });
   assert.deepEqual(result.shot.position, aim.snapshot.position);
   assert.deepEqual(result.shot.owner, pilot);
+  assert.equal(economy.balance(pilot.id), 20);
   assert.equal(authority.receive(pilot, launch), null);
   assert.equal(simulation.shots.length, 1);
   authority.receive(pilot, { type: 'aim', id: 2 });
@@ -77,4 +82,5 @@ test('the host enforces aim ownership, press-time state, expiry, and exactly one
   assert.equal(authority.receive(pilot, { ...launch, id: 2 }), null);
   authority.receive(pilot, { type: 'aim', id: 3 });
   assert.equal(authority.receive(pilot, { ...launch, id: 3, strength: 2 }), null);
+  assert.equal(economy.balance(pilot.id), 20);
 });

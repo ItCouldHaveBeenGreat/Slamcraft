@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d16">
   <title>Slamcraft — Solar System</title>
-  <link rel="stylesheet" href="./solar/style.css?v=rooms1">
-  <script type="module" src="./solar/app.mjs?v=rooms1"></script>
+  <link rel="stylesheet" href="./solar/style.css?v=boost1">
+  <script type="module" src="./solar/app.mjs?v=boost1"></script>
 </head>
 <body>
   <main class="app">
@@ -17,6 +17,7 @@
       <h1>Slamcraft</h1>
       <p>Solar system</p>
       <button id="room-open" type="button">Multiplayer</button>
+      <button id="bot-toggle" type="button" aria-pressed="false">Add bot</button>
       <p id="room-summary" role="status" hidden></p>
     </header>
 
@@ -24,14 +25,15 @@
       <dl>
         <div><dt>Simulated day</dt><dd id="sim-day">0.0</dd></div>
         <div><dt>In flight</dt><dd id="flight-count">0</dd></div>
+        <div><dt>Boost</dt><dd id="boost-balance">40.0</dd></div>
       </dl>
       <p id="last-event" role="status" hidden></p>
     </aside>
 
     <div class="launch-panel">
       <div class="launch-label"><span id="launch-dot"></span><strong>Earth launch site</strong></div>
-      <p id="instructions">Pull back from Earth and release to launch. Drag the map to pan.</p>
-      <p id="aim-details" hidden><output id="thrust">0 TU</output><span id="aim-time"></span></p>
+      <p id="instructions">Pull back from Earth to launch. Hit a body to claim its Boost income. Drag the map to pan.</p>
+      <p id="aim-details" hidden><output id="thrust">0 TU</output><output id="boost-cost"></output><span id="aim-time"></span></p>
     </div>
 
     <nav class="map-controls" aria-label="Map view">
