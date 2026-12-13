@@ -14,7 +14,7 @@ export function roomAuthority(simulation, economy, now = () => performance.now()
       if (message.type === 'aim') {
         if (message.id <= (seen.get(player.id) ?? 0)) return null;
         seen.set(player.id, message.id);
-        const snapshot = launchState(simulation.player.launchSites[0], simulation.states);
+        const snapshot = launchState(player.launchSite ?? simulation.player.launchSites[0], simulation.states);
         active.set(player.id, { id: message.id, snapshot,
           expires: now() + simulation.settings.aimSeconds * 1000 });
         return { type: 'aim-accepted', id: message.id, snapshot };

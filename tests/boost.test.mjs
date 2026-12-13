@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bodyIncome, BoostEconomy, launchCost, minStrength, rankBoost } from '../solar/boost.mjs';
-import { botPlayer, createBot } from '../solar/playtest-bot.mjs';
+import { bodyIncome, BoostEconomy, launchCost, minStrength, rankBoost, soloStartingBoost } from '../solar/boost.mjs';
+import { botPlayer, createBot, pickBotHome } from '../solar/playtest-bot.mjs';
 import { roomAuthority } from '../solar/room-authority.mjs';
 import { SolarSimulation } from '../solar/simulation.mjs';
 
@@ -58,20 +58,44 @@ test('the leaderboard ranks balances and shows current income even before it acc
   assert.deepEqual(rankBoost(economy.snapshot()).map(({ income }) => income), [1, 1]);
 });
 
-test('the playtest bot buys a shot and claims a holdable body', () => {
+test('the bot chooses a vacant non-Earth planet or cannot spawn', () => {
+  const owners = new Map([['earth', pilot.id], ['mars', pilot.id]]);
+  assert.equal(pickBotHome(owners), 'venus');
+  for (const body of ['venus', 'mercury', 'jupiter', 'saturn', 'uranus', 'neptune']) owners.set(body, pilot.id);
+  assert.equal(pickBotHome(owners), undefined);
+});
+
+test('the solo player starts ten Boost ahead of the bot', () => {
+  const economy = new BoostEconomy();
+  economy.join(pilot, soloStartingBoost);
+  economy.join(botPlayer);
+  assert.equal(economy.balance(pilot.id) - economy.balance(botPlayer.id), 10);
+});
+
+test('the playtest bot buys a shot from its starting planet and claims another body', () => {
   const simulation = new SolarSimulation();
   const economy = new BoostEconomy();
-  economy.join(botPlayer);
+  economy.join(pilot);
+  economy.capture('earth', pilot.id);
+  const player = { ...botPlayer, launchSite: { bodyId: 'mars' } };
+  economy.join(player);
+  economy.capture(player.launchSite.bodyId, player.id);
   const authority = roomAuthority(simulation, economy);
-  const bot = createBot(simulation, economy, (player, input) => authority.receive(player, input));
+  const bot = createBot(simulation, economy, player, (actor, input) => authority.receive(actor, input));
   const tickSeconds = simulation.settings.tickDays * 86400 / simulation.settings.simulationRate;
-  for (let tick = 0; tick < 400 && !economy.owners.size; tick++) {
+  let launched = false;
+  let captured = false;
+  for (let tick = 0; tick < 600 && !captured; tick++) {
     bot(tick * tickSeconds * 1000);
+    for (const shot of simulation.shots) {
+      assert.equal(shot.source, 'mars');
+      launched = true;
+    }
     economy.accrue(tickSeconds);
     for (const impact of simulation.step()) {
-      if (impact.type === 'impact') economy.capture(impact.body.id, impact.ownerId);
+      if (impact.type === 'impact') captured ||= !!economy.capture(impact.body.id, impact.ownerId);
     }
   }
-  assert.equal(economy.owners.get('mars'), botPlayer.id);
-  assert.ok(economy.balance(botPlayer.id) < 40);
+  assert.ok(launched);
+  assert.ok(captured);
 });

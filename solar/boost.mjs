@@ -1,4 +1,5 @@
 export const startingBoost = 40;
+export const soloStartingBoost = startingBoost + 10;
 export const minStrength = .04;
 export const minCost = 10;
 export const maxCost = 20;
@@ -31,8 +32,8 @@ export class BoostEconomy {
     this.owners = new Map();
   }
 
-  join(player) {
-    if (!this.wallets.has(player.id)) this.wallets.set(player.id, { player, boost: startingBoost });
+  join(player, boost = startingBoost) {
+    if (!this.wallets.has(player.id)) this.wallets.set(player.id, { player, boost });
   }
 
   remove(id) {

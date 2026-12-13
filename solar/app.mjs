@@ -1,10 +1,10 @@
 import { bodies } from './orbits.mjs?v=slow1';
 import { SolarSimulation, launchState } from './simulation.mjs?v=slow1';
 import { SolarMap } from './map.mjs?v=slow1';
-import { roomAuthority } from './room-authority.mjs?v=slow1';
+import { roomAuthority } from './room-authority.mjs?v=bothome1';
 import { roomsUI } from './room-ui.mjs?v=boost1';
-import { BoostEconomy, launchCost, minStrength } from './boost.mjs?v=resources1';
-import { botPlayer, createBot } from './playtest-bot.mjs?v=slow1';
+import { BoostEconomy, launchCost, minStrength, soloStartingBoost } from './boost.mjs?v=bothome1';
+import { botPlayer, createBot, pickBotHome } from './playtest-bot.mjs?v=bothome1';
 import { resourcePanels } from './resource-panels.mjs?v=resources1';
 
 const get = id => document.getElementById(id);
@@ -13,7 +13,7 @@ const map = new SolarMap(canvas);
 const simulation = new SolarSimulation();
 const soloPlayer = { id: 'solo', name: 'You', color: '#7fe9e1' };
 let economy = new BoostEconomy();
-economy.join(soloPlayer);
+economy.join(soloPlayer, soloStartingBoost);
 economy.capture('earth', soloPlayer.id);
 let authority = roomAuthority(simulation, economy);
 let roomMode = 'solo';
@@ -91,8 +91,16 @@ function playerInput(player, message) {
 
 function toggleBot(enabled) {
   if (enabled) {
-    economy.join(botPlayer);
-    bot = createBot(simulation, economy, playerInput);
+    const bodyId = pickBotHome(economy.owners);
+    if (!bodyId) {
+      report('The bot needs an unclaimed planet to start.');
+      return;
+    }
+    const player = { ...botPlayer, launchSite: { bodyId } };
+    economy.join(player);
+    economy.capture(bodyId, player.id);
+    bot = createBot(simulation, economy, player, playerInput);
+    report('Bot started on ' + bodies.find(body => body.id === bodyId).label + '.');
   } else {
     economy.remove(botPlayer.id);
     authority.forget(botPlayer.id);
@@ -119,14 +127,18 @@ const network = roomsUI({
     simulation.sync(settings.startDay, []);
     simulation.nextId = 1;
     economy = new BoostEconomy();
-    if (mode !== 'guest') economy.join(player ?? soloPlayer);
-    if (mode === 'solo') economy.capture('earth', walletId);
+    if (mode === 'host') economy.join(player);
+    if (mode === 'solo') {
+      economy.join(soloPlayer, soloStartingBoost);
+      economy.capture('earth', walletId);
+    }
     authority = roomAuthority(simulation, economy);
     pendingDays = 0;
     view.trails.clear();
     view.effects = [];
     view.ownership = {};
     lastEvent.hidden = true;
+    if (mode === 'solo') toggleBot(true);
   },
   input(player, message) {
     const result = playerInput(player, message);
@@ -343,4 +355,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+toggleBot(true);
 requestAnimationFrame(frame);
