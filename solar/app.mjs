@@ -1,11 +1,15 @@
 import { bodies } from './orbits.mjs?v=belt2';
-import { SolarSimulation, launchState } from './simulation.mjs?v=belt2';
-import { SolarMap } from './map.mjs?v=belt2';
+import { SolarSimulation, launchState } from './simulation.mjs?v=rooms1';
+import { SolarMap } from './map.mjs?v=rooms1';
+import { roomAuthority } from './room-authority.mjs?v=rooms1';
+import { roomsUI } from './room-ui.mjs?v=rooms1';
 
 const get = id => document.getElementById(id);
 const canvas = get('map');
 const map = new SolarMap(canvas);
 const simulation = new SolarSimulation();
+let authority = roomAuthority(simulation);
+let roomMode = 'solo';
 const settings = simulation.settings;
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const launchSites = simulation.player.launchSites.map(site => ({
@@ -28,6 +32,28 @@ function report(message) {
   lastEvent.hidden = false;
 }
 
+function registerShot(shot) {
+  view.trails.set(shot.id, [shot.position]);
+  report(shot.owner ? shot.owner.name + ' launched probe ' + shot.id + '.'
+    : 'Probe ' + shot.id + ' launched.');
+}
+
+function updateTrails() {
+  for (const shot of simulation.shots) {
+    const trail = view.trails.get(shot.id) ?? [];
+    trail.push(shot.position);
+    if (trail.length > 35) trail.shift();
+    view.trails.set(shot.id, trail);
+  }
+}
+
+function showEvent(event, now = performance.now()) {
+  view.trails.delete(event.shotId);
+  view.effects.push({ position: event.position, start: now });
+  if (event.type === 'impact') report('Probe ' + event.shotId + ' hit ' + event.body.label + '.');
+  else report('Probe ' + event.shotId + ' expired.');
+}
+
 function setGesture(value) {
   gesture = value;
   canvas.dataset.gesture = value?.type ?? '';
@@ -36,6 +62,42 @@ function setGesture(value) {
     aimDetails.hidden = true;
   }
 }
+
+const network = roomsUI({
+  started(mode) {
+    roomMode = mode;
+    setGesture(null);
+    pointers.clear();
+    if (mode === 'ended') return;
+    simulation.sync(settings.startDay, []);
+    simulation.nextId = 1;
+    authority = roomAuthority(simulation);
+    pendingDays = 0;
+    view.trails.clear();
+    view.effects = [];
+    lastEvent.hidden = true;
+  },
+  input(player, message) {
+    const result = authority.receive(player, message);
+    if (result?.type !== 'launched') return result;
+    registerShot(result.shot);
+    return null;
+  },
+  forget: id => authority.forget(id),
+  state(day, shots) {
+    const ids = new Set(shots.map(shot => shot.id));
+    for (const id of view.trails.keys()) if (!ids.has(id)) view.trails.delete(id);
+    for (const shot of shots) if (!view.trails.has(shot.id)) registerShot(shot);
+    simulation.sync(day, shots);
+    updateTrails();
+  },
+  aimAccepted(id, snapshot) {
+    if (view.aim?.roomId !== id) return;
+    view.aim.snapshot = snapshot;
+    view.aim.previewDay = null;
+  },
+  event: showEvent,
+});
 
 function position(event) {
   const rect = canvas.getBoundingClientRect();
@@ -81,16 +143,19 @@ canvas.addEventListener('pointerdown', event => {
     return;
   }
   const target = siteAt(point);
-  if (!target) {
+  if (!target || (roomMode !== 'solo' && !network?.canLaunch)) {
     setGesture({ type: 'pan', id: event.pointerId });
     return;
   }
+  const accepted = roomMode === 'solo' ? null : network.input('aim');
+  if (roomMode !== 'solo' && !accepted) return;
   setGesture({ type: 'aim', id: event.pointerId });
   view.aim = {
     press: point,
     snapshot: launchState(target.site, simulation.states),
     deadline: performance.now() + settings.aimSeconds * 1000,
     reduceMotion,
+    roomId: accepted?.id,
   };
   setPull(point);
   aimDetails.hidden = false;
@@ -121,9 +186,10 @@ function endPointer(event, released) {
     if (performance.now() >= aim.deadline) {
       report('Aim expired. Pull back from Earth again.');
     } else if (aim.strength >= .04) {
-      const shot = simulation.launch(aim.snapshot, aim.direction, aim.strength);
-      view.trails.set(shot.id, [shot.position]);
-      report('Probe ' + shot.id + ' launched.');
+      if (roomMode === 'solo') registerShot(simulation.launch(aim.snapshot, aim.direction, aim.strength));
+      else if (network?.canLaunch) network.input('launch', {
+        id: aim.roomId, direction: aim.direction, strength: aim.strength,
+      });
     }
   }
   pointers.delete(event.pointerId);
@@ -179,24 +245,21 @@ let lastFrame = performance.now();
 function advance(now) {
   while (pendingDays >= settings.tickDays) {
     for (const event of simulation.step()) {
-      view.trails.delete(event.shotId);
-      view.effects.push({ position: event.position, start: now });
-      if (event.type === 'impact') report('Probe ' + event.shotId + ' hit ' + event.body.label + '.');
-      else report('Probe ' + event.shotId + ' expired.');
+      showEvent(event, now);
+      if (roomMode === 'host') network.event(event);
     }
-    for (const shot of simulation.shots) {
-      const trail = view.trails.get(shot.id);
-      trail.push(shot.position);
-      if (trail.length > 35) trail.shift();
-    }
+    updateTrails();
     pendingDays -= settings.tickDays;
   }
 }
 
 function frame(now) {
-  pendingDays += Math.max(0, Math.min(.2, (now - lastFrame) / 1000)) * daysPerSecond;
+  if (roomMode === 'solo' || (roomMode === 'host' && !document.hidden)) {
+    pendingDays += Math.max(0, Math.min(.2, (now - lastFrame) / 1000)) * daysPerSecond;
+    advance(now);
+    if (roomMode === 'host') network.publish(simulation.day, simulation.shots, now);
+  }
   lastFrame = now;
-  advance(now);
   const aim = view.aim;
   if (aim) {
     if (now >= aim.deadline) {

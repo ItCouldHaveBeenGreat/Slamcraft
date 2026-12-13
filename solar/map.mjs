@@ -119,11 +119,11 @@ export class SolarMap {
     }
     this.drawBodies(simulation.states);
 
-    ctx.strokeStyle = '#f1bd728e';
     for (const shot of simulation.shots) {
+      ctx.strokeStyle = shot.owner ? shot.owner.color + 'a8' : '#f1bd728e';
       this.path(view.trails.get(shot.id) ?? []);
       const { x, y } = this.screen(shot.position);
-      circle(ctx, x, y, 3, '#ffe7ad');
+      circle(ctx, x, y, 3, shot.owner?.color ?? '#ffe7ad');
     }
     for (const effect of view.effects) {
       const progress = (now - effect.start) / view.effectDuration;

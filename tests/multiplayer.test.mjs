@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRooms } from '../multiplayer/rooms.mjs';
+import { roomAuthority } from '../solar/room-authority.mjs';
+import { SolarSimulation } from '../solar/simulation.mjs';
+
+const fixture = () => {
+  let at = 0;
+  const request = createRooms({ now: () => at, rtcConfig: async () => ({ iceTransportPolicy: 'relay' }) });
+  return { request, clock: value => { at = value; } };
+};
+
+test('an invite admits up to seven guests with distinct colors and separate credentials', async () => {
+  const { request } = fixture();
+  const host = await request('create', { name: 'Host' });
+  assert.equal(Buffer.from(host.invite, 'base64url').length, 24);
+  assert.notEqual(host.invite, host.key);
+  await assert.rejects(request('poll', {}, host.invite), { status: 410 });
+  await assert.rejects(request('join', { invite: 'invalid', name: 'Guest' }), { status: 410 });
+  for (let i = 0; i < 7; i++) await request('join', { invite: host.invite, name: 'Guest ' + i });
+  await assert.rejects(request('join', { invite: host.invite, name: 'Extra' }), { status: 409 });
+  const { players } = await request('poll', {}, host.key);
+  assert.equal(players.length, 8);
+  assert.equal(new Set(players.map(player => player.color)).size, 8);
+  assert.ok(players.every(player => !('key' in player)));
+  await request('leave', {}, host.key);
+  await assert.rejects(request('join', { invite: host.invite, name: 'Guest' }), { status: 410 });
+});
+
+test('signaling addresses only the intended guest, and reconnect invalidates old descriptions', async () => {
+  const { request } = fixture();
+  const host = await request('create', { name: 'Host' });
+  const guest = await request('join', { invite: host.invite, name: 'Guest' });
+  const other = await request('join', { invite: host.invite, name: 'Other' });
+  const offer = { to: guest.player.id, generation: 1, type: 'offer', sdp: 'offer session' };
+  await assert.rejects(request('signal', offer, guest.key), { status: 400 });
+  await request('signal', offer, host.key);
+  assert.equal((await request('poll', {}, guest.key)).signals[0].sdp, offer.sdp);
+  assert.deepEqual((await request('poll', {}, other.key)).signals, []);
+  await request('signal', { generation: 1, type: 'answer', sdp: 'answer session' }, guest.key);
+  assert.equal((await request('poll', {}, host.key)).signals[0].from, guest.player.id);
+  const { player } = await request('reconnect', {}, guest.key);
+  assert.deepEqual(player, { ...guest.player, generation: 2 });
+  await assert.rejects(request('signal', offer, host.key), { status: 409 });
+  assert.deepEqual((await request('poll', {}, guest.key)).signals, []);
+});
+
+test('an inactive guest loses their seat and an inactive host closes the room', async () => {
+  const { request, clock } = fixture();
+  const host = await request('create', { name: 'Host' });
+  const guest = await request('join', { invite: host.invite, name: 'Guest' });
+  clock(31_000);
+  assert.equal((await request('poll', {}, host.key)).players.length, 1);
+  await assert.rejects(request('reconnect', {}, guest.key), { status: 410 });
+  clock(77_000);
+  await assert.rejects(request('join', { invite: host.invite, name: 'Guest' }), { status: 410 });
+});
+
+test('the host enforces aim ownership, press-time state, expiry, and exactly one launch', () => {
+  const simulation = new SolarSimulation();
+  let at = 0;
+  const authority = roomAuthority(simulation, () => at);
+  const pilot = { id: 'pilot', name: 'Pilot', color: '#abcdef' };
+  const other = { id: 'other', name: 'Other', color: '#123456' };
+  const launch = { type: 'launch', id: 1, direction: { x: 1, y: 0 }, strength: 1 };
+  const aim = authority.receive(pilot, { type: 'aim', id: 1 });
+  simulation.step();
+  assert.equal(authority.receive(other, launch), null);
+  assert.equal(authority.receive(pilot, { type: 'aim', id: 1 }), null);
+  const result = authority.receive(pilot, { ...launch, owner: other });
+  assert.deepEqual(result.shot.position, aim.snapshot.position);
+  assert.deepEqual(result.shot.owner, pilot);
+  assert.equal(authority.receive(pilot, launch), null);
+  assert.equal(simulation.shots.length, 1);
+  authority.receive(pilot, { type: 'aim', id: 2 });
+  at = 15_000;
+  assert.equal(authority.receive(pilot, { ...launch, id: 2 }), null);
+  authority.receive(pilot, { type: 'aim', id: 3 });
+  assert.equal(authority.receive(pilot, { ...launch, id: 3, strength: 2 }), null);
+});

@@ -19,7 +19,7 @@ One room contains a shared solar system and up to eight players, including one b
 
 ## Disconnects
 
-A guest disconnect leaves their launched probes in flight. Hold their seat briefly for reconnect. When the host goes away, freeze guests at the last known state and show **Host disconnected**. Resume if the same host reconnects within the grace period with the room state intact. Otherwise close the room and invalidate the invite. Save/load and host transfer are outside the first version.
+A guest disconnect leaves their launched probes in flight. Hold their seat for 30 seconds. When the host goes away, freeze guests at the last known state and show **Host disconnected**. Resume if the same host reconnects within the grace period with the room state intact. Otherwise close the room and invalidate the invite. The room service expires rooms after 45 seconds without a host heartbeat or two hours from creation. Save/load and host transfer are outside the first version.
 
 ## Acceptance checks
 
@@ -29,4 +29,4 @@ A guest disconnect leaves their launched probes in flight. Hold their seat brief
 - Reconnect a guest and verify restored identity, color, and world state. Suspend and close the host tab in separate checks.
 - Verify solo play without network services.
 
-Provider, service hosting, and exact reconnect grace periods are implementation choices. Local integration can start before provider setup. Testing from separate networks requires a deployed signaling endpoint and managed TURN credentials.
+The signaling service uses JSON over HTTPS and a single in-memory room registry. The managed TURN integration uses Cloudflare Realtime credentials. Configure a deployed signaling origin and TURN key to test the relay across separate networks. The local direct test mode is restricted to loopback.

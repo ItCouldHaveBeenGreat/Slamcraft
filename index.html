@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d16">
   <title>Slamcraft — Solar System</title>
-  <link rel="stylesheet" href="./solar/style.css">
-  <script type="module" src="./solar/app.mjs?v=belt2"></script>
+  <link rel="stylesheet" href="./solar/style.css?v=rooms1">
+  <script type="module" src="./solar/app.mjs?v=rooms1"></script>
 </head>
 <body>
   <main class="app">
@@ -16,6 +16,8 @@
     <header class="header">
       <h1>Slamcraft</h1>
       <p>Solar system</p>
+      <button id="room-open" type="button">Multiplayer</button>
+      <p id="room-summary" role="status" hidden></p>
     </header>
 
     <aside class="telemetry" aria-label="Simulation status">
@@ -41,5 +43,29 @@
       </div>
     </nav>
   </main>
+  <dialog id="multiplayer" aria-labelledby="room-title">
+    <div class="room-heading">
+      <h2 id="room-title">Multiplayer</h2>
+      <button id="room-close" type="button" aria-label="Close multiplayer">×</button>
+    </div>
+    <form id="room-setup">
+      <label for="player-name">Display name</label>
+      <input id="player-name" name="name" maxlength="24" required autocomplete="nickname">
+      <button id="room-submit" type="submit">Create room</button>
+    </form>
+    <section id="room-session" hidden>
+      <p id="room-status"></p>
+      <div id="invite-fields">
+        <label for="room-invite">Invite link</label>
+        <div class="invite-row">
+          <input id="room-invite" readonly>
+          <button id="invite-copy" type="button">Copy link</button>
+        </div>
+      </div>
+      <ul id="room-players" aria-label="Players"></ul>
+      <button id="room-leave" type="button">Leave room</button>
+    </section>
+    <p id="room-error" role="status"></p>
+  </dialog>
 </body>
 </html>

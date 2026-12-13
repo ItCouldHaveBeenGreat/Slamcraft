@@ -170,6 +170,12 @@ export class SolarSimulation {
     return shot;
   }
 
+  sync(day, shots) {
+    this.day = day;
+    this.states = stateAt(day);
+    this.shots = shots;
+  }
+
   step() {
     const tick = tickAt(this.day, this.states, this.settings.tickDays);
     const active = [];
