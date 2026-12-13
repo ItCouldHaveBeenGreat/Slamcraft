@@ -7,7 +7,7 @@ export const defaults = Object.freeze({
   aimSeconds: 15,
   pullPixels: 100,
   maxLaunchSpeed: .09, // AU per simulated day
-  previewTicks: 20,
+  previewTicks: 200,
   lifetimeDays: 365.25,
   projectileRadius: .0015,
 });

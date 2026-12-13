@@ -27,7 +27,7 @@ test('preview matches the subsequent flight even after holding a launch', () => 
   for (let i = 0; i < 30; i++) simulation.step();
   const preview = simulation.preview(snapshot, positiveX, 1);
   assert.notDeepEqual(atPress.points, preview.points);
-  assert.equal(preview.points.length, 21);
+  assert.equal(preview.points.length, 201);
   assert.equal(simulation.shots.length, 0);
   simulation.launch(snapshot, positiveX, 1);
   for (const point of preview.points.slice(1)) {

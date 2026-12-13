@@ -17,7 +17,7 @@ One local player starts with an authorized launch site on Earth. Model a player'
 1. Press an authorized launch site, pull back by dragging, and release to fire. Use the same gesture for touch and mouse.
 2. On press, snapshot the launch site's position and orbital velocity in simulation coordinates. The snapshot stays fixed while the planets continue to move. On release, start from the captured position with the captured velocity plus the velocity imparted by the pull. The projectile experiences gravity from the bodies at their current positions throughout flight.
 3. Launch opposite the pull. Longer pulls increase launch speed up to a configurable maximum. Show pullback visually and report strength in fictional thrust units. Shake the aiming indicator once strength reaches 90% of maximum.
-4. Preview the first 20 simulation ticks of the trajectory by default. Calculate what would happen if the player released now, using the same starting state and physics as a live shot. Update the preview as the aim or the planets move. The preview horizon is configurable per player for future upgrades.
+4. Preview the first 200 simulation ticks of the trajectory by default. Calculate what would happen if the player released now, using the same starting state and physics as a live shot. Update the preview as the aim or the planets move. The preview horizon is configurable per player for future upgrades.
 5. Cancel a held aim when the configurable timer expires. Start with 15 real seconds. A new press takes a fresh snapshot from the launch site's current position and velocity.
 
 ## Flight and impact

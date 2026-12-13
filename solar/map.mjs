@@ -153,32 +153,14 @@ export class SolarMap {
       }
       onScreen.push({ body, x, y });
     }
-    const labels = [];
-    const earth = onScreen.find(point => point.body.id === 'earth');
-    const ordered = earth ? [earth, ...onScreen.filter(point => point !== earth)] : onScreen;
-    for (const { body, x, y } of ordered) {
+    for (const { body, x, y } of onScreen) {
       ctx.font = (body.id === 'earth' ? '600 ' : '') + '12px system-ui';
-      const width = ctx.measureText(body.label).width + 4;
-      const gap = body.mapRadius + (body.id === 'earth' ? 10 : 6);
-      const top = y - 8;
-      const bottom = y + 8;
-      const label = [x + gap, x - gap - width].map(left => ({ left, right: left + width, top }))
-        .find(({ left, right }) => {
-          if (left < 4 || right > this.width - 3 || top < 3 || bottom > this.height) return false;
-          if (labels.some(other => right > other.left && left < other.right && Math.abs(top - other.top) < 15)) return false;
-          return !onScreen.some(point => {
-            const dx = Math.max(left - point.x, point.x - right, 0);
-            const dy = Math.max(top - point.y, point.y - bottom, 0);
-            return Math.hypot(dx, dy) < point.body.mapRadius + 3;
-          });
-        });
-      if (!label) continue;
-      labels.push(label);
+      const left = x + body.mapRadius + (body.id === 'earth' ? 10 : 6);
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#090d16';
-      ctx.strokeText(body.label, label.left, y + 4);
+      ctx.strokeText(body.label, left, y + 4);
       ctx.fillStyle = body.id === 'earth' ? accent : '#c4cee0';
-      ctx.fillText(body.label, label.left, y + 4);
+      ctx.fillText(body.label, left, y + 4);
     }
     ctx.lineWidth = 1;
   }
