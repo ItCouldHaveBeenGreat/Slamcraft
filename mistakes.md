@@ -11,3 +11,7 @@ The first Jupiter flyby test used an impulse threshold without deriving it from 
 ## 2026-12-12 — The solar disk and collision boundary disagreed
 
 The Sun kept a fixed screen radius while collision checks used a radius in world coordinates. At low zoom, a shot could cross the visible disk without hitting. Draw collision-critical boundaries from the same world radius used by collision checks, and verify fast crossings as well as changes in zoom.
+
+## 2026-12-12 — A reconnect check matched two UI surfaces
+
+The browser check queried every player color chip after the leaderboard added a second set. A valid reordering by Boost then failed the reconnect assertion. Scope identity checks to the room roster and verify leaderboard order separately from player identity.
