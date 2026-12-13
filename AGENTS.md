@@ -10,6 +10,7 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [ROADMAP.md](ROADMAP.md) for p
 
 ## Implementation
 
+- Commit routine changes directly to `main` for user testing. Open a pull request when requested.
 - Prioritize a usable mechanics sandbox over production architecture or visual polish.
 - Use browser JavaScript and static hosting; no backend or mandatory local server for the user. Keep dependencies minimal. Preserve GitHub Pages compatibility, including repository-relative paths.
 - Keep world geometry and occupancy independent of Three.js, DOM, and gameplay rules. Keep rendering and editor controls separate from resource simulation. Extract modules when useful, not merely for abstraction.

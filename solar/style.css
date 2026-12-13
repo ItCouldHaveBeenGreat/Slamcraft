@@ -1,0 +1,105 @@
+:root {
+  color-scheme: dark;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: #090d16;
+  color: #eef4ff;
+  --muted: #adb9cd;
+  --accent: #8de9e1;
+  --panel: #101927ed;
+  --border: #334459;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+
+.app {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+#map {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+#map:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+#map[data-gesture="pan"] { cursor: grabbing; }
+#map[data-gesture="aim"] { cursor: crosshair; }
+
+.header, .telemetry, .launch-panel, .map-controls { position: absolute; }
+.header { top: 26px; left: 30px; pointer-events: none; }
+.header h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); line-height: 1; letter-spacing: -.065em; }
+.header p { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+
+.telemetry {
+  top: 26px;
+  right: 28px;
+  min-width: 198px;
+  max-width: 280px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 12px 15px;
+  pointer-events: none;
+}
+
+.telemetry dl { margin: 0; display: grid; gap: 8px; }
+.telemetry dl div { display: flex; justify-content: space-between; gap: 16px; }
+.telemetry dt, #last-event { font-size: 12px; color: var(--muted); }
+.telemetry dd { margin: 0; font: 600 13px ui-monospace, monospace; }
+#last-event { margin: 10px 0 0; padding-top: 9px; border-top: 1px solid var(--border); }
+
+.launch-panel {
+  left: 28px;
+  bottom: 25px;
+  max-width: calc(100% - 56px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 12px 15px;
+  pointer-events: none;
+}
+
+.launch-label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+#launch-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+#instructions { margin: 7px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+#aim-details { margin: 9px 0 0; display: flex; justify-content: space-between; gap: 14px; color: var(--accent); font: 600 12px ui-monospace, monospace; }
+
+.map-controls { right: 28px; bottom: 25px; display: flex; align-items: center; gap: 7px; }
+.zoom-controls { display: flex; }
+.map-controls button {
+  min-height: 44px;
+  padding: 0 13px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: inherit;
+  font: 600 12px "Segoe UI", system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.map-controls button:hover { background: #26354a; }
+.map-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.zoom-controls button { min-width: 44px; font-size: 20px; }
+.zoom-controls button:first-child { border-radius: 9px 0 0 9px; }
+.zoom-controls button:last-child { border-radius: 0 9px 9px 0; margin-left: -1px; }
+
+@media (max-width: 700px) {
+  .header { top: 19px; left: 14px; }
+  .header p { margin-top: 6px; font-size: 12px; }
+  .telemetry { top: 15px; right: 12px; min-width: 145px; max-width: 165px; padding: 9px 10px; }
+  .telemetry dl { gap: 6px; }
+  .telemetry dl div { gap: 7px; }
+  .launch-panel { left: 12px; bottom: calc(64px + env(safe-area-inset-bottom)); max-width: calc(100% - 24px); padding: 9px 11px; }
+  .map-controls { right: 12px; bottom: calc(11px + env(safe-area-inset-bottom)); }
+  .map-controls button { padding: 0 10px; }
+}

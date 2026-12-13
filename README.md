@@ -1,7 +1,16 @@
 # Slamcraft
-Mechanics prototyping 
+
+## Solar system prototype
+
+Pull back from Earth and release to launch. Drag elsewhere to pan. Pinch on touchscreens or use the mouse wheel to zoom. Use **Full system** to see the outer orbits and **Center Earth** to return to the launch site.
+
+The map uses a planar approximation of J2000 mean orbits and integrates projectile gravity from the moving bodies. Display sizes and hit radii are scaled independently. The default clock runs at 220,000×. The [prototype spec](specs/solar-system.md) defines the Earth-to-Mars pacing benchmark and launch settings. [NASA JPL orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [NASA JPL physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html)
+
+Run the simulation, grid, and power checks with `node --test --test-reporter=spec`.
 
 ## Spaceship Grid Lab
+
+Open the original builder at the project-relative [spaceship/](spaceship/) route.
 
 Slamcraft is a static 3D editor for arranging components on a 30 × 30 × 30 grid.
 Tap the active layer in **Place** mode or tap a block in **Select** mode. Drag
