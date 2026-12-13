@@ -1,4 +1,4 @@
-import { bodies, orbitalState } from './orbits.mjs?v=124d90f';
+import { bodies, orbitalState } from './orbits.mjs?v=belt1';
 
 export const defaults = Object.freeze({
   startDay: 0,
@@ -11,6 +11,13 @@ export const defaults = Object.freeze({
   lifetimeDays: 365.25,
   projectileRadius: .0015,
 });
+
+// Amplify projectile bends without changing the bodies' mapped orbits.
+const solarGravity = 4;
+const planetGravity = 45;
+const earthMu = bodies.find(body => body.id === 'earth').mu;
+const probeMu = bodies.map(body => body.id === 'sun' ? body.mu * solarGravity
+  : earthMu * planetGravity * (body.mu / earthMu) ** .72);
 
 const stateAt = day => bodies.map(body => orbitalState(body, day));
 
@@ -37,7 +44,12 @@ function gravity(tick, elapsed, position, speed) {
     // Use the surface density limit inside the physical radius. The larger
     // gameplay hit region is independent of this force calculation.
     const distance = Math.sqrt(Math.max(body.radiusSquared, dx ** 2 + dy ** 2));
-    const factor = body.mu / distance ** 3;
+    // Strengthen the field outside the hit radius. Keep the departure
+    // surface well-conditioned and avoid a force discontinuity.
+    const blend = Math.max(0, Math.min(1, distance / body.hitRadius - 1));
+    const boosted = body.id === 'sun' ? probeMu[i]
+      : body.mu + (probeMu[i] - body.mu) * blend;
+    const factor = boosted / distance ** 3;
     x += dx * factor;
     y += dy * factor;
     // Refine near a body and during fast flybys.

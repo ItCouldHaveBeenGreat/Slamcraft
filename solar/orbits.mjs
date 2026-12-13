@@ -20,6 +20,9 @@ const rows = [
   ['saturn', 'Saturn', 9.53667594, .05386179, 49.95424423, 92.59887831, 1222.49362201, 37931187, 58232, .045, 11.5, '#e0c998'],
   ['uranus', 'Uranus', 19.18916464, .04725744, 313.23810451, 170.95427630, 428.48202785, 5793939, 25362, .033, 9, '#90dfdc'],
   ['neptune', 'Neptune', 30.06992276, .00859048, -55.12002969, 44.96476227, 218.45945325, 6836529, 24622, .033, 8, '#91a7ff'],
+  // NASA asteroid fact sheet. Starting phases are chosen for the game map.
+  ['ceres', 'Ceres', 2.768, .0758, 78, 73, 7826, 62.63, 470, .010, 4, '#c8b6a2'],
+  ['pallas', 'Pallas', 2.772, .2310, 224, 310, 7809, 13.68, 259, .008, 3.5, '#a3acb8'],
   ['pluto', 'Pluto', 39.482, .2488, 238.929, 224.068, 145.312, 870, 1188, .015, 4, '#d0bbaa'],
 ];
 
@@ -29,7 +32,7 @@ const marsAxis = rows.find(([id]) => id === 'mars')[2];
 function gameAxis(id, axis) {
   if (id === 'mercury') return .49;
   const beyondMars = Math.max(0, axis - marsAxis);
-  return axis - beyondMars + beyondMars / (1 + beyondMars / 10);
+  return axis - beyondMars + beyondMars / (1 + beyondMars / 5.5);
 }
 
 export const bodies = rows.map(([

@@ -38,7 +38,7 @@ test('preview matches the subsequent flight even after holding a launch', () => 
 
 test('a maximum-power J2000 shot from Earth reaches Mars within 10 seconds', () => {
   const simulation = new SolarSimulation();
-  const heading = -14.25 * Math.PI / 180;
+  const heading = -7.4 * Math.PI / 180;
   simulation.launch(earthShot(simulation), { x: Math.cos(heading), y: Math.sin(heading) }, 1);
   const deadline = 10 * defaults.simulationRate / 86400;
   let event;
@@ -59,7 +59,7 @@ test('nearby planetary gravity changes the velocity of a probe passing Jupiter',
   }, positiveX, 0);
   assert.deepEqual(simulation.step(), []);
   // At this distance the Sun alone cannot produce this impulse in one tick.
-  const solarImpulseBound = bodies[0].mu / (Math.hypot(jupiter.position.x, jupiter.position.y) - .2) ** 2 * defaults.tickDays;
+  const solarImpulseBound = 4 * bodies[0].mu / (Math.hypot(jupiter.position.x, jupiter.position.y) - .2) ** 2 * defaults.tickDays;
   assert.ok(shot.velocity.x < -2 * solarImpulseBound);
 });
 

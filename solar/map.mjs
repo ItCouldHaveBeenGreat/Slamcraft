@@ -1,10 +1,15 @@
-import { bodies, orbitPoint } from './orbits.mjs?v=124d90f';
+import { bodies, orbitPoint } from './orbits.mjs?v=belt1';
 
 const accent = '#8de9e1';
 const earthIndex = bodies.findIndex(body => body.id === 'earth');
 const outerDiameter = 2.25 * Math.max(...bodies.map(body => body.axis * (1 + body.e)));
 const orbitPaths = bodies.map(body => Array.from({ length: 181 },
   (_, index) => orbitPoint(body, index * Math.PI / 90)));
+const belt = Array.from({ length: 390 }, (_, i) => {
+  const angle = i * 2.39996323;
+  const radius = 1.94 + ((i * 127 + i ** 2 * 13) % 503) / 503 * .88;
+  return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, brightness: .12 + i % 7 * .035 };
+});
 const stars = Array.from({ length: 240 }, (_, i) => ({
   x: ((i * 491 + i ** 2 * 7) % 2141) / 2141,
   y: ((i * 659 + i ** 2 * 3) % 2017) / 2017,
@@ -102,10 +107,15 @@ export class SolarMap {
       ctx.fillRect(star.x * this.width, star.y * this.height, 1.3, 1.3);
     }
 
+    for (const rock of belt) {
+      const { x, y } = this.screen(rock);
+      ctx.fillStyle = 'rgba(213,184,153,' + rock.brightness + ')';
+      ctx.fillRect(x, y, 1.2, 1.2);
+    }
     ctx.lineWidth = 1;
     for (let i = 1; i < bodies.length; i++) {
       ctx.strokeStyle = i === earthIndex ? '#345772' : '#364058aa';
-      this.path(orbitPaths[i]);
+      if (bodies[i].id !== 'ceres' && bodies[i].id !== 'pallas') this.path(orbitPaths[i]);
     }
     this.drawBodies(simulation.states);
 
@@ -123,7 +133,7 @@ export class SolarMap {
       circle(ctx, x, y, Math.max(1, 4 * (1 - progress)), '#fff1c8');
     }
     ctx.globalAlpha = 1;
-    if (view.aim) this.drawAim(view.aim, now);
+    if (view.aim) this.drawAim(view.aim, simulation.states, now);
   }
 
   drawBodies(states) {
@@ -166,7 +176,7 @@ export class SolarMap {
     ctx.lineWidth = 1;
   }
 
-  drawAim(aim, now) {
+  drawAim(aim, states, now) {
     const ctx = this.ctx;
     const start = this.screen(aim.snapshot.position);
     const jitter = aim.strength >= .9 && !aim.reduceMotion ? Math.sin(now / 17) * 2 : 0;
@@ -180,7 +190,18 @@ export class SolarMap {
       ctx.setLineDash([]);
       if (aim.preview.event?.type === 'impact') {
         const hit = this.screen(aim.preview.event.position);
-        circle(ctx, hit.x, hit.y, 5, null, color);
+        const body = aim.preview.event.body;
+        const target = this.screen(states[bodies.indexOf(body)].position);
+        const targetRadius = body.id === 'sun' ? body.hitRadius * this.scale : body.mapRadius;
+        ctx.setLineDash([2, 4]);
+        ctx.strokeStyle = '#fff';
+        ctx.beginPath();
+        ctx.moveTo(hit.x, hit.y);
+        ctx.lineTo(target.x, target.y);
+        ctx.stroke();
+        circle(ctx, target.x, target.y, targetRadius + 5, null, '#fff');
+        ctx.setLineDash([]);
+        circle(ctx, hit.x, hit.y, 5, null, '#fff');
       }
     }
     ctx.beginPath();
