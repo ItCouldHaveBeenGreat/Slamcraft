@@ -8,7 +8,7 @@ One local player starts with an authorized launch site on Earth. Model a player'
 
 ## World and camera
 
-- Use real solar-system masses and orbits as the baseline. Move Mercury outward and compress orbital distances beyond Mars, adjusting orbital periods to the new distances. Preserve the Earth-to-Mars orbital scale. Gravity assists are possible. Amplify gravity on probes for gameplay, with a 4× solar field and stronger planetary fields that still rank by mass. The boost leaves body orbits unchanged. Run the simulation at an accelerated rate and tune it against the flight benchmark below.
+- Use real solar-system masses and orbits as the baseline. Move Mercury outward and compress orbital distances beyond Mars, adjusting orbital periods to the new distances, then halving the orbital speed of every orbiting body. Preserve the Earth-to-Mars orbital scale. Gravity assists are possible. Amplify gravity on probes for gameplay, with a 4× solar field and stronger planetary fields that still rank by mass. The boost leaves body orbits unchanged. Run the simulation at an accelerated rate and tune it against the flight benchmark below.
 - Keep gravity, collision size, and display size independent. Planetary hit radii are larger than their real radii. Compress displayed sizes so Mercury remains a visible circle, Jupiter appears larger, and the Sun is largest. As a rough visual reference, Jupiter can appear three times Mercury's diameter and the Sun twice Jupiter's.
 - The camera stays where the player puts it. Drag the map to pan, and use pinch or the mouse wheel to zoom. On an authorized launch site, a press and drag aims instead. If a second finger joins while aiming, cancel the shot and use the gesture for navigation.
 
@@ -29,7 +29,7 @@ One local player starts with an authorized launch site on Earth. Model a player'
 
 ## Prototype checks
 
-- Establish a repeatable Earth-to-Mars case with a recorded starting orbital state and direction. A maximum-power shot should hit Mars within 10 real seconds of release at the default simulation rate. Tune the rate and launch speed together. The baseline starts at J2000 day zero and fires at −14.65° from ecliptic +X. At 220,000× with a maximum launch velocity change of 0.117 AU per simulated day, the baseline reaches Mars in 6.58 real seconds.
+- Establish a repeatable Earth-to-Mars case with a recorded starting orbital state and direction. A maximum-power shot should hit Mars within 10 real seconds of release at the default simulation rate. Tune the rate and launch speed together. The baseline starts at J2000 day zero and fires at −20.55° from ecliptic +X. At 220,000× with a maximum launch velocity change of 0.117 AU per simulated day, the baseline reaches Mars in 6.31 real seconds.
 - Hold an aim as Earth moves. Verify that the launch position and inherited velocity stay fixed. Verify that the preview updates with moving bodies and matches the start of a shot released from the same simulation state.
 - Check that aiming, panning, and zooming work with touch and mouse. A pinch or aim timeout cancels without firing. Moving the camera during flight leaves the shot in flight.
 - Launch a second shot while the first is in flight. Verify that collisions and lifetime expiry remove the appropriate projectiles and place the poof correctly.

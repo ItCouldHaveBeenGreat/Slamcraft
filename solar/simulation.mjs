@@ -1,4 +1,4 @@
-import { bodies, orbitalState } from './orbits.mjs?v=belt2';
+import { bodies, orbitalState } from './orbits.mjs?v=slow1';
 
 export const defaults = Object.freeze({
   startDay: 0,

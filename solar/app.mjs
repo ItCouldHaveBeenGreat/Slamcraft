@@ -1,10 +1,10 @@
-import { bodies } from './orbits.mjs?v=belt2';
-import { SolarSimulation, launchState } from './simulation.mjs?v=boost1';
-import { SolarMap } from './map.mjs?v=boost1';
-import { roomAuthority } from './room-authority.mjs?v=boost1';
+import { bodies } from './orbits.mjs?v=slow1';
+import { SolarSimulation, launchState } from './simulation.mjs?v=slow1';
+import { SolarMap } from './map.mjs?v=slow1';
+import { roomAuthority } from './room-authority.mjs?v=slow1';
 import { roomsUI } from './room-ui.mjs?v=boost1';
 import { BoostEconomy, launchCost, minStrength } from './boost.mjs?v=resources1';
-import { botPlayer, createBot } from './playtest-bot.mjs?v=boost1';
+import { botPlayer, createBot } from './playtest-bot.mjs?v=slow1';
 import { resourcePanels } from './resource-panels.mjs?v=resources1';
 
 const get = id => document.getElementById(id);

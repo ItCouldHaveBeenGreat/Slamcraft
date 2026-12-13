@@ -2,6 +2,7 @@ const radians = Math.PI / 180;
 const auKm = 149597870.7;
 const gmToAuDays = 86400 ** 2 / auKm ** 3;
 const fullTurn = 2 * Math.PI;
+const orbitPace = .5;
 
 // JPL J2000 mean elements, flattened to the ecliptic and held constant
 // apart from longitude. Earth uses the Earth–Moon barycenter orbit.
@@ -47,7 +48,7 @@ export const bodies = rows.map(([
     id, label, axis: scaledAxis, e, hitRadius, mapRadius, color,
     beltMember: ['ceres', 'pallas', 'vesta', 'hygiea'].includes(id),
     meanAnomaly: (longitude - perihelion) * radians,
-    meanMotion: rate * radians / 36525 * motionScale,
+    meanMotion: rate * radians / 36525 * motionScale * orbitPace,
     cosPerihelion: Math.cos(perihelion * radians),
     sinPerihelion: Math.sin(perihelion * radians),
     minorRatio: Math.sqrt(1 - e ** 2),

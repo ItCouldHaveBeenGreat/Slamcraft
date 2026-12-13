@@ -7,6 +7,11 @@ const earthIndex = bodies.findIndex(body => body.id === 'earth');
 const earthShot = sim => launchState(sim.player.launchSites[0], sim.states);
 const positiveX = { x: 1, y: 0 };
 
+test('Earth takes about two simulated years to complete one orbit', () => {
+  const period = 2 * Math.PI / bodies[earthIndex].meanMotion;
+  assert.ok(Math.abs(period - 730.5) < .1);
+});
+
 test('a launch uses the position and velocity captured at press time', () => {
   const simulation = new SolarSimulation();
   const snapshot = earthShot(simulation);
@@ -38,7 +43,7 @@ test('preview matches the subsequent flight even after holding a launch', () => 
 
 test('a maximum-power J2000 shot from Earth reaches Mars within 10 seconds', () => {
   const simulation = new SolarSimulation();
-  const heading = -14.65 * Math.PI / 180;
+  const heading = -20.55 * Math.PI / 180;
   simulation.launch(earthShot(simulation), { x: Math.cos(heading), y: Math.sin(heading) }, 1);
   const deadline = 10 * defaults.simulationRate / 86400;
   let event;

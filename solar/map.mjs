@@ -1,4 +1,4 @@
-import { bodies, orbitPoint } from './orbits.mjs?v=belt2';
+import { bodies, orbitPoint } from './orbits.mjs?v=slow1';
 import { bodyIncome } from './boost.mjs?v=boost1';
 
 const accent = '#8de9e1';

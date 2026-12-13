@@ -1,11 +1,11 @@
 import { affordableStrength } from './boost.mjs?v=boost1';
-import { launchState } from './simulation.mjs?v=boost1';
+import { launchState } from './simulation.mjs?v=slow1';
 
 export const botPlayer = Object.freeze({ id: 'playtest-bot', name: 'Bot', color: '#ffac74' });
 
 export function createBot(simulation, economy, sendInput) {
   let id = 0;
-  let heading = -14.65 * Math.PI / 180;
+  let heading = -20.55 * Math.PI / 180;
   let nextAttempt = 0;
   const pending = new Map();
 
