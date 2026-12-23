@@ -1,5 +1,5 @@
 import { affordableStrength } from './boost.mjs?v=boost1';
-import { launchState } from './simulation.mjs?v=slow1';
+import { launchState } from './simulation.mjs?v=durability1';
 
 export const botPlayer = Object.freeze({ id: 'playtest-bot', name: 'Bot', color: '#ffac74' });
 

@@ -186,7 +186,7 @@ export function createNetwork(origin, callbacks) {
       if (!authenticated || !session.player.host || now - lastPublish < 60 ||
           !players.some(player => !player.host && player.connected)) return;
       lastPublish = now;
-      const current = shots.map(({ id, position, owner }) => ({ id, position, owner }));
+      const current = shots.map(({ id, position, owner, durability }) => ({ id, position, owner, durability }));
       for (let offset = 0; offset < current.length || offset === 0; offset += chunkSize) {
         const message = { type: 'state', day, part: offset / chunkSize,
           final: offset + chunkSize >= current.length, economy: offset === 0 ? economy : undefined,

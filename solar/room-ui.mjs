@@ -1,4 +1,4 @@
-import { createNetwork } from './room-network.mjs?v=socket1';
+import { createNetwork } from './room-network.mjs?v=durability1';
 
 export function roomsUI(callbacks) {
   const get = id => document.getElementById(id);

@@ -132,6 +132,14 @@ export class SolarMap {
       ctx.globalAlpha = Math.max(0, 1 - progress);
       circle(ctx, x, y, 3 + 16 * progress, null, '#ffdc9e');
       circle(ctx, x, y, Math.max(1, 4 * (1 - progress)), '#fff1c8');
+      if (effect.burst) {
+        for (let i = 0; i < 7; i++) {
+          const angle = i * Math.PI * 2 / 7;
+          const distance = 4 + 17 * progress;
+          circle(ctx, x + Math.cos(angle) * distance, y + Math.sin(angle) * distance,
+            Math.max(.7, 2 * (1 - progress)), i % 2 ? '#ffab85' : '#fff1c8');
+        }
+      }
     }
     ctx.globalAlpha = 1;
     if (view.aim) this.drawAim(view.aim, simulation.states, now);

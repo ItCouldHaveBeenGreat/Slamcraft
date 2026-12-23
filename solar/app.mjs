@@ -1,10 +1,10 @@
 import { bodies } from './orbits.mjs?v=slow1';
-import { SolarSimulation, launchState } from './simulation.mjs?v=slow1';
-import { SolarMap } from './map.mjs?v=slow1';
-import { roomAuthority } from './room-authority.mjs?v=bothome1';
-import { roomsUI } from './room-ui.mjs?v=socket1';
+import { SolarSimulation, launchState } from './simulation.mjs?v=durability1';
+import { SolarMap } from './map.mjs?v=durability1';
+import { roomAuthority } from './room-authority.mjs?v=durability1';
+import { roomsUI } from './room-ui.mjs?v=durability1';
 import { BoostEconomy, launchCost, minStrength, soloStartingBoost } from './boost.mjs?v=bothome1';
-import { botPlayer, createBot, pickBotHome } from './playtest-bot.mjs?v=bothome1';
+import { botPlayer, createBot, pickBotHome } from './playtest-bot.mjs?v=durability1';
 import { resourcePanels } from './resource-panels.mjs?v=resources1';
 
 const get = id => document.getElementById(id);
@@ -63,11 +63,11 @@ function updateTrails() {
 
 function showEvent(event, now = performance.now()) {
   view.trails.delete(event.shotId);
-  view.effects.push({ position: event.position, start: now });
+  view.effects.push({ position: event.position, start: now, burst: event.type === 'destruction' });
   if (event.capture) report((event.capture.id === walletId ? 'You' : event.capture.name) +
     ' captured ' + event.body.label + '.');
   else if (event.type === 'impact') report('Probe ' + event.shotId + ' hit ' + event.body.label + '.');
-  else report('Probe ' + event.shotId + ' expired.');
+  else report('Probe ' + event.shotId + (event.type === 'destruction' ? ' destroyed.' : ' expired.'));
 }
 
 function setGesture(value) {

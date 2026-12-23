@@ -10,6 +10,7 @@ export const defaults = Object.freeze({
   previewTicks: 200,
   lifetimeDays: 365.25,
   projectileRadius: .0015,
+  projectileDurability: 100,
 });
 
 // Amplify projectile bends without changing the bodies' mapped orbits.
@@ -112,12 +113,14 @@ export function makeProjectile(snapshot, direction, strength, day, settings, id)
     velocity: { x: snapshot.velocity.x + direction.x * speed,
       y: snapshot.velocity.y + direction.y * speed },
     radius: settings.projectileRadius,
+    durability: settings.projectileDurability,
+    launchOverlap: new Set(),
     expires: day + settings.lifetimeDays,
     clearOfSource: false,
   };
 }
 
-function advanceProjectile(shot, tick) {
+function advanceProjectile(shot, tick, path) {
   const limit = Math.min(tick.duration, Math.max(0, shot.expires - tick.day));
   let elapsed = 0;
   while (elapsed < limit - 1e-10) {
@@ -133,19 +136,60 @@ function advanceProjectile(shot, tick) {
         x: shot.position.x + (x - shot.position.x) * hit.fraction,
         y: shot.position.y + (y - shot.position.y) * hit.fraction,
       };
+      const time = elapsed + step * hit.fraction;
+      path?.push({ time, position });
       return { type: 'impact', body: hit.body, position, ownerId: shot.owner?.id,
-        day: tick.day + elapsed + step * hit.fraction, shotId: shot.id };
+        day: tick.day + time, shotId: shot.id };
     }
     const second = gravity(tick, elapsed + step, next, speed);
     shot.velocity.x += (first.x + second.x) * step * .5;
     shot.velocity.y += (first.y + second.y) * step * .5;
     shot.position = next;
     elapsed += step;
+    path?.push({ time: elapsed, position: next });
   }
   if (shot.expires <= tick.day + tick.duration + 1e-10) {
     return { type: 'expiry', position: shot.position, day: shot.expires, shotId: shot.id };
   }
   return null;
+}
+
+const interpolate = (from, to, fraction) => ({
+  x: from.x + (to.x - from.x) * fraction,
+  y: from.y + (to.y - from.y) * fraction,
+});
+const relative = (a, b) => ({ x: a.x - b.x, y: a.y - b.y });
+const atTime = (a, b, time) => interpolate(a.position, b.position, (time - a.time) / (b.time - a.time));
+
+function probeContact(a, b) {
+  const radius = a.shot.radius + b.shot.radius;
+  const overlaps = a.shot.launchOverlap.has(b.shot.id) ? a.shot.launchOverlap : b.shot.launchOverlap;
+  const overlapId = overlaps === a.shot.launchOverlap ? b.shot.id : a.shot.id;
+  let i = 1, j = 1;
+  while (i < a.path.length && j < b.path.length) {
+    const a0 = a.path[i - 1], a1 = a.path[i];
+    const b0 = b.path[j - 1], b1 = b.path[j];
+    const start = Math.max(a0.time, b0.time), end = Math.min(a1.time, b1.time);
+    if (start < end) {
+      const from = relative(atTime(a0, a1, start), atTime(b0, b1, start));
+      const to = relative(atTime(a0, a1, end), atTime(b0, b1, end));
+      if (overlaps.has(overlapId) && Math.hypot(from.x, from.y) > radius) overlaps.delete(overlapId);
+      if (overlaps.has(overlapId)) {
+        if (Math.hypot(to.x, to.y) > radius) overlaps.delete(overlapId);
+      } else {
+        const fraction = firstContact(from, to, radius);
+        if (Number.isFinite(fraction)) return start + (end - start) * fraction;
+      }
+    }
+    if (a1.time <= b1.time) i++;
+    if (b1.time <= a1.time) j++;
+  }
+  return Infinity;
+}
+
+function positionOnPath(path, time) {
+  const end = path.findIndex(point => point.time >= time);
+  return end > 0 ? atTime(path[end - 1], path[end], time) : path[0].position;
 }
 
 export class SolarSimulation {
@@ -155,17 +199,23 @@ export class SolarSimulation {
     this.states = stateAt(this.day);
     this.shots = [];
     this.nextId = 1;
-    const { maxLaunchSpeed, previewTicks, lifetimeDays, projectileRadius } = this.settings;
+    const { maxLaunchSpeed, previewTicks, lifetimeDays, projectileRadius, projectileDurability } = this.settings;
     this.player = {
       id: 'local',
       launchSites: [{ bodyId: 'earth' }],
-      launchProfile: { maxLaunchSpeed, previewTicks, lifetimeDays, projectileRadius },
+      launchProfile: { maxLaunchSpeed, previewTicks, lifetimeDays, projectileRadius, projectileDurability },
     };
   }
 
   launch(snapshot, direction, strength) {
     const shot = makeProjectile(snapshot, direction, strength,
       this.day, this.player.launchProfile, this.nextId++);
+    for (const other of this.shots) {
+      if (other.source === shot.source && !other.clearOfSource &&
+          Math.hypot(shot.position.x - other.position.x, shot.position.y - other.position.y) <= shot.radius + other.radius) {
+        shot.launchOverlap.add(other.id);
+      }
+    }
     this.shots.push(shot);
     return shot;
   }
@@ -178,16 +228,48 @@ export class SolarSimulation {
 
   step() {
     const tick = tickAt(this.day, this.states, this.settings.tickDays);
-    const active = [];
+    const timeline = [];
+    const trackContacts = this.shots.length > 1;
+    const flights = this.shots.map(shot => {
+      const path = trackContacts ? [{ time: 0, position: shot.position }] : null;
+      const event = shot.durability <= 0
+        ? { type: 'destruction', position: shot.position, day: tick.day, shotId: shot.id }
+        : advanceProjectile(shot, tick, path);
+      if (event) timeline.push({ day: event.day, shot, event });
+      return { shot, path };
+    });
+    for (let i = 0; i < flights.length; i++) {
+      for (let j = i + 1; j < flights.length; j++) {
+        const a = flights[i], b = flights[j];
+        const time = probeContact(a, b);
+        if (Number.isFinite(time)) timeline.push({ day: tick.day + time, time, a, b });
+      }
+    }
+    timeline.sort((a, b) => a.day - b.day);
+    const removed = new Set();
     const events = [];
-    for (const shot of this.shots) {
-      const event = advanceProjectile(shot, tick);
-      if (event) events.push(event);
-      else active.push(shot);
+    for (const entry of timeline) {
+      if (entry.event) {
+        if (removed.has(entry.shot.id)) continue;
+        removed.add(entry.shot.id);
+        events.push(entry.event);
+        continue;
+      }
+      const { a, b, time, day } = entry;
+      if (removed.has(a.shot.id) || removed.has(b.shot.id)) continue;
+      const aDurability = a.shot.durability, bDurability = b.shot.durability;
+      a.shot.durability = Math.max(0, aDurability - bDurability);
+      b.shot.durability = Math.max(0, bDurability - aDurability);
+      for (const { shot, path } of [a, b]) {
+        if (shot.durability > 0) continue;
+        removed.add(shot.id);
+        events.push({ type: 'destruction', day, position: positionOnPath(path, time), shotId: shot.id });
+      }
     }
     this.day += tick.duration;
     this.states = tick.nextStates;
-    this.shots = active;
+    this.shots = this.shots.filter(shot => !removed.has(shot.id));
+    for (const shot of this.shots) for (const id of removed) shot.launchOverlap.delete(id);
     return events;
   }
 

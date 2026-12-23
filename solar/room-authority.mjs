@@ -1,4 +1,4 @@
-import { launchState } from './simulation.mjs?v=slow1';
+import { launchState } from './simulation.mjs?v=durability1';
 import { launchCost, minStrength } from './boost.mjs?v=boost1';
 
 export function roomAuthority(simulation, economy, now = () => performance.now()) {
