@@ -35,3 +35,7 @@ One local player starts with an authorized launch site on Earth. Model a player'
 - Launch a second shot while the first is in flight. Verify that collisions and lifetime expiry remove the appropriate projectiles and place the poof correctly.
 
 The simulation rate, launch speed, and size scales will be tuned during implementation. The orbital data and numerical method are implementation choices subject to the flight and preview checks above.
+
+## Probe durability
+
+A new probe has 100 durability by default. Durability can change during flight. When probes collide, each deals damage equal to its current durability immediately before the collision. Apply both amounts together. A probe at zero durability is removed with a small explosion. An equal pair destroys both. A stronger probe survives with the difference and continues along its trajectory. A probe destroyed in flight cannot capture a body later. Probes sharing a launch point can depart before they collide. The host resolves collisions in multiplayer. The aiming preview predicts body impacts.
