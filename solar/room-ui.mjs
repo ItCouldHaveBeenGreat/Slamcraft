@@ -1,5 +1,4 @@
-import { signalingOrigin } from '../multiplayer/config.mjs?v=rooms1';
-import { createNetwork } from './room-network.mjs?v=lobby1';
+import { createNetwork } from './room-network.mjs?v=socket1';
 
 export function roomsUI(callbacks) {
   const get = id => document.getElementById(id);
@@ -20,7 +19,7 @@ export function roomsUI(callbacks) {
   const soloGame = get('solo-game');
   const url = new URL(location.href);
   let invite = new URLSearchParams(url.hash.slice(1)).get('join');
-  const origin = signalingOrigin || (['127.0.0.1', 'localhost'].includes(location.hostname) ? location.origin : '');
+  const origin = document.body.dataset.multiplayer === 'true' ? location.origin : '';
   const storageKey = 'slamcraft-room:' + (invite ?? '');
   let member;
   let players = [];
@@ -207,6 +206,7 @@ export function roomsUI(callbacks) {
   hostGame.disabled = false;
   submit.textContent = invite ? 'Join room' : 'Create room';
   if (!network) {
+    hostGame.hidden = true;
     submit.disabled = true;
     error.textContent = 'Online rooms are not configured on this build.';
   }

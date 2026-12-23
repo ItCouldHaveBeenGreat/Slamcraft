@@ -2,7 +2,7 @@ import { bodies } from './orbits.mjs?v=slow1';
 import { SolarSimulation, launchState } from './simulation.mjs?v=slow1';
 import { SolarMap } from './map.mjs?v=slow1';
 import { roomAuthority } from './room-authority.mjs?v=bothome1';
-import { roomsUI } from './room-ui.mjs?v=lobby1';
+import { roomsUI } from './room-ui.mjs?v=socket1';
 import { BoostEconomy, launchCost, minStrength, soloStartingBoost } from './boost.mjs?v=bothome1';
 import { botPlayer, createBot, pickBotHome } from './playtest-bot.mjs?v=bothome1';
 import { resourcePanels } from './resource-panels.mjs?v=resources1';
@@ -347,7 +347,7 @@ function frame(now) {
     requestAnimationFrame(frame);
     return;
   }
-  if (roomMode === 'solo' || (roomMode === 'host' && !document.hidden)) {
+  if (roomMode === 'solo' || (roomMode === 'host' && !document.hidden && network.canLaunch)) {
     pendingDays += Math.max(0, Math.min(.2, (now - lastFrame) / 1000)) * daysPerSecond;
     advance(now);
     if (roomMode === 'solo') bot?.(now);

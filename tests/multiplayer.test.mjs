@@ -28,22 +28,28 @@ test('an invite admits up to seven guests with distinct colors and separate cred
   await assert.rejects(request('join', { invite: host.invite, name: 'Guest' }), { status: 410 });
 });
 
-test('signaling addresses only the intended guest, and reconnect invalidates old descriptions', async () => {
+const attach = (request, player, send = () => {}) => request.connect(player.key, { send, close() {} });
+
+test('relay binds guest inputs to the authenticated player and only the host broadcasts', async () => {
   const { request } = fixture();
   const host = await request('create', { name: 'Host' });
   const guest = await request('join', { invite: host.invite, name: 'Guest' });
-  const other = await request('join', { invite: host.invite, name: 'Other' });
-  const offer = { to: guest.player.id, generation: 1, type: 'offer', sdp: 'offer session' };
-  await assert.rejects(request('signal', offer, guest.key), { status: 400 });
-  await request('signal', offer, host.key);
-  assert.equal((await request('poll', {}, guest.key)).signals[0].sdp, offer.sdp);
-  assert.deepEqual((await request('poll', {}, other.key)).signals, []);
-  await request('signal', { generation: 1, type: 'answer', sdp: 'answer session' }, guest.key);
-  assert.equal((await request('poll', {}, host.key)).signals[0].from, guest.player.id);
-  const { player } = await request('reconnect', {}, guest.key);
-  assert.deepEqual(player, { ...guest.player, generation: 2 });
-  await assert.rejects(request('signal', offer, host.key), { status: 409 });
-  assert.deepEqual((await request('poll', {}, guest.key)).signals, []);
+  const hostInbox = [], guestInbox = [];
+  const hostLink = attach(request, host, packet => hostInbox.push(packet));
+  const guestLink = attach(request, guest, packet => guestInbox.push(packet));
+  guestLink.receive({ type: 'input', message: { type: 'aim', id: 1 } });
+  assert.equal(hostInbox.length, 0);
+  await request('ready', { ready: true }, guest.key);
+  await request('start', {}, host.key);
+  guestLink.receive({ type: 'output', message: { type: 'state' } });
+  guestLink.receive({ type: 'input', player: host.player, message: { type: 'aim', id: 1 } });
+  assert.equal(hostInbox.length, 1);
+  assert.equal(hostInbox[0].player.id, guest.player.id);
+  hostLink.receive({ type: 'output', message: { type: 'state', day: 1 } });
+  assert.deepEqual(guestInbox, [{ type: 'state', day: 1 }]);
+  await request('reconnect', {}, guest.key);
+  guestLink.receive({ type: 'input', message: { type: 'aim', id: 2 } });
+  assert.equal(hostInbox.length, 1);
 });
 
 test('an inactive guest loses their seat and an inactive host closes the room', async () => {
@@ -64,6 +70,7 @@ test('only the host can start with every guest ready, then invites admit no new 
   await assert.rejects(request('start', {}, host.key), { status: 409 });
   const first = await request('join', { invite: host.invite, name: 'First' });
   const second = await request('join', { invite: host.invite, name: 'Second' });
+  for (const player of [host, first, second]) attach(request, player);
   await assert.rejects(request('start', {}, first.key), { status: 403 });
   await assert.rejects(request('ready', { ready: true }, host.key), { status: 403 });
   await request('ready', { ready: true }, first.key);
@@ -85,6 +92,9 @@ test('a disconnected guest clears ready and reserves their seat until reconnect 
   const host = await request('create', { name: 'Host' });
   const guest = await request('join', { invite: host.invite, name: 'Guest' });
   await request('ready', { ready: true }, guest.key);
+  attach(request, host);
+  const link = attach(request, guest);
+  link.disconnect();
   clock(9000);
   const { players } = await request('poll', {}, host.key);
   assert.deepEqual(players[1], { ...guest.player, online: false, ready: false });
@@ -92,6 +102,7 @@ test('a disconnected guest clears ready and reserves their seat until reconnect 
   const resumed = await request('reconnect', {}, guest.key);
   assert.equal(resumed.player.ready, false);
   assert.equal(resumed.player.online, true);
+  attach(request, guest);
   await request('ready', { ready: true }, guest.key);
   assert.deepEqual(await request('start', {}, host.key), { phase: 'started' });
 });

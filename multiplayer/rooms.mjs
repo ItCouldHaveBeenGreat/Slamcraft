@@ -15,15 +15,14 @@ export class RoomError extends Error {
   }
 }
 
-export function createRooms({ now = Date.now, rtcConfig }) {
+export function createRooms({ now = Date.now } = {}) {
   const rooms = new Map();
   const sessions = new Map();
 
   function remove(room, member) {
     sessions.delete(member.key);
     room.members.delete(member.id);
-    room.offers.delete(member.id);
-    room.answers.delete(member.id);
+    member.link?.close();
   }
 
   function end(room) {
@@ -56,8 +55,8 @@ export function createRooms({ now = Date.now, rtcConfig }) {
     return member;
   }
 
-  const profile = ({ id, name, color, host, generation, ready, seen }) =>
-    ({ id, name, color, host, generation, ready, online: now() - seen <= offlineAfter });
+  const profile = ({ id, name, color, host, generation, ready, seen, link }) =>
+    ({ id, name, color, host, generation, ready, online: now() - seen <= offlineAfter, connected: !!link });
 
   function authenticate(key) {
     const member = sessions.get(key);
@@ -66,14 +65,13 @@ export function createRooms({ now = Date.now, rtcConfig }) {
     return member;
   }
 
-  return async function request(action, body, key) {
+  async function request(action, body, key) {
     sweep();
     if (action === 'status') return { online: true };
     if (action === 'create') {
       if (rooms.size >= 128) throw new RoomError(503, 'All rooms are busy. Try again shortly.');
       const invite = token();
-      const room = { invite, phase: 'waiting', expires: now() + roomLifetime * 1000, members: new Map(),
-        offers: new Map(), answers: new Map() };
+      const room = { invite, phase: 'waiting', expires: now() + roomLifetime * 1000, members: new Map() };
       room.host = add(room, body.name, true);
       rooms.set(invite, room);
       return { invite, key: room.host.key, player: profile(room.host), hostId: room.host.id, phase: room.phase };
@@ -90,8 +88,7 @@ export function createRooms({ now = Date.now, rtcConfig }) {
     const member = authenticate(key);
     const room = member.room;
     if (action === 'poll') {
-      const signals = member.host ? [...room.answers.values()] : [room.offers.get(member.id)].filter(Boolean);
-      return { players: [...room.members.values()].map(profile), signals, phase: room.phase };
+      return { players: [...room.members.values()].map(profile), phase: room.phase };
     }
     if (action === 'ready') {
       if (member.host) throw new RoomError(403, 'The host uses Start Game.');
@@ -104,7 +101,7 @@ export function createRooms({ now = Date.now, rtcConfig }) {
       if (!member.host) throw new RoomError(403, 'Only the host can start the game.');
       if (room.phase === 'started') return { phase: room.phase };
       const guests = [...room.members.values()].filter(player => !player.host);
-      if (!guests.length || guests.some(guest => !guest.ready || now() - guest.seen > offlineAfter)) {
+      if (!member.link || !guests.length || guests.some(guest => !guest.link || !guest.ready || now() - guest.seen > offlineAfter)) {
         throw new RoomError(409, 'Wait for every guest to be ready.');
       }
       room.phase = 'started';
@@ -118,31 +115,49 @@ export function createRooms({ now = Date.now, rtcConfig }) {
     if (action === 'reconnect' && !member.host) {
       member.generation++;
       if (room.phase === 'waiting') member.ready = false;
-      room.offers.delete(member.id);
-      room.answers.delete(member.id);
+      const old = member.link;
+      member.link = null;
+      old?.close();
       return { player: profile(member), phase: room.phase };
     }
-    if (action === 'ice') {
-      // Coalesce concurrent peer setup and reuse credentials for this room.
-      member.ice ??= Promise.resolve().then(rtcConfig).catch(error => {
-        member.ice = null;
-        throw error;
-      });
-      return member.ice;
-    }
-    if (action === 'signal') {
-      const guest = member.host ? room.members.get(body.to) : member;
-      const kind = member.host ? 'offer' : 'answer';
-      if (!guest || guest.host || guest.generation !== body.generation) {
-        throw new RoomError(409, 'This connection attempt has expired.');
-      }
-      if (body.type !== kind || typeof body.sdp !== 'string' || !body.sdp.length || body.sdp.length > 16_384) {
-        throw new RoomError(400, 'Invalid connection description.');
-      }
-      const messages = member.host ? room.offers : room.answers;
-      messages.set(guest.id, { from: member.id, generation: guest.generation, type: kind, sdp: body.sdp });
-      return {};
-    }
     throw new RoomError(404, 'Unknown room operation.');
+  }
+
+  request.connect = (key, link) => {
+    sweep();
+    const member = authenticate(key);
+    const room = member.room;
+    const old = member.link;
+    member.link = link;
+    old?.close();
+    let windowStart = now();
+    let count = 0;
+    return {
+      receive(packet) {
+        if (!sessions.has(key) || member.link !== link || room.phase !== 'started') return;
+        if (now() - windowStart >= 1000) { windowStart = now(); count = 0; }
+        if (++count > (member.host ? 240 : 24)) return;
+        const message = packet?.message;
+        if (!member.host) {
+          if (packet?.type === 'input' && ['aim', 'launch'].includes(message?.type)) {
+            room.host.link?.send({ type: 'input', player: profile(member), message });
+          }
+          return;
+        }
+        if (packet?.type !== 'output') return;
+        if (['aim-accepted', 'launch-denied'].includes(message?.type)) {
+          const guest = room.members.get(packet.to);
+          if (guest && !guest.host) guest.link?.send(message);
+        } else if (['state', 'flight-event'].includes(message?.type)) {
+          for (const guest of room.members.values()) if (!guest.host) guest.link?.send(message);
+        }
+      },
+      disconnect() {
+        if (member.link !== link) return;
+        member.link = null;
+        if (!member.host && room.phase === 'waiting') member.ready = false;
+      },
+    };
   };
+  return request;
 }

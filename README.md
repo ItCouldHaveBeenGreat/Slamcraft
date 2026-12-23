@@ -10,26 +10,17 @@ Run the simulation, grid, and power checks with `node --test --test-reporter=spe
 
 ## Multiplayer
 
-Multiplayer hosts a shared simulation in one browser. The room service handles invites and connection setup. A managed TURN relay carries game data between the host and guests. Production clients use relay-only WebRTC.
+The AWS edition serves the game, room API and WebSocket relay from one HTTPS origin. The host browser runs the simulation. The static GitHub Pages edition offers solo play.
 
 ### Local development
 
-Run `node multiplayer/server.mjs` and open `http://127.0.0.1:8787/`. Provide real TURN credentials to exercise the relay. For a same-computer test without TURN, set `SLAMCRAFT_LOCAL_DIRECT=1` before starting the service, then open the address in two browser windows. This test mode is restricted to the loopback listener. Create a room with **Host Multiplayer** in the first window and open the copied invite in the second. As the guest, select **Ready**, then select **Start Game** in the host window.
+With Node.js 22 or newer, run `npm install`, then `npm start`. Open `http://127.0.0.1:8787/` in two browser sessions. Select **Host Multiplayer** in the first, follow its invite link in the second, and mark the guest **Ready**. The host can then select **Start Game**. Run `npm test` for model and live WebSocket integration checks.
 
-### Deploy the room service
+### AWS deployment
 
-Run `node multiplayer/server.mjs` on a Node.js host behind HTTPS. Use one instance for this prototype, since room membership lives in memory. Configure these environment variables on the service.
+Run one Node instance on Lightsail. Point the game hostname at the instance and terminate HTTPS with a reverse proxy such as Caddy. Proxy the whole origin, including WebSocket upgrades, to `127.0.0.1:8787`. Set `SLAMCRAFT_ORIGIN` to the exact HTTPS origin, for example `https://play.example.com`. Run `npm install --omit=dev` and `npm start` under your service manager. The default listener is loopback. Override `PORT` only if the proxy is configured for a different port.
 
-| Variable | Value |
-| --- | --- |
-| `HOST` | Listener address. Use `0.0.0.0` if the hosting platform requires it. |
-| `PORT` | Listener port, often assigned by the hosting platform. Defaults to 8787. |
-| `SLAMCRAFT_ORIGINS` | Comma-separated frontend origins allowed to access the room service. For GitHub Pages, use `https://itcouldhavebeengreat.github.io`. |
-| `TURN_KEY_ID` and `TURN_KEY_API_TOKEN` | Cloudflare Realtime TURN key ID and secret. The service exchanges them for time-limited browser credentials. |
-
-Set `signalingOrigin` in [multiplayer/config.mjs](multiplayer/config.mjs) to the public HTTPS origin of the service. The default configuration leaves online rooms unavailable on GitHub Pages until this origin is set. Keep the TURN secret in service environment variables. [Cloudflare TURN credential setup](https://developers.cloudflare.com/realtime/turn/generate-credentials/)
-
-Rooms expire after two hours, immediately when the host ends the room, or after 45 seconds without a host heartbeat. Guests have 30 seconds to reclaim a disconnected seat. A service restart closes existing rooms.
+Room state lives in memory. A service restart closes current rooms. Guests have 30 seconds to reclaim a seat. The host has a 45-second heartbeat grace period, and rooms expire after two hours.
 
 ## Spaceship Grid Lab
 

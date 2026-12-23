@@ -1,0 +1,7 @@
+{
+  "name": "slamcraft",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node multiplayer/server.mjs", "test": "node --test" },
+  "dependencies": { "ws": "8.23.1" }
+}
