@@ -2,7 +2,7 @@
 
 ## Scope
 
-One room contains a shared solar system and up to eight players, including one browser host. Players use the existing Slamcraft site on desktop or mobile. Everyone can aim from Earth. Each player has a room-scoped ID, display name, and distinct color. Probes and trails carry their owner's color. Cameras and aim previews are local. Solo play remains available from the static site.
+One room contains a shared solar system and up to eight players, including one browser host. The AWS edition serves the game and room service from one HTTPS origin on desktop and mobile. GitHub Pages serves solo play. Everyone can aim from Earth. Each player has a room-scoped ID, display name, and distinct color. Probes and trails carry their owner's color. Cameras and aim previews are local. Solo play remains available from the static site.
 
 ## Landing and waiting lobby
 
@@ -15,9 +15,10 @@ One room contains a shared solar system and up to eight players, including one b
 ## Room and network
 
 - The host creates a temporary room and copies its invite link. Anyone holding a valid link can join the waiting lobby if the host is online and there is a seat. Forwarding the link grants the same access. No accounts or public room list.
-- Generate invite tokens with at least 128 bits of cryptographic randomness. The signaling service checks the token, expires it when the room closes, enforces capacity, and issues separate room-scoped session credentials for host and guests. A guest's reconnect credential restores their seat and color during the grace period.
-- The host runs the authoritative simulation and has one WebRTC data connection per guest. Use relay-only ICE with managed TURN and short-lived credentials issued by the signaling service. Signaling exchanges connection details over HTTPS or secure WebSocket. Keep provider credentials on the service. Players do not exchange direct network addresses.
-- Signaling manages room membership and introductions. TURN carries encrypted game traffic. The host validates messages and derives player identity and probe ownership from the associated connection. Bound message sizes and rates, and reject malformed, stale, or duplicate launch commands.
+- Generate invite tokens with at least 128 bits of cryptographic randomness. The room service checks the token, expires it when the room closes, enforces capacity, and issues separate room-scoped session credentials for host and guests. A guest's reconnect credential restores their seat and color during the grace period.
+- The host browser runs the authoritative simulation. Each player connects to the room service over a same-origin WebSocket. The service relays guest input to the host and host snapshots and events to guests.
+- The room service authenticates each socket using the room session credential sent as its first message. Bind each socket to its membership and derive sender identity on the server. Guest messages go only to the host. Host messages go only to guests in that room. Bound message sizes, input rates and queued bytes.
+- Run one Node HTTPS-backed service on AWS. Rooms and connections are held in memory. A restart ends existing rooms. There is no separate signaling or TURN service.
 
 ## Launch and synchronization
 
@@ -31,11 +32,11 @@ A guest disconnect leaves their launched probes in flight. Hold their seat for 3
 
 ## Acceptance checks
 
-- Join from a phone and a desktop browser on different networks. Verify shared orbits, launch ownership and color, impacts, and relay-only connectivity.
+- Join from a phone and a desktop browser on different networks. Verify shared orbits, launch ownership and color, impacts, and WebSocket connectivity.
 - Fill all eight seats and verify a ninth guest is denied. A forwarded valid link works when there is room in the waiting lobby. Invalid and expired tokens fail. Check that a fresh join fails after start, even when there is space.
 - Hold an aim as Earth moves. Verify the host uses the recorded launch state, release after expiry fails, and replays create no duplicate probes.
 - Reconnect a guest and verify restored identity, color, and world state. Suspend and close the host tab in separate checks.
 - Verify that only the host can start and that an unready guest blocks start. Confirm the simulation stays at day zero until start and every player enters the same game.
 - Verify that **Play vs. Bot** starts the default solo game without network services.
 
-The signaling service uses JSON over HTTPS and a single in-memory room registry. The managed TURN integration uses Cloudflare Realtime credentials. Configure a deployed signaling origin and TURN key to test the relay across separate networks. The local direct test mode is restricted to loopback.
+Use the existing HTTP room endpoints for invitation and readiness. Test the relay locally and repeat the two-device gameplay check after AWS deployment.

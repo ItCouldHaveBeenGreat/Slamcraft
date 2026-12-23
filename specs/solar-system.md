@@ -2,7 +2,7 @@
 
 ## Scope
 
-From the [landing lobby](multiplayer.md#landing-and-waiting-lobby), start a game to open a top-down solar system where a player can launch projectiles with a slingshot gesture and watch them curve under gravity. It runs entirely in the browser at the existing GitHub Pages project root. If the spaceship builder is easy to preserve, make it available by direct URL at the project-relative `spaceship/` route. The solar system has no link to it.
+From the [landing lobby](multiplayer.md#landing-and-waiting-lobby), start a game to open a top-down solar system where a player can launch projectiles with a slingshot gesture and watch them curve under gravity. The simulation runs in the browser. The GitHub Pages edition supports solo play and the AWS edition adds multiplayer. If the spaceship builder is easy to preserve, make it available by direct URL at the project-relative `spaceship/` route. The solar system has no link to it.
 
 One local player starts with an authorized launch site on Earth. Model a player's launch access as a collection of sites. Future players may have access to several bases. Multiplayer networking and base building are outside the prototype.
 

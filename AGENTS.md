@@ -12,7 +12,7 @@ Read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) and [ROADMAP.md](ROADMAP.md) for p
 
 - Commit routine changes directly to `main` for user testing. Open a pull request when requested.
 - Prioritize a usable mechanics sandbox over production architecture or visual polish.
-- Keep the browser frontend and solo play compatible with static GitHub Pages hosting, including repository-relative paths. Multiplayer uses separately hosted signaling and TURN as described in the [multiplayer spec](specs/multiplayer.md). Keep dependencies minimal.
+- Keep the browser frontend and solo play compatible with static GitHub Pages hosting, including repository-relative paths. The AWS edition serves the frontend and WebSocket room relay from one origin as described in the [multiplayer spec](specs/multiplayer.md). Keep dependencies minimal.
 - Keep world geometry and occupancy independent of Three.js, DOM, and gameplay rules. Keep rendering and editor controls separate from resource simulation. Extract modules when useful, not merely for abstraction.
 - Do not bake power-specific concepts into the world model. Component types and mechanic parameters should be easy to change.
 - Preserve integer coordinates, non-overlap, bounds checks, rectangular multi-cell objects and axis rotations. Test rotation, placement, movement and import validation.
