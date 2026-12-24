@@ -18,7 +18,7 @@ With Node.js 22 or newer, run `npm install`, then `npm start`. Open `http://127.
 
 ### AWS deployment
 
-Run one Node instance on Lightsail. Point the game hostname at the instance and terminate HTTPS with a reverse proxy such as Caddy. Proxy the whole origin, including WebSocket upgrades, to `127.0.0.1:8787`. Set `SLAMCRAFT_ORIGIN` to the exact HTTPS origin, for example `https://play.example.com`. Run `npm install --omit=dev` and `npm start` under your service manager. The default listener is loopback. Override `PORT` only if the proxy is configured for a different port.
+Deploy one Lightsail instance with the [setup guide](deploy/README.md). GitHub Actions tests pushes to `main` and deploys each passing current revision after the server is connected.
 
 Room state lives in memory. A service restart closes current rooms. Guests have 30 seconds to reclaim a seat. The host has a 45-second heartbeat grace period, and rooms expire after two hours.
 
