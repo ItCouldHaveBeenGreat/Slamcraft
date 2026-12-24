@@ -18,7 +18,7 @@ With Node.js 22 or newer, run `npm install`, then `npm start`. Open `http://127.
 
 ### AWS deployment
 
-Deploy one Lightsail instance with the [setup guide](deploy/README.md). GitHub Actions tests pushes to `main` and deploys each passing current revision after the server is connected.
+The [AWS deployment spec](specs/aws-deployment.md) describes the selected Lightsail and Systems Manager pipeline. Public multiplayer is pending infrastructure setup.
 
 Room state lives in memory. A service restart closes current rooms. Guests have 30 seconds to reclaim a seat. The host has a 45-second heartbeat grace period, and rooms expire after two hours.
 

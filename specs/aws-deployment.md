@@ -1,0 +1,34 @@
+# AWS multiplayer deployment
+
+## Target
+
+Serve the full game from one Ubuntu Lightsail instance with a static IPv4 address. Caddy serves HTTPS and passes both HTTP and WebSockets to the existing Node service on loopback port 8787. GitHub Pages continues to serve solo play. The AWS runner does not need access to the host's SSH port.
+
+Lightsail is the selected host. Use CodePipeline and AWS Systems Manager for releases. The previous GitHub Actions SSH deployment remains disabled.
+
+## Release flow
+
+1. CodeConnections authorizes AWS to read the Slamcraft GitHub repository. CodePipeline picks up changes to main from that connection.
+2. CodeBuild installs the pinned Node dependencies and runs the automated tests, including the HTTP and WebSocket integration tests. It produces an S3-backed deployment artifact with the tested source, release revision, and deployment scripts.
+3. The CodePipeline V2 EC2 deploy action selects the Linux Systems Manager managed node tagged `SlamcraftDeployTarget=production`. The Lightsail VM is enrolled with a one-node hybrid activation. SSM Agent connects outbound to AWS. The pipeline deploy role can target only the intended managed node and the node can read only the intended artifact bucket or prefix.
+4. The deploy action copies the artifact to a staging directory and invokes the release script. Install runtime dependencies before switching the live path. Restart Node, check the local HTTP health endpoint, and restore the previous release if startup fails.
+5. A successful deployment records the commit and reports its status in CodePipeline. Replacing the running server ends active rooms. Start with a manual approval before deploying to production, while tests run automatically for every push.
+
+## Provisioning
+
+Use CDK to define the V2 pipeline, CodeBuild project, artifact bucket, roles, and deploy action. Accept the authorized CodeConnections ARN and managed node target as inputs. The AWS account owner authorizes the GitHub connection, provisions the Lightsail instance and static IP, controls the DNS record, and enrolls the node via the Lightsail browser console or launch script. Accept the existing region and hostname during setup. Retain a single production target.
+
+Only HTTPS and HTTP for certificate issuance or redirect are needed for public application traffic. Administrative access for one-time setup is separate from deployment. Do not place AWS access keys, hybrid activation codes, or private SSH keys in GitHub or chat.
+
+## Acceptance
+
+- A push to main appears in CodePipeline, builds an artifact for that revision, and stops before deployment if a test fails.
+- After approval, the pipeline installs the tested revision with no inbound SSH path. The public HTTPS site serves the new revision and the WebSocket upgrade works.
+- Two browsers on different networks can join via invite, ready up, and see the same guest probe and impact. A bad release restores the previous working version.
+- GitHub Pages continues to serve solo play without connecting to AWS.
+
+## AWS references
+
+- [Register Lightsail with Systems Manager](https://repost.aws/knowledge-center/add-lightsail-to-systems-manager)
+- [CodePipeline GitHub connections](https://docs.aws.amazon.com/codepipeline/latest/userguide/connections-github.html)
+- [CodePipeline deploy action for Linux SSM-managed nodes](https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-EC2Deploy.html)

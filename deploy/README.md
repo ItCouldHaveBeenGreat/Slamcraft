@@ -1,4 +1,6 @@
-# Deploy Slamcraft on Lightsail
+# Previous SSH deployment procedure
+
+The selected deployment is the [Lightsail and Systems Manager pipeline](../specs/aws-deployment.md). The SSH workflow below is retained for reference and should stay disabled.
 
 One Ubuntu instance serves the game and relays WebSocket traffic. GitHub Actions tests pushes to main, then connects using a deployment-only SSH key. The server fetches the public repo and deploys the exact tested main commit. No AWS access keys are needed in GitHub.
 
