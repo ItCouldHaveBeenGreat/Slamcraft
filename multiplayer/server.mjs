@@ -4,6 +4,7 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRooms, RoomError } from './rooms.mjs';
 import { WebSocketServer } from 'ws';
+import { createSiteAccess } from './site-access.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const staticFiles = /^(?:index\.html|style\.css|[a-z-]+\.mjs|spaceship\/index\.html|solar\/[a-z-]+\.(?:mjs|css))$/;
@@ -11,6 +12,12 @@ const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/cs
 const bind = process.env.HOST ?? '127.0.0.1';
 const publicOrigin = process.env.SLAMCRAFT_ORIGIN || undefined;
 const sameOrigin = req => req.headers.origin === (publicOrigin ?? 'http://' + req.headers.host);
+if (process.env.SLAMCRAFT_REQUIRE_SITE_ACCESS === '1' && !publicOrigin?.startsWith('https://')) {
+  throw new Error('Site access requires the public HTTPS origin.');
+}
+const site = publicOrigin?.startsWith('https://')
+  ? createSiteAccess(publicOrigin, process.env.CREDENTIALS_DIRECTORY)
+  : null;
 const rooms = createRooms();
 const limits = new Map();
 function limit(client, action) {
@@ -43,6 +50,15 @@ async function jsonBody(req) {
 
 const server = createServer(async (req, res) => {
   const path = req.url.split('?')[0];
+  const siteSession = site?.session(req);
+  if (site && path !== '/api/rooms/status') {
+    try {
+      if (await site.handle(req, res, path, siteSession)) return;
+    } catch {
+      if (!res.headersSent) res.writeHead(503).end();
+      return;
+    }
+  }
   if (path.startsWith('/api/rooms/')) {
     const origin = req.headers.origin;
     res.setHeader('Cache-Control', 'no-store');
@@ -66,8 +82,12 @@ const server = createServer(async (req, res) => {
   if (!staticFiles.test(file)) return res.writeHead(404).end();
   try {
     const raw = await readFile(join(root, file));
-    const content = file === 'index.html' ? raw.toString().replace('data-multiplayer="false"', 'data-multiplayer="true"') : raw;
-    res.writeHead(200, { 'Content-Type': mime[extname(file)], 'Cache-Control': 'no-cache' }).end(content);
+    let content = raw;
+    if (file === 'index.html') {
+      content = raw.toString().replace('data-multiplayer="false"', 'data-multiplayer="true"');
+      if (site) content = content.replace('</section>', '<form method="post" action="/api/site/lock"><button type="submit">Sign out</button></form></section>');
+    }
+    res.writeHead(200, { 'Content-Type': mime[extname(file)], 'Cache-Control': site ? 'no-store' : 'no-cache' }).end(content);
   } catch {
     res.writeHead(404).end();
   }
@@ -80,19 +100,27 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy();
     return;
   }
-  relay.handleUpgrade(req, socket, head, peer => relay.emit('connection', peer));
+  const session = site?.session(req);
+  if (site && !session) {
+    socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+    return;
+  }
+  relay.handleUpgrade(req, socket, head, peer => relay.emit('connection', peer, session));
 });
-relay.on('connection', peer => {
+relay.on('connection', (peer, session) => {
+  const expired = () => session && session.expires <= Date.now();
   let membership;
   let alive = true;
   const timer = setTimeout(() => peer.close(1008, 'Sign in first'), 5000);
   const heartbeat = setInterval(() => {
+    if (expired()) return peer.terminate();
     if (!alive) return peer.terminate();
     alive = false;
     peer.ping();
   }, 10000);
   const link = {
     send(packet) {
+      if (expired()) return peer.terminate();
       if (peer.readyState !== 1) return;
       if (peer.bufferedAmount > 262144) return peer.terminate();
       peer.send(JSON.stringify(packet));
@@ -107,6 +135,7 @@ relay.on('connection', peer => {
     membership?.disconnect();
   });
   peer.on('message', (data, binary) => {
+    if (expired()) return peer.terminate();
     if (binary) return peer.close(1003, 'Use JSON messages');
     let packet;
     try { packet = JSON.parse(data); } catch { return peer.close(1007, 'Invalid JSON'); }
@@ -126,3 +155,13 @@ server.requestTimeout = 12_000;
 server.listen(Number(process.env.PORT ?? 8787), bind, () => {
   console.log('Slamcraft room service listening on ' + server.address().port);
 });
+
+if (site && process.env.RUNTIME_DIRECTORY && process.platform !== 'win32') {
+  // systemd creates this directory with mode 0700. The HTTP listener cannot mint probe sessions.
+  const probe = createServer((req, res) => {
+    const cookie = req.method === 'POST' && req.url === '/' && site.probeCookie();
+    res.writeHead(cookie ? 200 : 503, { 'Cache-Control': 'no-store' }).end(cookie ? `Cookie: ${cookie}\n` : '');
+  });
+  probe.requestTimeout = 3000;
+  probe.listen(join(process.env.RUNTIME_DIRECTORY, 'deploy.sock'));
+}

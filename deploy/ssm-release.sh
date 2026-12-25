@@ -7,6 +7,9 @@ current=$base/current
 pending=$base/pending-deploy
 config=/etc/caddy/Caddyfile
 environment=/etc/slamcraft.env
+service_dropin=/etc/systemd/system/slamcraft.service.d/site-access.conf
+verifier=/etc/slamcraft/site-passphrase.hash
+probe_socket=/run/slamcraft/deploy.sock
 [[ $EUID == 0 ]]
 exec 9>"$base/deploy.lock"
 flock 9
@@ -23,7 +26,7 @@ switch_to() {
 }
 
 install_proxy() {
-  install -o root -g root -m 0644 "$1" "$proxy_swap"
+  install -o root -g root -m 0644 "$1" "$proxy_swap" || return 1
   mv -Tf "$proxy_swap" "$config"
 }
 
@@ -32,17 +35,32 @@ app_healthy() {
     /usr/bin/grep -F '"online":true' >/dev/null
 }
 
+upgrade_status() {
+  curl "${https[@]}" "$@" --http1.1 --max-time 2 --no-show-error -o /dev/null -w '%{http_code}' \
+    -H "Origin: $origin" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+    -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+    "$origin/api/rooms/socket" || [[ $? == 28 ]]
+}
+
 proxy_healthy() {
   local status
-  curl "${https[@]}" --fail "$origin/" | /usr/bin/grep -F 'data-multiplayer="true"' >/dev/null || return 1
-  curl "${https[@]}" --fail "$origin/solar/app.mjs" -o /dev/null || return 1
+  local -a credentials=()
+  if [[ -f $current/multiplayer/site-access.mjs ]]; then
+    curl "${https[@]}" --fail "$origin/" | grep -F 'Unlock site' >/dev/null || return 1
+    status=$(curl "${https[@]}" -o /dev/null -w '%{http_code}' "$origin/solar/app.mjs") || return 1
+    [[ $status == 401 ]] || return 1
+    status=$(upgrade_status) || return 1
+    [[ $status == 401 ]] || return 1
+    curl -fsS --max-time 3 --unix-socket "$probe_socket" -X POST http://localhost/ \
+      -o "$swap/probe-header" || return 1
+    credentials=(--header "@$swap/probe-header")
+  fi
+  curl "${https[@]}" "${credentials[@]}" --fail "$origin/" | grep -F 'data-multiplayer="true"' >/dev/null || return 1
+  curl "${https[@]}" "${credentials[@]}" --fail "$origin/solar/app.mjs" -o /dev/null || return 1
   status=$(curl "${https[@]}" -o /dev/null -w '%{http_code}' -X POST "$origin/api/rooms/status") || return 1
   [[ $status == 404 ]] || return 1
   # A successful upgrade can time out while the socket waits for room credentials.
-  status=$(curl "${https[@]}" --http1.1 --max-time 2 --no-show-error -o /dev/null -w '%{http_code}' \
-    -H "Origin: $origin" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
-    -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-    "$origin/api/rooms/socket") || [[ $? == 28 ]] || return 1
+  status=$(upgrade_status "${credentials[@]}") || return 1
   [[ $status == 101 ]]
 }
 
@@ -66,6 +84,14 @@ rollback() {
   if [[ -f $pending/reload-caddy ]]; then
     install_proxy "$pending/Caddyfile" || return 1
     systemctl reload caddy.service || return 1
+  fi
+  if [[ -f $pending/update-service ]]; then
+    if [[ -f $pending/site-access.conf ]]; then
+      install -m 0644 "$pending/site-access.conf" "$service_dropin" || return 1
+    else
+      rm -f "$service_dropin" || return 1
+    fi
+    systemctl daemon-reload || return 1
   fi
   if [[ -z $previous ]]; then
     systemctl stop slamcraft.service || return 1
@@ -96,6 +122,10 @@ revision=$(cat "$staging/.revision")
 [[ $revision =~ ^[0-9a-f]{40}$ ]]
 previous=$(readlink "$current" || true)
 [[ -f $config ]]
+if [[ -f $staging/multiplayer/site-access.mjs && ! -s $verifier ]]; then
+  echo 'Provision the site passphrase on the VM before deploying this release.' >&2
+  exit 1
+fi
 sed "s/PUBLIC_IPV4/$ip/g" "$staging/Caddyfile.ip" > "$proxy_swap"
 chmod 0644 "$proxy_swap"
 runuser -u caddy -- /usr/bin/caddy validate --config "$proxy_swap" --adapter caddyfile
@@ -118,6 +148,10 @@ if ! cmp -s "$proxy_swap" "$config"; then
   cp "$config" "$swap/transaction/Caddyfile"
   touch "$swap/transaction/reload-caddy"
 fi
+if [[ -f $staging/multiplayer/site-access.mjs ]] && ! cmp -s "$staging/site-access.conf" "$service_dropin"; then
+  if [[ -f $service_dropin ]]; then cp "$service_dropin" "$swap/transaction/site-access.conf"; fi
+  touch "$swap/transaction/update-service" "$swap/transaction/restart-app"
+fi
 if [[ -z $previous ]] || ! diff -qr --exclude=.revision "$previous" "$release" >/dev/null || ! app_healthy; then
   touch "$swap/transaction/restart-app"
 fi
@@ -125,6 +159,11 @@ mv -T "$swap/transaction" "$pending"
 
 activate() {
   switch_to "$release" || return 1
+  if [[ -f $pending/update-service ]]; then
+    install -d -m 0755 "$(dirname "$service_dropin")" || return 1
+    install -m 0644 "$staging/site-access.conf" "$service_dropin" || return 1
+    systemctl daemon-reload || return 1
+  fi
   if [[ -f $pending/restart-app ]]; then
     systemctl restart slamcraft.service || return 1
   fi

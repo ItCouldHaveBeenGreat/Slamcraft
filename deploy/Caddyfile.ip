@@ -10,7 +10,7 @@ https://PUBLIC_IPV4 {
         }
     }
 
-    @game path / /index.html /solar/* /api/rooms/create /api/rooms/join /api/rooms/poll /api/rooms/ready /api/rooms/start /api/rooms/leave /api/rooms/reconnect /api/rooms/socket
+    @game path / /index.html /solar/* /api/site/unlock /api/site/lock /api/rooms/create /api/rooms/join /api/rooms/poll /api/rooms/ready /api/rooms/start /api/rooms/leave /api/rooms/reconnect /api/rooms/socket
     handle @game {
         reverse_proxy 127.0.0.1:8787
     }
