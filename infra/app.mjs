@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
-import { App, ArnFormat, CfnParameter, Stack } from 'aws-cdk-lib';
+import { App, ArnFormat, BootstraplessSynthesizer, CfnParameter, Stack } from 'aws-cdk-lib';
 import { BuildSpec, LinuxBuildImage, PipelineProject } from 'aws-cdk-lib/aws-codebuild';
 import { CfnPipeline } from 'aws-cdk-lib/aws-codepipeline';
 import { Policy, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
 import { BlockPublicAccess, Bucket, BucketEncryption } from 'aws-cdk-lib/aws-s3';
 
 const app = new App({ outdir: 'cdk.out' });
-const stack = new Stack(app, 'SlamcraftPipeline');
+const stack = new Stack(app, 'SlamcraftPipeline', { synthesizer: new BootstraplessSynthesizer() });
 const connection = new CfnParameter(stack, 'ConnectionArn', { type: 'String' });
 const node = new CfnParameter(stack, 'ManagedNodeId', {
   type: 'String',

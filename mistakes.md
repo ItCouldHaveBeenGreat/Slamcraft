@@ -19,3 +19,7 @@ The browser check queried every player color chip after the leaderboard added a 
 ## 2026-12-13 — Landing controls appeared before their handlers were attached
 
 An early click on Play vs. Bot was lost while the browser was still loading its modules. Render action buttons disabled until their handlers are installed. Browser checks can then wait for the enabled state before exercising them.
+
+## Pipeline synthesis passed with an undeclared bootstrap dependency
+
+The pipeline template parsed as JSON in CI, but the default CDK synthesizer added an SSM parameter that does not exist in an unbootstrapped account. CloudFormation rejected stack creation. Use the bootstrapless synthesizer for this asset-free stack and check the generated template for bootstrap references in CI.

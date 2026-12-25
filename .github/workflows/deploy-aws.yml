@@ -34,7 +34,7 @@ jobs:
         run: |
           npm install --prefix infra --ignore-scripts
           npm run --silent --prefix infra synth > "$RUNNER_TEMP/slamcraft-pipeline.json"
-          node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$RUNNER_TEMP/slamcraft-pipeline.json"
+          node -e 'const template = require(process.argv[1]); if (JSON.stringify(template).includes("/cdk-bootstrap/")) throw Error("Template requires a CDK bootstrap stack")' "$RUNNER_TEMP/slamcraft-pipeline.json"
 
   deploy:
     needs: test
