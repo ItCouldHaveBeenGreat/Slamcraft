@@ -20,12 +20,21 @@ Use CDK to define the V2 pipeline, CodeBuild project, artifact bucket, roles, an
 
 Only HTTPS and HTTP for certificate issuance or redirect are needed for public application traffic. Administrative access for one-time setup is separate from deployment. Do not place AWS access keys, hybrid activation codes, or private SSH keys in GitHub or chat.
 
+## Security before public launch
+
+- Review the separate Lightsail IPv4 and IPv6 firewalls. During setup, keep the public game ports closed. Confirm a working Systems Manager administrative session before removing public SSH. The finished VM accepts only HTTPS on TCP 443 and HTTP on TCP 80 for certificate validation or redirects. Node listens on 127.0.0.1:8787. The deployment agent connects outbound. A temporary IP can identify the VM during setup. Public multiplayer requires a browser-trusted certificate before invites are shared.
+- The public reverse proxy serves only the game assets, documented room APIs, and the WebSocket upgrade on the game origin. The local release health check is not part of the public API. The legacy spaceship editor remains available on GitHub Pages. Deployment artifacts, repository metadata, configuration files, credentials, and diagnostics are not web content.
+- Keep the production game bound to its exact origin. Require room membership for state-changing player operations and WebSocket relay traffic. Derive identity and role from the authenticated session. Preserve role and room isolation checks, payload limits, connection limits, and authentication timeouts. Invite access grants a game seat, not access to the host. Keep room keys and invite secrets out of logs.
+- Run Node as a dedicated non-root account. Keep deployment hooks, service configuration, and the live release read-only to that account. Enable Ubuntu security updates and maintain a patch process for Node, the WebSocket dependency, Caddy, and SSM Agent. Keep logs available for troubleshooting without logging credentials.
+- Separate CodeBuild, deployment, and managed-node permissions. Build can publish artifacts, deployment can run commands against the designated managed node, and the node can read its artifact prefix. Keep the S3 artifact bucket private. Treat production SSM command access as administrative access and restrict it to the deploy role and designated operators. Keep the repository connection scoped to Slamcraft and use the approval stage to review the revision before deployment.
+
 ## Acceptance
 
 - A push to main appears in CodePipeline, builds an artifact for that revision, and stops before deployment if a test fails.
 - After approval, the pipeline installs the tested revision with no inbound SSH path. The public HTTPS site serves the new revision and the WebSocket upgrade works.
 - Two browsers on different networks can join via invite, ready up, and see the same guest probe and impact. A bad release restores the previous working version.
 - GitHub Pages continues to serve solo play without connecting to AWS.
+- Before inviting players, verify HTTPS and WSS, the public route allowlist, cross-origin and unauthenticated relay rejection, and the absence of public SSH and direct Node access on both address families.
 
 ## AWS references
 
