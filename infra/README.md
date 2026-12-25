@@ -16,7 +16,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable slamcraft.service
 ```
 
-Keep the public firewall closed during the first deploy. An empty environment file is sufficient for the local smoke check. Before serving public traffic, configure `SLAMCRAFT_ORIGIN` to the exact public HTTPS origin and finish the proxy and firewall checks in the deployment spec.
+Before the first combined deploy on a new VM, install Caddy and render the production configuration below. Set the HTTPS origin in the environment file. Validate and activate the proxy configuration before opening the public ports for certificate issuance. Caddy can obtain the certificate before the application is running.
 
 ## Provision the pipeline
 
@@ -29,7 +29,7 @@ npm install --prefix infra --ignore-scripts
 npm run --silent --prefix infra synth > slamcraft-pipeline.json
 ```
 
-In CloudFormation, create a stack from the generated template. Enter the CodeConnections ARN, the Systems Manager managed node ID, and its IAM role name. Acknowledge IAM resource creation. When the first run reaches **Approve**, verify the source revision and deploy. A failed startup leaves the pipeline failed and restores the previous release when one exists.
+In CloudFormation, create a stack from the generated template. Enter the CodeConnections ARN, the Systems Manager managed node ID, and its IAM role name. Acknowledge IAM resource creation. When the first run reaches **Approve**, verify the source revision and deploy. A failed activation marks the pipeline run failed and restores the previous live app and proxy configuration when available.
 
 From the Session Manager terminal, verify the result:
 
@@ -44,4 +44,4 @@ curl --fail --silent --show-error -X POST http://127.0.0.1:8787/api/rooms/status
 - **Caddy** uses [Caddyfile.ip](../deploy/Caddyfile.ip) for the current static IPv4 setup. Replace both `PUBLIC_IPV4` placeholders with the Lightsail static IP. The rendered file lives at `/etc/caddy/Caddyfile`. The `default_sni` setting lets Caddy select the IP certificate for clients that omit SNI. Let's Encrypt issues and renews the short-lived IP certificate. Caddy keeps certificate state and keys on the VM.
 - **Slamcraft** uses [slamcraft.service](../deploy/slamcraft.service) as its systemd unit. Its listener is `127.0.0.1:8787`. Set `SLAMCRAFT_ORIGIN=https://PUBLIC_IPV4` in the root-owned `/etc/slamcraft.env` before public launch. The value is the exact origin without a trailing slash. If Node was installed under `/opt`, the systemd `ExecStart` override points at that installation.
 - **Public routes** include the game page, solar assets, the room API methods named in the Caddyfile and the WebSocket endpoint. The health check remains on loopback. The firewall permits inbound TCP 80 and 443 for the proxy and certificate validation once public access is enabled. Session Manager handles administration.
-- **AWS deployment** is defined in [app.mjs](app.mjs). The GitHub connection ARN, managed node ID and managed node IAM role are CloudFormation parameters. The pipeline updates the Node release and restarts its service. Caddy configuration is applied separately so app releases can preserve the TLS proxy and its certificate state.
+- **AWS deployment** is defined in [app.mjs](app.mjs). The GitHub connection ARN, managed node ID and managed node IAM role are CloudFormation parameters. The pipeline releases the Node app and rendered Caddyfile from one tested commit. It restarts Node only when runtime files changed or the service is unhealthy, and reloads Caddy only when its configuration changes. Caddy keeps its certificate state. Keep `RequireProductionApproval=true` for one-click releases. Once the combined release and rollback have passed in production, update the CloudFormation stack with that parameter set to `false` to deploy automatically on pushes to main.

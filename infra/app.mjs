@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { App, ArnFormat, BootstraplessSynthesizer, CfnParameter, Stack } from 'aws-cdk-lib';
+import { App, ArnFormat, Aws, BootstraplessSynthesizer, CfnCondition, CfnParameter, Fn, Stack } from 'aws-cdk-lib';
 import { BuildSpec, LinuxBuildImage, PipelineProject } from 'aws-cdk-lib/aws-codebuild';
 import { CfnPipeline } from 'aws-cdk-lib/aws-codepipeline';
 import { Policy, PolicyStatement, Role, ServicePrincipal } from 'aws-cdk-lib/aws-iam';
@@ -13,6 +13,15 @@ const node = new CfnParameter(stack, 'ManagedNodeId', {
   allowedPattern: 'mi-[0-9a-f]{17}',
 });
 const nodeRole = new CfnParameter(stack, 'ManagedNodeRoleName', { type: 'String' });
+const approval = new CfnParameter(stack, 'RequireProductionApproval', {
+  type: 'String',
+  allowedValues: ['true', 'false'],
+  default: 'true',
+  description: 'Pause for operator approval before deploying to Lightsail.',
+});
+const requireApproval = new CfnCondition(stack, 'ProductionApprovalEnabled', {
+  expression: Fn.conditionEquals(approval.valueAsString, 'true'),
+});
 const pipelineName = 'SlamcraftProduction';
 const artifacts = new Bucket(stack, 'Artifacts', {
   blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
@@ -87,9 +96,14 @@ const pipeline = new CfnPipeline(stack, 'Pipeline', {
       DetectChanges: 'true',
     }, undefined, 'Source')] },
     { name: 'Test', actions: [action('Build', 'CodeBuild', { ProjectName: codeBuild.projectName }, 'Source', 'Release')] },
-    { name: 'Approve', actions: [action('Approval', 'Manual', {
-      CustomData: 'A successful deploy restarts the server and closes its active rooms.',
-    })] },
+    Fn.conditionIf(requireApproval.logicalId, {
+      Name: 'Approve',
+      Actions: [{
+        Name: 'Manual',
+        ActionTypeId: { Category: 'Approval', Provider: 'Manual', Owner: 'AWS', Version: '1' },
+        Configuration: { CustomData: 'A game server restart closes active rooms.' },
+      }],
+    }, Aws.NO_VALUE),
     { name: 'Deploy', actions: [action('Deploy', 'EC2', {
       InstanceType: 'SSM_MANAGED_NODE',
       InstanceTagKey: 'SlamcraftDeployTarget',

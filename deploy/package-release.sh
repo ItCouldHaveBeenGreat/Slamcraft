@@ -3,7 +3,9 @@ set -euo pipefail
 
 revision=${CODEBUILD_RESOLVED_SOURCE_VERSION:-}
 [[ $revision =~ ^[0-9a-f]{40}$ ]]
+bash deploy/check-caddy.sh
 mkdir release
+cp deploy/Caddyfile.ip release/
 cp -R index.html package.json solar multiplayer release/
 mkdir release/node_modules
 cp -R node_modules/ws release/node_modules/

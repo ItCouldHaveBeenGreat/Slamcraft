@@ -27,8 +27,10 @@ Only HTTPS and HTTP for certificate issuance or redirect are needed for public a
 - [x] Finish authorizing the Slamcraft repository in CodeConnections. Confirm the connection is Available.
 - [x] Verify Session Manager access from a fresh session after closing inbound SSH.
 - [ ] Review both Lightsail firewalls, confirm the Node listener is on loopback, enable security updates, and verify the scoped pipeline and managed-node permissions. Keep the game closed to the public during setup.
-- [ ] Provision and run the [CDK-managed pipeline](../infra/README.md). Verify the deploy and rollback using the local health check.
-- [ ] Apply the public proxy allowlist and HTTPS configuration. Complete the public security and multiplayer checks before sharing invites.
+- [x] Provision the [CDK-managed pipeline](../infra/README.md) and verify the first app release over loopback.
+- [ ] Verify the combined app and proxy deploy and rollback on Lightsail.
+- [x] Apply the proxy configuration, establish browser-trusted HTTPS on the static IP, and verify live multiplayer with two clients.
+- [ ] Complete the remaining public security checks.
 
 ## Security before public launch
 

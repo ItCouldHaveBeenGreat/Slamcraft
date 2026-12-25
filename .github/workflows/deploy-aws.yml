@@ -30,6 +30,7 @@ jobs:
           test "$(cat release/.revision)" = "$GITHUB_SHA"
           test -x release/ssm-release.sh
           (cd release && node -e 'require("ws")')
+          bash tests/deploy-release.sh
       - name: Synthesize the AWS pipeline
         run: |
           npm install --prefix infra --ignore-scripts
