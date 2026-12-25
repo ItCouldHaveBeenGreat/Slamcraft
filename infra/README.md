@@ -38,3 +38,10 @@ sudo systemctl status slamcraft.service --no-pager
 cat /opt/slamcraft/current/.revision
 curl --fail --silent --show-error -X POST http://127.0.0.1:8787/api/rooms/status
 ```
+
+## Production configuration
+
+- **Caddy** uses [Caddyfile.ip](../deploy/Caddyfile.ip) for the current static IPv4 setup. Replace both `PUBLIC_IPV4` placeholders with the Lightsail static IP. The rendered file lives at `/etc/caddy/Caddyfile`. The `default_sni` setting lets Caddy select the IP certificate for clients that omit SNI. Let's Encrypt issues and renews the short-lived IP certificate. Caddy keeps certificate state and keys on the VM.
+- **Slamcraft** uses [slamcraft.service](../deploy/slamcraft.service) as its systemd unit. Its listener is `127.0.0.1:8787`. Set `SLAMCRAFT_ORIGIN=https://PUBLIC_IPV4` in the root-owned `/etc/slamcraft.env` before public launch. The value is the exact origin without a trailing slash. If Node was installed under `/opt`, the systemd `ExecStart` override points at that installation.
+- **Public routes** include the game page, solar assets, the room API methods named in the Caddyfile and the WebSocket endpoint. The health check remains on loopback. The firewall permits inbound TCP 80 and 443 for the proxy and certificate validation once public access is enabled. Session Manager handles administration.
+- **AWS deployment** is defined in [app.mjs](app.mjs). The GitHub connection ARN, managed node ID and managed node IAM role are CloudFormation parameters. The pipeline updates the Node release and restarts its service. Caddy configuration is applied separately so app releases can preserve the TLS proxy and its certificate state.

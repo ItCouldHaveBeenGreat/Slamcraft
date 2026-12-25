@@ -1,0 +1,21 @@
+{
+    default_sni PUBLIC_IPV4
+}
+
+https://PUBLIC_IPV4 {
+    tls {
+        issuer acme {
+            dir https://acme-v02.api.letsencrypt.org/directory
+            profile shortlived
+        }
+    }
+
+    @game path / /index.html /solar/* /api/rooms/create /api/rooms/join /api/rooms/poll /api/rooms/ready /api/rooms/start /api/rooms/leave /api/rooms/reconnect /api/rooms/socket
+    handle @game {
+        reverse_proxy 127.0.0.1:8787
+    }
+
+    handle {
+        respond 404
+    }
+}
