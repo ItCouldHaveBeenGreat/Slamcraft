@@ -1,0 +1,31 @@
+# Second browser game integration
+
+## Scope
+
+Add a second, independently playable browser game to Slamcraft. The root game selection shows two entries. Planet Ball keeps its existing gameplay, mode menu, and room links. The new game lives at `games/<working-name>/` and has its own entry page, code, styles, and state. The title, URL slug, and gameplay are open decisions. This spec defines repository integration.
+
+## Game selection
+
+- Add the second game next to **Planet Ball** in the `#game-selection` section of the root `index.html`. Style the new link as a button using the existing landing layout and visible keyboard focus. Use the game's approved display name as its label.
+- Keep **Planet Ball** as the first choice. It continues to open **Play vs. Bot** and, on the hosted edition, **Host Multiplayer**. The existing **Back to games** control returns to the two-entry menu and restores focus to **Planet Ball**.
+- Make the second entry a link to `./games/<working-name>/` so it works from a GitHub Pages repository subpath and can be followed as soon as the HTML loads. The standalone page includes a **Back to games** link to `../../`.
+- Keep direct `#join=…` links going straight to Planet Ball's lobby on the hosted edition, including after site unlock. The new game's page has its own URL and starts independently of Planet Ball and its room service.
+
+## Game directory
+
+- Use `games/<working-name>/index.html` and game-local native JavaScript modules and CSS, with paths relative to the game directory. Keep the shipped client within that directory. Use the existing no-build static frontend approach and the root Node test runner for any game model tests.
+- Keep simulation state, asset references, and any browser storage keys game-specific. The first prototype is client-side. Shared matchmaking, save formats, and multiplayer are outside this integration.
+
+## Hosting and release
+
+- GitHub Pages can serve the game directory directly from the published repository root. Verify both the menu link and a direct load under a repository-prefixed URL.
+- To show two working choices on the existing Node and AWS editions, add only the chosen game's path to `multiplayer/server.mjs`'s static allowlist and the production proxy allowlist in `deploy/Caddyfile.ip`. Serve the trailing-slash entry URL and the game's supported static assets. Preserve the existing root, Planet Ball assets, room APIs, WebSocket endpoint, and proxy fallback.
+- Include the named game directory at the same relative path in both `deploy/package-release.sh` and `deploy/ssm-release.sh`. Package the new entry page and its assets with the two-entry menu in the same release. Keep the current deploy and rollback flow.
+- Apply the existing AWS site session gate to the new path. In `multiplayer/site-access.mjs`, allow the exact new entry URL as an unlock page and return destination alongside the existing root URLs. Direct visits resume at the new game after unlock. Requests for its assets still require a valid site session.
+
+## Acceptance checks
+
+- On a narrow touch viewport and with a keyboard, open each of the two choices and return to the shared menu. Verify names, focus, and the destination of each entry.
+- On a static server, serve the repository under a path prefix. Load the new game directly, refresh it, and verify its assets and return link. Verify Planet Ball still starts solo.
+- On the Node edition, check the new page and asset MIME types. Re-run the existing room and WebSocket tests. Check an invite before and after site unlock, and verify that its lobby still opens directly.
+- Check that the release artifact and staged release contain the entry page and its assets. Verify the new HTTPS entry shows the unlock page without a site session, resumes to the correct URL after unlock, and serves its assets only after authorization. Confirm unrelated routes stay outside the allowlists. Cover the new path in the existing deploy smoke checks.
