@@ -23,3 +23,7 @@ An early click on Play vs. Bot was lost while the browser was still loading its 
 ## Pipeline synthesis passed with an undeclared bootstrap dependency
 
 The pipeline template parsed as JSON in CI, but the default CDK synthesizer added an SSM parameter that does not exist in an unbootstrapped account. CloudFormation rejected stack creation. Use the bootstrapless synthesizer for this asset-free stack and check the generated template for bootstrap references in CI.
+
+## The site unlock test used a query string for room invites
+
+Room invites use URL fragments, which browsers omit from HTTP requests. The initial unlock test used a query string and passed even though a real invite would be lost after login. Check the actual link generator and cover the fragment round trip in the site access test.

@@ -1,9 +1,12 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
 const derive = promisify(scrypt);
+// Room invites are URL fragments, so only the unlock page can carry one into its form.
+const carryInvite = "const target = document.getElementById('return-to-game'); if (location.hash && !target.value.includes('#')) target.value += location.hash;";
+const inviteScriptHash = createHash('sha256').update(carryInvite).digest('base64');
 const cookieName = '__Host-slamcraft';
 const cookieFlags = 'Path=/; Secure; HttpOnly; SameSite=Lax';
 const sessionSeconds = 8 * 60 * 60;
@@ -14,7 +17,7 @@ function destination(value, origin) {
   if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('/')) return '/';
   try {
     const url = new URL(value, origin);
-    if (url.origin === origin && ['/', '/index.html'].includes(url.pathname)) return url.pathname + url.search;
+    if (url.origin === origin && ['/', '/index.html'].includes(url.pathname)) return url.pathname + url.search + url.hash;
   } catch {}
   return '/';
 }
@@ -58,7 +61,7 @@ export function createSiteAccess(origin, credentialDirectory) {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
       'Referrer-Policy': 'strict-origin',
-      'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'Content-Security-Policy': `default-src 'none'; script-src 'sha256-${inviteScriptHash}'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`,
       'X-Content-Type-Options': 'nosniff',
     }).end(`<!doctype html><html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Slamcraft</title>
@@ -74,13 +77,13 @@ export function createSiteAccess(origin, credentialDirectory) {
 ${message ? `<p role="alert">${message}</p>` : ''}
 <form method="post" action="/api/site/unlock"><label for="passphrase">Site passphrase</label>
 <input id="passphrase" name="passphrase" type="password" autocomplete="current-password" required maxlength="256">
-<input type="hidden" name="return" value="${escape(target)}"><button type="submit">Unlock site</button>
-</form></main></html>`);
+<input type="hidden" id="return-to-game" name="return" value="${escape(target)}"><button type="submit">Unlock site</button>
+</form></main><script>${carryInvite}</script></html>`);
   }
 
   async function handle(req, res, path, current) {
     res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Referrer-Policy', 'strict-origin');
+    res.setHeader('Referrer-Policy', 'no-referrer');
     if (path !== '/api/site/unlock' && path !== '/api/site/lock') {
       if (current) return false;
       if (['/', '/index.html'].includes(path) && req.method === 'GET') {

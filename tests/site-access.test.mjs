@@ -42,10 +42,11 @@ test('the hosted site requires a passphrase and preserves room authorization', {
   const socket = cookie => new WebSocket(url.replace('http:', 'ws:') + '/api/rooms/socket', {
     origin: publicOrigin, headers: cookie ? { Cookie: cookie } : {},
   });
-  const invite = '/?room=test%2Dinvite&x=%22';
-  const locked = await (await game(invite)).text();
+  const invite = '/#join=test%2Dinvite';
+  // HTTP omits the fragment. The unlock page copies it into the submitted return field.
+  const locked = await (await game('/')).text();
   assert.match(locked, /Unlock site/);
-  assert.ok(locked.includes('/?room=test%2Dinvite&amp;x=%22'));
+  assert.match(locked, /location\.hash/);
   assert.doesNotMatch(locked, /solar\/app/);
   assert.equal((await game('/solar/app.mjs')).status, 401);
   assert.equal((await room('create', null, { name: 'Host' })).status, 401);
