@@ -46,6 +46,35 @@ Only HTTPS and HTTP for certificate issuance or redirect are needed for public a
 - GitHub Pages continues to serve solo play without connecting to AWS.
 - Before inviting players, verify HTTPS and WSS, the public route allowlist, cross-origin and unauthenticated relay rejection, and the absence of public SSH and direct Node access on both address families.
 
+## Combined application and proxy releases
+
+The production pipeline will deploy the game and its Caddy configuration from the same Git revision. CodePipeline V2 remains the orchestrator, CodeBuild runs tests and packages the revision, and the EC2 deploy action invokes the release hook through Systems Manager on the existing Lightsail managed node. Keep the manual production approval as the only routine operator action. Stack changes and VM provisioning have their own lifecycle.
+
+### Release inputs and host configuration
+
+- Add [the Caddyfile template](../deploy/Caddyfile.ip) to the tested release artifact alongside the game, runtime dependencies, revision, and release hook. CodeBuild renders the template with a sample IPv4 address and validates it with the same supported Caddy version as production. Verify the public route allowlist against the browser client's required routes, including the WebSocket endpoint.
+- Provision Caddy and its systemd unit once. Store the public IPv4 address in a root-owned host setting. Derive the rendered Caddyfile and Slamcraft's exact HTTPS origin from that same value. Keep Caddy's certificate storage and keys on the VM across releases. App and proxy updates need no SSH access and no extra AWS service or credentials.
+- Before enabling the combined deploy, establish a known-good public baseline on the existing VM. Confirm browser-trusted HTTPS on the IP address and complete the two-client multiplayer smoke test. Record the deployed app revision and active Caddyfile as the first rollback baseline.
+
+### Deploy and roll back
+
+1. Acquire the existing deployment lock. Refer to the artifact's commit SHA throughout the release. Finish recovery from any interrupted activation before staging a new one.
+2. Stage the app and render the candidate Caddyfile on the host. Validate the actual rendered file as the Caddy service user, using the installed binary. Compare it to the active file. If staging or validation fails, leave the running revision in place and fail the action.
+3. Record the previous app target and Caddyfile before changing either. Switch the app using the existing atomic symlink replacement and restart it when its runtime files changed. Check the private loopback health endpoint. For a changed Caddyfile, replace the file atomically and use the systemd reload action. A config-only release can skip restarting Node, and a game-only release can skip reloading Caddy.
+4. Check the result through Caddy over trusted HTTPS. From the VM, connect to the local listener while keeping the public IP in the URL and verifying the certificate. Check that the game entry point and a required asset are served, the local health route returns 404 through the proxy, and a room WebSocket can upgrade from the configured origin. Close any temporary test room after the check. Record the successful app and proxy revision only after the checks pass.
+5. On startup, reload, or smoke-test failure, restore the previous app target and on-disk Caddyfile, then restart or reload the affected service and recheck the restored release. Report the attempted release as failed and surface a failed recovery separately. Persist enough prior state to recover after interruption. A retry of the same successful revision should verify health without needlessly restarting services.
+
+### Acceptance and automatic deployment
+
+- An invalid Caddyfile fails before activation and leaves the current app and proxy available.
+- Exercise a compatible proxy change, an app-only change, a proxy-only change, and a forced post-activation failure. Verify the expected reload or restart, matching revision records, and restoration of both components after the failure.
+- Verify browser-trusted HTTPS and WebSocket play from two clients on different networks. Confirm the public route allowlist and that the local health check and Caddy admin endpoint are inaccessible from outside the VM.
+- Keep production approval until the combined release and rollback have passed on the VM. Make automatic deployment a CDK setting with approval required by default. When enabled, a successful build from main proceeds directly to deploy. A Node restart still ends active rooms, so enable automatic deployment deliberately.
+
+### Prior art
+
+The existing [CodePipeline EC2 deploy action](https://docs.aws.amazon.com/codepipeline/latest/userguide/action-reference-EC2Deploy.html) provides AWS-managed artifact delivery and hooks for Linux SSM-managed nodes. Follow the backup and service-validation pattern in [CodeDeploy lifecycle hooks](https://docs.aws.amazon.com/codedeploy/latest/userguide/reference-appspec-file-structure-hooks.html) and its [previous-revision rollback model](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployments-rollback-and-redeploy.html). The release hook owns rollback on this host. Use [Caddy's configuration validation](https://caddyserver.com/docs/command-line#caddy-validate) and [systemd reload](https://caddyserver.com/docs/running) for the proxy. AWS SAM [uses version promotion and rollback for Lambda](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/automating-updates-to-serverless-apps.html). On the single Lightsail VM, use in-place activation and a previous revision rather than traffic splitting.
+
 ## AWS references
 
 - [Register Lightsail with Systems Manager](https://repost.aws/knowledge-center/add-lightsail-to-systems-manager)
