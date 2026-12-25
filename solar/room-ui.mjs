@@ -17,6 +17,9 @@ export function roomsUI(callbacks) {
   const startGame = get('room-start');
   const hostGame = get('host-game');
   const soloGame = get('solo-game');
+  const selection = get('game-selection');
+  const modes = get('game-modes');
+  const planetBall = get('select-planet-ball');
   const url = new URL(location.href);
   let invite = new URLSearchParams(url.hash.slice(1)).get('join');
   const origin = document.body.dataset.multiplayer === 'true' ? location.origin : '';
@@ -169,6 +172,20 @@ export function roomsUI(callbacks) {
     }
   }
 
+  function showModes(visible) {
+    selection.hidden = visible;
+    modes.hidden = !visible;
+  }
+
+  planetBall.addEventListener('click', () => {
+    showModes(true);
+    soloGame.focus();
+  });
+  get('back-to-games').addEventListener('click', () => {
+    showModes(false);
+    planetBall.focus();
+  });
+  planetBall.disabled = false;
   soloGame.addEventListener('click', () => callbacks.started('solo'));
   hostGame.addEventListener('click', () => dialog.showModal());
   get('room-open').addEventListener('click', () => {
@@ -211,6 +228,7 @@ export function roomsUI(callbacks) {
     error.textContent = 'Online rooms are not configured on this build.';
   }
   if (invite) {
+    showModes(true);
     hostGame.textContent = 'Open invited lobby';
     dialog.showModal();
     let saved;

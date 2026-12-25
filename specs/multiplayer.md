@@ -6,7 +6,7 @@ One room contains a shared solar system and up to eight players, including one b
 
 ## Landing and waiting lobby
 
-- The project root opens to a lobby. **Play vs. Bot** starts a fresh game with the existing solo defaults. **Host Multiplayer** creates a room, opens the waiting lobby, and provides a copyable invite link.
+- The project root opens to the game selection screen after any required site unlock. **Planet Ball** opens a mode menu with **Play vs. Bot** and **Host Multiplayer**. Solo play starts a fresh game with the existing defaults. Hosting opens the waiting lobby and provides a copyable invite link. **Back to games** returns to game selection. Direct room invites open the room lobby after any required unlock.
 - An invited guest enters a display name and goes to the same waiting lobby. Show player names, colors, and readiness. The solar-system clock and launches start only after the host starts the game.
 - Guests start unready and can toggle **Ready**. Only the host can start, with at least one guest and all guest seats occupied by connected, ready players. **Start Game** is the host's ready signal. If a guest disconnects before start, clear their Ready status and reserve the seat for the existing grace period.
 - The room service checks the start conditions together and changes the room from waiting to started. The host starts one fresh simulation at day zero. Guests enter the game using its authoritative state.

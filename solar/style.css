@@ -39,6 +39,18 @@ body { margin: 0; }
 .landing-actions button:hover { filter: brightness(1.12); }
 .landing-actions button:disabled { opacity: .55; cursor: default; }
 .landing-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.landing-link {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.landing-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .lobby-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #room-start:not(:disabled), #room-ready[aria-pressed="true"] { color: #09141c; background: var(--accent); }
 #room-players .ready-status { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }

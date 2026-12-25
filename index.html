@@ -5,18 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090d16">
   <title>Slamcraft — Solar System</title>
-  <link rel="stylesheet" href="./solar/style.css?v=lobby1">
-  <script type="module" src="./solar/app.mjs?v=durability1"></script>
+  <link rel="stylesheet" href="./solar/style.css?v=planet-ball1">
+  <script type="module" src="./solar/app.mjs?v=planet-ball1"></script>
 </head>
 <body data-multiplayer="false">
   <main id="landing" class="landing">
-    <section class="landing-options" aria-labelledby="landing-title">
-      <h1 id="landing-title">Slamcraft</h1>
-      <div class="landing-actions">
-        <button id="solo-game" type="button" disabled>Play vs. Bot</button>
-        <button id="host-game" type="button" disabled>Host Multiplayer</button>
-      </div>
-    </section>
+    <div class="landing-options">
+      <section id="game-selection" aria-labelledby="selection-title">
+        <h1 id="selection-title">Slamcraft</h1>
+        <div class="landing-actions">
+          <button id="select-planet-ball" type="button" disabled>Planet Ball</button>
+        </div>
+      </section>
+      <section id="game-modes" aria-labelledby="modes-title" hidden>
+        <h1 id="modes-title">Planet Ball</h1>
+        <div class="landing-actions">
+          <button id="solo-game" type="button" disabled>Play vs. Bot</button>
+          <button id="host-game" type="button" disabled>Host Multiplayer</button>
+        </div>
+        <button class="landing-link" id="back-to-games" type="button">Back to games</button>
+      </section>
+      <!-- hosted-site-actions -->
+    </div>
   </main>
   <main id="game-app" class="app" hidden>
     <canvas id="map" tabindex="0" aria-label="Solar system map, centered on the inner planets"

@@ -85,7 +85,7 @@ const server = createServer(async (req, res) => {
     let content = raw;
     if (file === 'index.html') {
       content = raw.toString().replace('data-multiplayer="false"', 'data-multiplayer="true"');
-      if (site) content = content.replace('</section>', '<form method="post" action="/api/site/lock"><button type="submit">Sign out</button></form></section>');
+      if (site) content = content.replace('<!-- hosted-site-actions -->', '<form method="post" action="/api/site/lock"><button class="landing-link" type="submit">Sign out</button></form>');
     }
     res.writeHead(200, { 'Content-Type': mime[extname(file)], 'Cache-Control': site ? 'no-store' : 'no-cache' }).end(content);
   } catch {
