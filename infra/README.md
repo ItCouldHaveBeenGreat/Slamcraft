@@ -1,0 +1,40 @@
+# Lightsail deployment pipeline
+
+Use the same AWS region as the GitHub connection and the Systems Manager managed node. The stack creates the pipeline, build project and private artifact bucket. The source is Slamcraft's `main` branch. After tests pass, an authorized operator approves the production deployment in CodePipeline.
+
+## Prepare the managed node
+
+In a Session Manager terminal, check that `/usr/bin/node --version` reports Node 22 or newer and that `curl` and `flock` are installed. Install `deploy/slamcraft.service` from this repository as `/etc/systemd/system/slamcraft.service` with root ownership. Then run:
+
+```sh
+id slamcraft >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin slamcraft
+sudo install -d -o root -g root -m 0755 /opt/slamcraft /opt/slamcraft/releases
+sudo install -d -o root -g root -m 0700 /opt/slamcraft/staging
+sudo touch /etc/slamcraft.env
+sudo chmod 0600 /etc/slamcraft.env
+sudo systemctl daemon-reload
+sudo systemctl enable slamcraft.service
+```
+
+Keep the public firewall closed during the first deploy. An empty environment file is sufficient for the local smoke check. Before serving public traffic, configure `SLAMCRAFT_ORIGIN` to the exact public HTTPS origin and finish the proxy and firewall checks in the deployment spec.
+
+## Provision the pipeline
+
+Get the IAM role name associated with the hybrid managed node. In an authenticated AWS CLI shell, use `aws ssm describe-instance-information --region REGION --filters Key=InstanceIds,Values=MANAGED_NODE_ID --query 'InstanceInformationList[0].IamRole' --output text`. The stack adds artifact read access to that existing role.
+
+From the repository root, generate an uploadable CloudFormation template:
+
+```sh
+npm install --prefix infra --ignore-scripts
+npm run --silent --prefix infra synth > slamcraft-pipeline.json
+```
+
+In CloudFormation, create a stack from the generated template. Enter the CodeConnections ARN, the Systems Manager managed node ID, and its IAM role name. Acknowledge IAM resource creation. When the first run reaches **Approve**, verify the source revision and deploy. A failed startup leaves the pipeline failed and restores the previous release when one exists.
+
+From the Session Manager terminal, verify the result:
+
+```sh
+sudo systemctl status slamcraft.service --no-pager
+cat /opt/slamcraft/current/.revision
+curl --fail --silent --show-error -X POST http://127.0.0.1:8787/api/rooms/status
+```

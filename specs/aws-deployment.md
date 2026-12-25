@@ -11,7 +11,7 @@ Lightsail is the selected host. Use CodePipeline and AWS Systems Manager for rel
 1. CodeConnections authorizes AWS to read the Slamcraft GitHub repository. CodePipeline picks up changes to main from that connection.
 2. CodeBuild installs the pinned Node dependencies and runs the automated tests, including the HTTP and WebSocket integration tests. It produces an S3-backed deployment artifact with the tested source, release revision, and deployment scripts.
 3. The CodePipeline V2 EC2 deploy action selects the Linux Systems Manager managed node tagged `SlamcraftDeployTarget=production`. The Lightsail VM is enrolled with a one-node hybrid activation. SSM Agent connects outbound to AWS. The pipeline deploy role can target only the intended managed node and the node can read only the intended artifact bucket or prefix.
-4. The deploy action copies the artifact to a staging directory and invokes the release script. Install runtime dependencies before switching the live path. Restart Node, check the local HTTP health endpoint, and restore the previous release if startup fails.
+4. The deploy action copies the artifact to a staging directory and invokes the release script. Bundle runtime dependencies in CodeBuild and stage them before switching the live path. Restart Node, check the local HTTP health endpoint, and restore the previous release if startup fails.
 5. A successful deployment records the commit and reports its status in CodePipeline. Replacing the running server ends active rooms. Start with a manual approval before deploying to production, while tests run automatically for every push.
 
 ## Provisioning
@@ -24,9 +24,10 @@ Only HTTPS and HTTP for certificate issuance or redirect are needed for public a
 
 - [x] Create the Ubuntu Lightsail VM and attach its static IPv4 address.
 - [x] Register the VM with Systems Manager and tag it as the production deploy target.
-- [ ] Finish authorizing the Slamcraft repository in CodeConnections. Confirm the connection is Available.
-- [ ] **Next, harden the VM and deployment access.** Verify a working Session Manager terminal before closing inbound SSH. Review both Lightsail firewalls, confirm the Node listener is on loopback, enable security updates, and scope the pipeline and managed-node roles. Keep the game closed to the public during setup.
-- [ ] Provision and run the CDK-managed pipeline. Verify the deploy and rollback using the local health check.
+- [x] Finish authorizing the Slamcraft repository in CodeConnections. Confirm the connection is Available.
+- [x] Verify Session Manager access from a fresh session after closing inbound SSH.
+- [ ] Review both Lightsail firewalls, confirm the Node listener is on loopback, enable security updates, and verify the scoped pipeline and managed-node permissions. Keep the game closed to the public during setup.
+- [ ] Provision and run the [CDK-managed pipeline](../infra/README.md). Verify the deploy and rollback using the local health check.
 - [ ] Apply the public proxy allowlist and HTTPS configuration. Complete the public security and multiplayer checks before sharing invites.
 
 ## Security before public launch

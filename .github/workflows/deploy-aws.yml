@@ -21,7 +21,20 @@ jobs:
           package-manager-cache: false
       - run: npm install --ignore-scripts
       - run: npm test
-      - run: bash -n deploy/lightsail-release.sh
+      - name: Check the Lightsail release
+        env:
+          CODEBUILD_RESOLVED_SOURCE_VERSION: ${{ github.sha }}
+        run: |
+          bash -n deploy/ssm-release.sh
+          bash deploy/package-release.sh
+          test "$(cat release/.revision)" = "$GITHUB_SHA"
+          test -x release/ssm-release.sh
+          (cd release && node -e 'require("ws")')
+      - name: Synthesize the AWS pipeline
+        run: |
+          npm install --prefix infra --ignore-scripts
+          npm run --silent --prefix infra synth > "$RUNNER_TEMP/slamcraft-pipeline.json"
+          node -e 'JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"))' "$RUNNER_TEMP/slamcraft-pipeline.json"
 
   deploy:
     needs: test
@@ -40,7 +53,7 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.SLAMCRAFT_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
-          : "${DEPLOY_HOST:?Set SLAMCRAFT_SSH_HOST}" "${DEPLOY_KEY:?Set SLAMCRAFT_SSH_KEY}" "${DEPLOY_KNOWN_HOSTS:?Set SLAMCRAFT_KNOWN_HOSTS}"
+          test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
           umask 077
           ssh_files=$(mktemp -d)
           trap 'rm -rf -- "$ssh_files"' EXIT

@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+revision=${CODEBUILD_RESOLVED_SOURCE_VERSION:-}
+[[ $revision =~ ^[0-9a-f]{40}$ ]]
+mkdir release
+cp -R index.html package.json solar multiplayer release/
+mkdir release/node_modules
+cp -R node_modules/ws release/node_modules/
+install -m 0755 deploy/ssm-release.sh release/ssm-release.sh
+printf '%s\n' "$revision" > release/.revision
