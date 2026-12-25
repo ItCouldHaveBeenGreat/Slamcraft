@@ -20,6 +20,15 @@ Use CDK to define the V2 pipeline, CodeBuild project, artifact bucket, roles, an
 
 Only HTTPS and HTTP for certificate issuance or redirect are needed for public application traffic. Administrative access for one-time setup is separate from deployment. Do not place AWS access keys, hybrid activation codes, or private SSH keys in GitHub or chat.
 
+### Setup checklist
+
+- [x] Create the Ubuntu Lightsail VM and attach its static IPv4 address.
+- [x] Register the VM with Systems Manager and tag it as the production deploy target.
+- [ ] Finish authorizing the Slamcraft repository in CodeConnections. Confirm the connection is Available.
+- [ ] **Next, harden the VM and deployment access.** Verify a working Session Manager terminal before closing inbound SSH. Review both Lightsail firewalls, confirm the Node listener is on loopback, enable security updates, and scope the pipeline and managed-node roles. Keep the game closed to the public during setup.
+- [ ] Provision and run the CDK-managed pipeline. Verify the deploy and rollback using the local health check.
+- [ ] Apply the public proxy allowlist and HTTPS configuration. Complete the public security and multiplayer checks before sharing invites.
+
 ## Security before public launch
 
 - Review the separate Lightsail IPv4 and IPv6 firewalls. During setup, keep the public game ports closed. Confirm a working Systems Manager administrative session before removing public SSH. The finished VM accepts only HTTPS on TCP 443 and HTTP on TCP 80 for certificate validation or redirects. Node listens on 127.0.0.1:8787. The deployment agent connects outbound. A temporary IP can identify the VM during setup. Public multiplayer requires a browser-trusted certificate before invites are shared.
