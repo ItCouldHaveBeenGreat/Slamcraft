@@ -27,3 +27,7 @@ The pipeline template parsed as JSON in CI, but the default CDK synthesizer adde
 ## The site unlock test used a query string for room invites
 
 Room invites use URL fragments, which browsers omit from HTTP requests. The initial unlock test used a query string and passed even though a real invite would be lost after login. Check the actual link generator and cover the fragment round trip in the site access test.
+
+## Sailing reconnect assertion assumed every tick was broadcast
+
+The first live reconnect test asserted that the first resumed snapshot had exactly the paused elapsed time. At a 30 Hz simulation and 15 Hz snapshot cadence, a valid resumed snapshot may already contain a tick. Verify elapsed time remains fixed across paused snapshots, then bound the first resumed snapshot by the broadcast cadence.

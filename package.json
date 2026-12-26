@@ -1,7 +1,16 @@
 {
   "name": "slamcraft",
   "private": true,
-  "engines": { "node": ">=22" },
-  "scripts": { "start": "node multiplayer/server.mjs", "test": "node --test" },
-  "dependencies": { "ws": "8.23.1" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node multiplayer/server.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "qrcode-generator": "1.4.4",
+    "three": "0.169.0",
+    "ws": "8.23.1"
+  }
 }

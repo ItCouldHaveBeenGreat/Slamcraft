@@ -39,9 +39,10 @@ case "$1" in
   https://192.0.2.1/) grep -q 'broken proxy' "$FIXTURE/caddy/Caddyfile" && exit 22
                      if [[ $authenticated ]]; then printf '<body data-multiplayer="true">\n'
                      else printf 'Unlock site\n'; fi ;;
-  https://192.0.2.1/solar/app.mjs) if [[ ! $authenticated ]]; then printf 401; fi ;;
+  https://192.0.2.1/games/sailing/) if [[ $authenticated ]]; then printf '<body data-hosted="true">\n'; else printf 'Unlock site\n'; fi ;;
+  https://192.0.2.1/solar/app.mjs|https://192.0.2.1/games/sailing/vendor/three.module.js) if [[ ! $authenticated ]]; then printf 401; fi ;;
   https://192.0.2.1/api/rooms/status) printf 404 ;;
-  https://192.0.2.1/api/rooms/socket) if [[ $authenticated ]]; then printf 101; exit 28; fi; printf 401 ;;
+  https://192.0.2.1/api/rooms/socket|https://192.0.2.1/api/sailing/socket) if [[ $authenticated ]]; then printf 101; exit 28; fi; printf 401 ;;
 esac
 MOCK
 chmod +x "$tmp/bin/"*

@@ -17,7 +17,7 @@ function destination(value, origin) {
   if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('/')) return '/';
   try {
     const url = new URL(value, origin);
-    if (url.origin === origin && ['/', '/index.html'].includes(url.pathname)) return url.pathname + url.search + url.hash;
+    if (url.origin === origin && ['/', '/index.html', '/games/sailing/', '/games/sailing/index.html'].includes(url.pathname)) return url.pathname + url.search + url.hash;
   } catch {}
   return '/';
 }
@@ -86,7 +86,7 @@ ${message ? `<p role="alert">${message}</p>` : ''}
     res.setHeader('Referrer-Policy', 'no-referrer');
     if (path !== '/api/site/unlock' && path !== '/api/site/lock') {
       if (current) return false;
-      if (['/', '/index.html'].includes(path) && req.method === 'GET') {
+      if (['/', '/index.html', '/games/sailing/', '/games/sailing/index.html'].includes(path) && req.method === 'GET') {
         page(res, 200, destination(req.url, origin));
       } else {
         res.writeHead(401, { 'Content-Type': 'application/json' }).end('{"error":"Unlock Slamcraft to continue."}');

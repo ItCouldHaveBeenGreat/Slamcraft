@@ -4,10 +4,11 @@ import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRooms, RoomError } from './rooms.mjs';
 import { WebSocketServer } from 'ws';
+import { createSailingRooms } from './sailing-rooms.mjs';
 import { createSiteAccess } from './site-access.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const staticFiles = /^(?:index\.html|style\.css|[a-z-]+\.mjs|spaceship\/index\.html|solar\/[a-z-]+\.(?:mjs|css))$/;
+const staticFiles = /^(?:index\.html|style\.css|[a-z-]+\.mjs|spaceship\/index\.html|solar\/[a-z-]+\.(?:mjs|css)|games\/sailing\/(?:index\.html|app\.mjs|view\.mjs|style\.css))$/;
 const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css' };
 const bind = process.env.HOST ?? '127.0.0.1';
 const publicOrigin = process.env.SLAMCRAFT_ORIGIN || undefined;
@@ -19,6 +20,9 @@ const site = publicOrigin?.startsWith('https://')
   ? createSiteAccess(publicOrigin, process.env.CREDENTIALS_DIRECTORY)
   : null;
 const rooms = createRooms();
+const sailing = createSailingRooms();
+let sailingTick = 0;
+setInterval(() => sailing.tick(1/30, ++sailingTick % 2 === 0), 1000/30).unref();
 const limits = new Map();
 function limit(client, action) {
   if (action !== 'create' && action !== 'join') return;
@@ -77,12 +81,34 @@ const server = createServer(async (req, res) => {
       return send(error.status, { error: error.message });
     }
   }
+  if (path === '/api/sailing/create' || path === '/api/sailing/join') {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Type', 'application/json');
+    const send = (status, body) => res.writeHead(status).end(JSON.stringify(body));
+    try {
+      if (req.headers.origin && !sameOrigin(req)) throw new RoomError(403, 'Invalid origin.');
+      if (req.method !== 'POST') throw new RoomError(405, 'Use POST.');
+      const action = path.endsWith('/create') ? 'create' : 'join';
+      limit(req.socket.remoteAddress, action);
+      const body = await jsonBody(req);
+      return send(200, action === 'create' ? sailing.create(publicOrigin ?? 'http://' + req.headers.host) : sailing.join(body));
+    } catch (error) {
+      return send(error instanceof RoomError ? error.status : 503, {error:error instanceof RoomError ? error.message : 'Room service unavailable.'});
+    }
+  }
+  if (path === '/games/sailing/vendor/three.module.js') {
+    try {
+      const raw = await readFile(join(root, 'node_modules/three/build/three.module.min.js'));
+      return res.writeHead(200, {'Content-Type':'text/javascript','Cache-Control':site?'no-store':'no-cache'}).end(raw);
+    } catch { return res.writeHead(404).end(); }
+  }
   let file = path.slice(1);
   if (!file || file.endsWith('/')) file += 'index.html';
   if (!staticFiles.test(file)) return res.writeHead(404).end();
   try {
     const raw = await readFile(join(root, file));
     let content = raw;
+    if (file === 'games/sailing/index.html') content = raw.toString().replace('data-hosted="false"','data-hosted="true"');
     if (file === 'index.html') {
       content = raw.toString().replace('data-multiplayer="false"', 'data-multiplayer="true"');
       if (site) content = content.replace('<!-- hosted-site-actions -->', '<form method="post" action="/api/site/lock"><button class="landing-link" type="submit">Sign out</button></form>');
@@ -96,7 +122,7 @@ const relay = new WebSocketServer({
   noServer: true, maxPayload: 24_576, perMessageDeflate: false,
 });
 server.on('upgrade', (req, socket, head) => {
-  if (req.url !== '/api/rooms/socket' || !sameOrigin(req) || relay.clients.size >= 1050) {
+  if (!['/api/rooms/socket','/api/sailing/socket'].includes(req.url) || !sameOrigin(req) || relay.clients.size >= 1050) {
     socket.destroy();
     return;
   }
@@ -105,9 +131,9 @@ server.on('upgrade', (req, socket, head) => {
     socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
     return;
   }
-  relay.handleUpgrade(req, socket, head, peer => relay.emit('connection', peer, session));
+  relay.handleUpgrade(req, socket, head, peer => relay.emit('connection', peer, session, req.url === '/api/sailing/socket' ? sailing : rooms));
 });
-relay.on('connection', (peer, session) => {
+relay.on('connection', (peer, session, service) => {
   const expired = () => session && session.expires <= Date.now();
   let membership;
   let alive = true;
@@ -142,7 +168,7 @@ relay.on('connection', (peer, session) => {
     if (membership) return membership.receive(packet);
     if (packet?.type !== 'auth' || typeof packet.key !== 'string') return peer.close(1008, 'Sign in first');
     try {
-      membership = rooms.connect(packet.key, link);
+      membership = service.connect(packet.key, link);
       clearTimeout(timer);
       link.send({ type: 'authenticated' });
     } catch {

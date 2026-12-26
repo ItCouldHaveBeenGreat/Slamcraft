@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#183f49"><title>Sailing — Slamcraft</title>
+<link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script>
+</head>
+<body data-hosted="false">
+<header><a href="../../" class="back">← Back to games</a><span id="connection" role="status"></span></header>
+<main>
+  <section id="start" class="panel">
+    <h1>Sailing</h1><p>One ship. One crew.</p>
+    <p id="static-notice" hidden>Play requires the hosted Slamcraft server. This static edition cannot create a room.</p>
+    <button id="create" disabled>Host on this display</button>
+    <form id="join-form" hidden><label for="name">Your name</label><input id="name" maxlength="24" required autocomplete="nickname"><button>Join crew</button></form>
+  </section>
+  <section id="lobby" class="panel" hidden>
+    <h1>Assemble your crew</h1>
+    <div id="invite" hidden><img id="qr" alt="Scan this QR code with your phone to join the crew"><label for="link">Invite link</label><div class="invite-row"><input id="link" readonly><button id="copy">Copy</button></div></div>
+    <p id="lobby-status" role="status"></p>
+    <ul id="roster" aria-label="Crew roles"></ul>
+    <div id="player-lobby" hidden><label for="role">Your role</label><select id="role"></select><button id="ready" aria-pressed="false">Ready</button></div>
+  </section>
+  <section id="display" hidden>
+    <div id="world"></div>
+    <div class="hud"><h2>Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div></div>
+    <div id="crew-cards" aria-label="Human crew"></div>
+    <div class="health"><label for="hp">Hull <span id="health-number"></span></label><div class="health-track"><div id="hp" role="progressbar" aria-label="Hull health" aria-valuemin="0" aria-valuemax="100"></div></div></div>
+  </section>
+  <section id="controller" hidden>
+    <div class="controller-title"><h2 id="controller-role"></h2><span id="player-chip"></span></div>
+    <div id="helm" hidden aria-label="Helm thumb control"><div class="control-label top">ACCELERATE</div><div class="control-label bottom">BRAKE</div><div class="control-label left">TURN LEFT</div><div class="control-label right">TURN RIGHT</div><div class="axis horizontal"></div><div class="axis vertical"></div><div id="helm-dot" class="thumb"></div></div>
+    <div id="gunner" hidden>
+      <div class="aim-hud"><span id="angle">0°</span><span id="power">0% power</span></div>
+      <svg id="aim-pad" viewBox="0 0 300 300" aria-label="Pull back from the center and release to fire">
+        <circle cx="150" cy="150" r="126" class="aim-circle"/><circle cx="150" cy="150" r="70" class="aim-inner"/>
+        <text x="150" y="17" text-anchor="middle">N · 0°</text><text x="286" y="154" text-anchor="middle">E</text><text x="150" y="290" text-anchor="middle">S</text><text x="14" y="154" text-anchor="middle">W</text>
+        <g id="ship-outline"><path d="M-14 21 L-17 -12 L0 -31 L17 -12 L14 21 L0 28 Z"/><path d="M-11 -12 H11 L8 5 H-8 Z"/></g>
+        <line id="pull" x1="150" y1="150" x2="150" y2="150"/><line id="aim-line" x1="150" y1="150" x2="150" y2="150"/>
+        <circle id="aim-dot" cx="150" cy="150" r="14"/>
+      </svg>
+      <p>Pull back from the centre, then release to fire.</p>
+    </div>
+    <div id="carpenter" hidden><h3>Hull condition</h3><div class="health-track"><div id="carpenter-hp"></div></div><p id="carpenter-number"></p><p>Repair controls will arrive in a later prototype.</p></div>
+    <p id="controller-status"></p>
+  </section>
+  <section id="result" class="panel overlay" hidden><h1 id="result-title"></h1><p id="result-copy"></p><a href="../../">Back to games</a></section>
+  <p id="error" role="alert" hidden></p>
+  <button id="reset" hidden>Return to lobby menu</button>
+</main>
+</body></html>

@@ -24,7 +24,7 @@ body { margin: 0; }
 .landing-options { width: min(100%, 440px); }
 .landing h1 { margin: 0 0 28px; font-size: clamp(52px, 12vw, 80px); letter-spacing: -.085em; line-height: .95; }
 .landing-actions { display: grid; gap: 10px; }
-.landing-actions button {
+.landing-actions button, .landing-actions .game-choice {
   min-height: 53px;
   text-align: left;
   padding: 0 17px;
@@ -36,9 +36,10 @@ body { margin: 0; }
   cursor: pointer;
 }
 .landing-actions button:first-child { color: #09141c; background: var(--accent); border-color: var(--accent); }
-.landing-actions button:hover { filter: brightness(1.12); }
+.landing-actions .game-choice { display: flex; align-items: center; text-decoration: none; }
+.landing-actions .game-choice:hover, .landing-actions button:hover { filter: brightness(1.12); }
 .landing-actions button:disabled { opacity: .55; cursor: default; }
-.landing-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.landing-actions .game-choice:focus-visible, .landing-actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .landing-link {
   margin-top: 12px;
   min-height: 44px;

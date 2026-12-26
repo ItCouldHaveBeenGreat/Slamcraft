@@ -36,10 +36,11 @@ app_healthy() {
 }
 
 upgrade_status() {
+  local path=$1; shift
   curl "${https[@]}" "$@" --http1.1 --max-time 2 --no-show-error -o /dev/null -w '%{http_code}' \
     -H "Origin: $origin" -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
     -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-    "$origin/api/rooms/socket" || [[ $? == 28 ]]
+    "$origin$path" || [[ $? == 28 ]]
 }
 
 proxy_healthy() {
@@ -49,7 +50,7 @@ proxy_healthy() {
     curl "${https[@]}" --fail "$origin/" | grep -F 'Unlock site' >/dev/null || return 1
     status=$(curl "${https[@]}" -o /dev/null -w '%{http_code}' "$origin/solar/app.mjs") || return 1
     [[ $status == 401 ]] || return 1
-    status=$(upgrade_status) || return 1
+    status=$(upgrade_status /api/rooms/socket) || return 1
     [[ $status == 401 ]] || return 1
     curl -fsS --max-time 3 --unix-socket "$probe_socket" -X POST http://localhost/ \
       -o "$swap/probe-header" || return 1
@@ -60,8 +61,19 @@ proxy_healthy() {
   status=$(curl "${https[@]}" -o /dev/null -w '%{http_code}' -X POST "$origin/api/rooms/status") || return 1
   [[ $status == 404 ]] || return 1
   # A successful upgrade can time out while the socket waits for room credentials.
-  status=$(upgrade_status "${credentials[@]}") || return 1
-  [[ $status == 101 ]]
+  status=$(upgrade_status /api/rooms/socket "${credentials[@]}") || return 1
+  [[ $status == 101 ]] || return 1
+  if [[ -f $current/games/sailing/index.html ]]; then
+    curl "${https[@]}" --fail "$origin/games/sailing/" | grep -F 'Unlock site' >/dev/null || return 1
+    status=$(curl "${https[@]}" -o /dev/null -w '%{http_code}' "$origin/games/sailing/vendor/three.module.js") || return 1
+    [[ $status == 401 ]] || return 1
+    status=$(upgrade_status /api/sailing/socket) || return 1
+    [[ $status == 401 ]] || return 1
+    curl "${https[@]}" "${credentials[@]}" --fail "$origin/games/sailing/" | grep -F 'data-hosted="true"' >/dev/null || return 1
+    curl "${https[@]}" "${credentials[@]}" --fail "$origin/games/sailing/vendor/three.module.js" -o /dev/null || return 1
+    status=$(upgrade_status /api/sailing/socket "${credentials[@]}") || return 1
+    [[ $status == 101 ]] || return 1
+  fi
 }
 
 wait_for_app() {
@@ -136,7 +148,7 @@ if [[ -n $previous && -f $previous/.revision && $(cat "$previous/.revision") == 
 fi
 
 release=$(mktemp -d "$base/releases/$revision.XXXXXX")
-cp -R "$staging"/{.revision,index.html,package.json,solar,multiplayer,node_modules} "$release/"
+cp -R "$staging"/{.revision,index.html,package.json,solar,multiplayer,games,node_modules} "$release/"
 chown -R root:root "$release"
 chmod -R u=rwX,go=rX "$release"
 
