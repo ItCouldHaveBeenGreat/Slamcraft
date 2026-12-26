@@ -20,7 +20,7 @@ Define simple, readable visual effects and ship silhouettes for the [cooperative
 
 ## Ship health and combat feedback
 
-- Make the crew ship's health obvious on the shared display. Use a simple horizontal bar with rounded corners, filled in proportion to current hit points divided by maximum hit points. The color is green at full/high health, yellow around half health, and red at low health. Exact transition thresholds, placement and visual interpolation remain open. Update the bar as damage and repairs change authoritative hit points.
+- Make the crew ship's health obvious on the shared display. Use a simple horizontal bar with rounded corners, filled in proportion to current hit points divided by maximum hit points. The color is green at full/high health, yellow around half health, and red at low health. Keep the bar compact and fixed just below the centered crew ship in the shared view (including local play), not at the bottom of the screen. Add a thin white identification ring around the crew ship on the water plane; it is cosmetic and should move with the ship without rotating or revealing hidden objects. Exact transition thresholds and visual interpolation remain open. Update the bar as damage and repairs change authoritative hit points.
 - As crew ship damage increases, introduce and increase simple smoke or fire-like visual effects to communicate worsening condition at a glance. These are cosmetic, not a new fire/damage mechanic. Reduce the effects when repairs restore health.
 - Provide responsive visual feedback to combat. As later visual polish, destroyed ships may break apart and sink (for an ordinary ship, potentially splitting in half) or explode when appropriate to their type, especially explosive attackers. These animations are roadmap items; the initial implementation may use simpler destruction feedback. They do not delay or change the authoritative damage outcome or encounter resolution.
 - Use [player-colored dotted aim lines](ship-game-combat.md) to make simultaneous gunner intentions legible on the shared display.
@@ -29,7 +29,7 @@ Define simple, readable visual effects and ship silhouettes for the [cooperative
 
 - Exact geometry, relative dimensions, palette and materials. Use Three.js for the initial 3D renderer.
 - Shoreline wave spacing, open-water animation cadence, bow-wave size and response to speed, and precise turn-wake treatment. A trailing stern wake is an optional complementary effect rather than a committed requirement.
-- Health-bar placement, transition thresholds, smoke intensity curve, destruction animation details and timing.
+- Health-bar size and transition thresholds, smoke intensity curve, destruction animation details and timing.
 - Effect lifetimes, density, draw distances and other performance tuning parameters.
 
 ## Acceptance checks

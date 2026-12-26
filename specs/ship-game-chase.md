@@ -2,7 +2,7 @@
 
 ## Objective and pacing
 
-Chase is the first encounter type in the [cooperative sailing game](ship-game.md). Sail from a starting location to a clearly marked circular destination at the far end of the map while keeping the ship alive. Reaching the circle alive wins the encounter and leads to the reward and upgrade phase. Defeating enemies and collecting pickups are optional rather than conditions of victory. As with other encounters, target a typical duration of about five minutes, not a fixed deadline.
+Chase is the first encounter type in the [cooperative sailing game](ship-game.md). Sail from a starting location to a clearly marked circular destination at the far end of the map while keeping the ship alive. Reaching the circle alive wins the encounter and leads to the reward and upgrade phase. Defeating enemies and collecting pickups are optional rather than conditions of victory. For the first navigation-focused Chase prototype, target a typical traversal of around two minutes rather than five, not a fixed deadline. Longer and more demanding encounters can still target the original five-minute pacing.
 
 ## Map and hazards
 
@@ -54,6 +54,6 @@ Place optional collectibles along the course. Some can be collected by sailing t
 - Move the crew ship and confirm the camera follows it, sight range remains centered on it, and increasing sight radius reveals a larger area without changing the objective. Verify a cloudy, soft-edged fog treatment rather than a hard visual cutoff.
 - Sail through a placed collectible and an enemy-dropped collectible. Verify each affects the upgrade phase according to the eventual reward rules; skipping them does not prevent victory.
 - Reach the goal alive and verify the encounter ends successfully and enters the upgrade phase. A destroyed crew ship cannot win by reaching the circle.
-- Verify that a representative course at the eventual baseline parameters meets the approximate five-minute pacing target.
+- Verify that a collision-free route through the initial course at the baseline parameters is achievable in roughly two minutes; tune later encounters separately.
 
 These are high-level scenario checks; specify material mechanics and parameters before implementing their detailed behavior.
