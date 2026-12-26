@@ -15,7 +15,13 @@ export const cannonDefaults=Object.freeze({
   maxHp:60,armor:0,activationRadius:18,standOff:10,resumeDistance:12.5,
   fireDistance:12,shotDamage:12,shotSpeed:4.95,shotRange:20,reload:3,
 });
+export const chaserDefaults=Object.freeze({
+  ...cannonDefaults,type:'chaser',radius:.68,maxSpeed:4.8,acceleration:2,maxHp:40,
+  standOff:8,resumeDistance:12,fireDistance:10,shotDamage:10,reload:3.5,
+});
+export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
 export const map = Object.freeze({
+  gunnerBots:true,delayedEnemies:chaserWave(),chaserLanes:[-13,13],
   left: -18, right: 18, start: 4, end: -400,
   goal: { x: 0, z: -390, r: 3 },
   reefs: [
@@ -64,6 +70,21 @@ export function segmentCircleEntry(x,z,dx,dz,c) {
   const t=(-b-Math.sqrt(discriminant))/a;
   return t>=0&&t<=1?t:null;
 }
+// Constant velocity interception, measured from the cannonball's hull-edge launch offset.
+export function leadShot(ship,target,config=defaults){
+  const {range,speed}=shotParameters(1,config),offset=config.radius+.1;
+  const x=target.x-ship.x,z=target.z-ship.z,d=direction(target.heading);
+  const vx=d.x*target.speed,vz=d.z*target.speed;
+  if(Math.hypot(x,z)<=offset)return null;
+  const a=vx*vx+vz*vz-speed*speed,b=2*(x*vx+z*vz-offset*speed),c=x*x+z*z-offset*offset;
+  const discriminant=b*b-4*a*c;
+  const roots=Math.abs(a)<1e-8?(Math.abs(b)<1e-8?[]:[-c/b]):discriminant<0?[]:
+    [(-b-Math.sqrt(discriminant))/(2*a),(-b+Math.sqrt(discriminant))/(2*a)];
+  const t=Math.min(...roots.filter(t=>t>=0&&t<=range/speed));
+  if(!Number.isFinite(t))return null;
+  const dx=x+vx*t,dz=z+vz*t,angle=normalize(Math.atan2(dx,-dz)*180/Math.PI);
+  return {angle,power:1,time:t,x:ship.x+dx,z:ship.z+dz};
+}
 export function segmentHitsCircle(x,z,dx,dz,c) {
   return segmentCircleEntry(x,z,dx,dz,c)!==null;
 }
@@ -97,13 +118,15 @@ export function createEncounter(config=defaults,course=map) {
   const shots=[],lastFire=new Map(),contacts=new Set();
   const mines=(course.mines??[]).map(m=>({...m,r:m.r??config.mineRadius}));
   function spawnEnemy(f){
-    const attrs={...(f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
-    return {id:f.id,type:f.type??'explosive',x:f.x,z:f.z,heading:f.heading??180,speed:0,
-      hp:attrs.maxHp,maxHp:attrs.maxHp,r:attrs.radius,active:false,circling:false,lastFire:-Infinity,attrs};
+    const attrs={...(f.type==='chaser'?chaserDefaults:f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
+    return {id:f.id,type:f.type??'explosive',lane:f.lane,x:f.x,z:f.z,heading:f.heading??180,speed:0,
+      hp:attrs.maxHp,maxHp:attrs.maxHp,r:attrs.radius,active:f.type==='chaser',circling:false,lastFire:-Infinity,attrs};
   }
   const enemies=(course.enemies??[]).map(spawnEnemy);
   let nextEnemy=Math.max(-1,...enemies.map(e=>e.id))+1;
   const repeats=(course.repeatEnemies??[]).filter(f=>f.interval>0).map(f=>({...f,nextAt:f.interval}));
+  const delayed=(course.delayedEnemies??[]).filter(f=>Number.isFinite(f.at)&&f.at>=0).slice().sort((a,b)=>a.at-b.at);
+  let nextDelayed=0;
   const crewEnemyContacts=new Set();
   const explosions=[],enemyTerrainContacts=new Map(),enemyPairContacts=new Set();
   let time=0,phase='playing',nextShot=0;
@@ -182,11 +205,23 @@ export function createEncounter(config=defaults,course=map) {
     return course.reefs.every(c=>!segmentHitsCircle(e.x,e.z,ship.x-e.x,ship.z-e.z,c));
   }
   function enemyInput(e){
-    if(e.type!=='cannon')return pursuitInput(e,ship,course,e.attrs);
+    if(e.type!=='cannon'&&e.type!=='chaser')return pursuitInput(e,ship,course,e.attrs);
     const distance=Math.hypot(e.x-ship.x,e.z-ship.z),a=e.attrs;
     if(distance>a.resumeDistance)e.circling=false;
     else if(distance<=a.fireDistance)e.circling=true;
-    if(!e.circling)return pursuitInput(e,ship,course,a);
+    if(!e.circling){
+      const lane=course.chaserLanes?.[e.lane];
+      if(e.type==='chaser'&&Number.isFinite(lane)&&distance>20&&Math.abs(ship.z-e.z)>18){
+        // Separate approach lanes bypass Chase's center hazards without teleporting.
+        const dz=Math.sign(ship.z-e.z)*(Math.abs(lane-e.x)>1?4:12);
+        return pursuitInput(e,{x:lane,z:e.z+dz},course,a);
+      }
+      if(e.type==='chaser'){
+        const side=direction(ship.heading+90),offset=(e.lane===0?-1:e.lane===1?1:e.id%2===0?-1:1)*1.8;
+        return pursuitInput(e,{x:ship.x+side.x*offset,z:ship.z+side.z*offset},course,a);
+      }
+      return pursuitInput(e,ship,course,a);
+    }
     // Tangent at the desired radius, angle inward when too far and outward when too close.
     const bearing=Math.atan2(ship.x-e.x,e.z-ship.z)*180/Math.PI;
     const tangent=clamp(90-(distance-a.standOff)*14,30,150);
@@ -195,7 +230,7 @@ export function createEncounter(config=defaults,course=map) {
   }
   function enemyFire(e){
     const a=e.attrs,dx=ship.x-e.x,dz=ship.z-e.z,d=Math.hypot(dx,dz);
-    if(e.type!=='cannon'||!e.active||d>a.fireDistance||d===0||
+    if((e.type!=='cannon'&&e.type!=='chaser')||!e.active||d>a.fireDistance||d===0||
       !clearShot(e)||time-e.lastFire<a.reload-1e-8||shots.length>=100)return;
     e.lastFire=time;
     const x=dx/d,z=dz/d,offset=e.r+.1;
@@ -296,6 +331,9 @@ export function createEncounter(config=defaults,course=map) {
     for(const e of enemyTerrainContacts.keys())if(!enemies.includes(e))enemyTerrainContacts.delete(e);
     if(ship.hp<=0){destructionEffect('crew',ship,2.6);phase='failed';}
     else if(course.goal&&Math.hypot(ship.x-course.goal.x,ship.z-course.goal.z)<=course.goal.r)phase='won';
+    if(phase==='playing')while(nextDelayed<delayed.length&&time+1e-8>=delayed[nextDelayed].at){
+      enemies.push(spawnEnemy({...delayed[nextDelayed++].spawn,id:nextEnemy++}));
+    }
   }
   function fire(owner,color,angle,power) {
     if(phase!=='playing'||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||

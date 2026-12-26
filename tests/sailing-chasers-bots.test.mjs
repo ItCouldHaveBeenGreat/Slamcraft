@@ -1,0 +1,115 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createEncounter, defaults, chaserDefaults, chaserWave, map, clamp, leadShot, direction, shotParameters } from '../games/sailing/model.mjs';
+import { createLocalSession } from '../games/sailing/local-session.mjs';
+import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
+const neutral={x:0,y:0};
+const course=(options={})=>({left:-50,right:50,start:50,end:-500,goal:null,reefs:[],mines:[],enemies:[],...options});
+const enemy=(id,x,z,type='cannon',attributes={activationRadius:0})=>({id,x,z,type,heading:180,attributes});
+const step=(g,n,input=neutral)=>{for(let i=0;i<n;i++)g.step(input);};
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
+function local(mode){
+  let now=0,state;
+  const session=createLocalSession({mode,clock:()=>now,onState:s=>state=s});session.tick(0);
+  return {session,get state(){return state;},step(n,command){for(let i=0;i<n;i++){now+=1000/30;if(command&&i%2===0)session.send(command);session.tick();}}};
+}
+function hosted(c,humanGunner=false){
+  let now=0,state,game,gunnerState;
+  const service=createSailingRooms({clock:()=>now,countdownMs:0,encounterFactory:()=>game=createEncounter(defaults,c)});
+  const room=service.create('https://example.test'),helm=service.join({invite:room.invite,name:'Helm'});
+  service.connect(room.key,{send:s=>state=s,close(){}});
+  const connectHelm=()=>service.connect(helm.key,{send(){},close(){}});
+  let h=connectHelm(),gun;
+  if(humanGunner){const member=service.join({invite:room.invite,name:'Human gunner'});
+    gun=service.connect(member.key,{send:s=>gunnerState=s,close(){}});gun.receive({type:'ready',ready:true});}
+  h.receive({type:'ready',ready:true});service.tick(0);service.tick(0);
+  return {get state(){return state;},get game(){return game;},get gunnerState(){return gunnerState;},gun,
+    pause(){h.disconnect();},resume(){h=connectHelm();service.tick(0);},
+    step(n){for(let i=0;i<n;i++){now+=1000/30;service.tick();}}};
+}
+test('Chase wave appears once at 30 simulation seconds at the original start, not at the current crew',()=>{
+  const g=createEncounter(defaults,course({delayedEnemies:chaserWave(),enemies:[enemy(7,35,-50)]}));
+  step(g,899,{x:0,y:1});assert.equal(g.enemies.filter(e=>e.type==='chaser').length,0);
+  g.step({x:0,y:1});
+  assert.deepEqual(g.enemies.filter(e=>e.type==='chaser').map(e=>[e.id,e.x,e.z,e.speed,e.active]),[[8,-1.8,0,0,true],[9,1.8,0,0,true]]);
+  const z=g.ship.z;assert.ok(z<-90);
+  g.step({x:0,y:1});assert.ok(g.enemies.filter(e=>e.type==='chaser').every(e=>e.speed>0));
+  step(g,899,{x:0,y:1});assert.equal(g.enemies.filter(e=>e.type==='chaser').length,2);
+  const terminal=createEncounter(defaults,course({goal:{x:0,z:0,r:1},delayedEnemies:chaserWave(.1)}));
+  step(terminal,10);assert.equal(terminal.phase,'won');assert.equal(terminal.enemies.length,0);
+});
+test('chaser delay freezes during helm disconnect; reset creates a fresh schedule',()=>{
+  const c=course({delayedEnemies:chaserWave(1)});
+  const h=hosted(c);h.step(29);assert.equal(h.state.enemies.length,0);
+  h.pause();h.step(90);assert.equal(h.state.phase,'paused');assert.equal(h.game.enemies.length,0);near(h.game.time,29/30);
+  h.resume();h.step(1);assert.equal(h.game.enemies.length,2);assert.equal(h.state.enemies.length,2);
+  const fresh=hosted(c);assert.equal(fresh.game.enemies.length,0);fresh.step(30);assert.equal(fresh.state.enemies.length,2);
+});
+test('fast chasers close on a moving crew and fire normal cannonballs',()=>{
+  const g=createEncounter({...defaults,maxHp:1000},course({delayedEnemies:chaserWave(5)}));
+  step(g,150,{x:0,y:1});const first=g.enemies[0],initial=Math.hypot(first.x-g.ship.x,first.z-g.ship.z);
+  let shotSeen=false,closest=initial,maxSpeed=0;
+  for(let i=0;i<900;i++){g.step({x:0,y:1});
+    maxSpeed=Math.max(maxSpeed,first.speed);closest=Math.min(closest,Math.hypot(first.x-g.ship.x,first.z-g.ship.z));
+    shotSeen||=g.shots.some(s=>s.faction==='enemy'&&s.damage===10&&s.speed===4.95);}
+  assert.ok(maxSpeed>defaults.maxSpeed&&maxSpeed<=chaserDefaults.maxSpeed);
+  assert.ok(closest<10&&closest<initial);assert.ok(shotSeen);
+});
+test('constant-velocity lead meets the predicted moving target with launch offset and rejects unreachable targets',()=>{
+  const ship={x:0,z:0},target={x:0,z:-10,heading:90,speed:2};
+  const aim=leadShot(ship,target);assert.ok(aim.angle>0&&aim.angle<90);
+  const d=direction(aim.angle),shot=shotParameters(1),distance=defaults.radius+.1+shot.speed*aim.time;
+  near(d.x*distance,target.x+2*aim.time);near(d.z*distance,target.z);
+  assert.equal(leadShot(ship,{x:0,z:-40,heading:0,speed:0}),null);
+  assert.equal(leadShot(ship,{x:0,z:-10,heading:0,speed:7}),null);
+});
+test('bots reserve sufficient damage rather than overfire, respect cooldown and share regular weapon mechanics',()=>{
+  const h=hosted(course({gunnerBots:true,enemies:[enemy(0,0,-12,'explosive')]}));
+  h.step(1);assert.equal(h.state.aims.length,1);assert.equal(h.state.aims[0].id,'bot:gunner-1');
+  h.step(20);assert.equal(h.game.shots.length,1);
+  assert.equal(h.game.shots[0].owner,'bot:gunner-1');assert.equal(h.game.shots[0].damage,20);
+  assert.equal(h.game.weaponStatus('bot:gunner-1').remaining>0,true);
+  h.step(100);assert.equal(h.game.enemies.length,0);assert.equal(h.game.ship.hp,100);
+  assert.equal(h.game.weaponStatus('bot:gunner-2').remaining,0);
+});
+test('bots do not target invisible or obstructed ships or deliberately shoot mines',()=>{
+  for(const c of [
+    course({gunnerBots:true,enemies:[enemy(0,0,-24)]}),
+    course({gunnerBots:true,enemies:[enemy(0,0,-12)],reefs:[{id:0,x:0,z:-6,r:2}]}),
+    course({gunnerBots:true,enemies:[enemy(0,0,-12)],mines:[{id:0,x:0,z:-6}]}),
+  ]){
+    const h=hosted(c);h.step(60);assert.equal(h.state.aims.length,0);assert.equal(h.game.shots.length,0);assert.equal(h.game.enemies[0].hp,60);
+  }
+});
+test('human gunner seat remains owned by human, even disconnected; bot aims clear on pause and reacquire',()=>{
+  const h=hosted(course({gunnerBots:true,enemies:[enemy(0,0,-12)]}),true);
+  h.step(1);assert.deepEqual(h.state.aims.map(a=>a.id),['bot:gunner-2','bot:gunner-3']);
+  assert.equal(h.gunnerState.weapon.remaining,0);h.gun.disconnect();
+  h.pause();h.step(90);assert.equal(h.state.aims.length,0);assert.equal(h.game.shots.length,0);
+  h.resume();h.step(1);assert.deepEqual(h.state.aims.map(a=>a.id),['bot:gunner-2','bot:gunner-3']);
+  h.step(60);assert.ok(h.game.shots.every(s=>s.owner!=='bot:gunner-1'));
+});
+test('developer chaser and bot scenarios start with the proper roles, timing and isolated bot setting',()=>{
+  const chasers=local('dev-chasers');assert.equal(chasers.state.enemies.length,0);chasers.step(149);
+  assert.equal(chasers.state.enemies.length,0);chasers.step(1);assert.equal(chasers.state.enemies.length,2);
+  chasers.step(40);assert.ok(chasers.state.shots.every(s=>s.faction==='enemy'));chasers.session.close();
+  const bot=local('dev-bots');let seen=new Set();for(let i=0;i<450;i++){bot.step(1);for(const s of bot.state.shots)if(s.owner.startsWith('bot:'))seen.add(s.owner);}
+  assert.equal(seen.size,3);assert.equal(bot.state.enemies.length,0);assert.ok(bot.state.ship.hp>0);bot.session.close();
+  const isolated=local('dev-cannon');isolated.step(120);assert.ok(isolated.state.shots.every(s=>s.faction==='enemy'));isolated.session.close();
+});
+test('full Chase: chasers catch up along the approach lanes and bots defend a roughly two-minute solo route',()=>{
+  assert.equal(map.delayedEnemies.length,2);
+  const h=local('solo');h.session.send({type:'ready',ready:true});h.step(153);
+  const waypoints=[[13,-13],[13,-365],[0,-390]];
+  let index=0,chaserSeen=false,botShot=false;
+  for(let i=0;i<4200&&h.state.phase==='playing';i++){
+    let [x,z]=waypoints[index];let dx=x-h.state.ship.x,dz=z-h.state.ship.z;
+    if(Math.hypot(dx,dz)<1.5&&index<waypoints.length-1){[x,z]=waypoints[++index];dx=x-h.state.ship.x;dz=z-h.state.ship.z;}
+    const error=((Math.atan2(dx,-dz)*180/Math.PI-h.state.ship.heading+540)%360)-180;
+    h.step(1,{type:'helm',x:clamp(error/8,-1,1),y:Math.abs(error)>30?0:1});
+    chaserSeen||=h.state.enemies.some(e=>e.type==='chaser');
+    botShot||=h.state.shots.some(s=>s.owner.startsWith('bot:'));
+  }
+  assert.equal(h.state.phase,'won');assert.ok(h.state.elapsed>=100&&h.state.elapsed<=130);
+  assert.ok(chaserSeen&&botShot);assert.ok(h.state.ship.hp>0);h.session.close();
+});

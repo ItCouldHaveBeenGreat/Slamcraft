@@ -1,9 +1,10 @@
-import { createEncounter, shotParameters, clamp, normalize } from './model.mjs';
+import { createEncounter, shotParameters, clamp, normalize, direction, leadShot, segmentHitsCircle, damage } from './model.mjs';
 
 export const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
 export const colors=['#62b9ff','#ffcc79','#d4a4ff','#9add9c','#ff8fa9'];
 const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
+const botColor='#b6d7d2';
 const safeName=v=>typeof v==='string'?v.trim().slice(0,24):'';
 export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory=createEncounter}={}) {
   const rooms=new Map(), sessions=new Map();
@@ -20,7 +21,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     prune();if(rooms.size>=maxRooms) throw new RoomError(429,'Room capacity reached.');
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
-    const room={invite,display,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map()};
+    const room={invite,display,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[]};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
   }
@@ -53,10 +54,63 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         state.mines=g.mines.filter(visible);
         state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active})=>({id,type,x,z,heading,speed,hp,maxHp,r,active}));
         state.explosions=g.explosions.filter(visible);
-        state.aims=[...room.aims].map(([id,a])=>({id,color:room.players.find(p=>p.id===id)?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,g.config).range}));
+        state.aims=[...room.aims].map(([id,a])=>({id,color:(room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id))?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,g.config).range}));
       }
     }
     return state;
+  }
+  // Shared role-command path for authenticated humans and server-owned bots.
+  function gunnerCommand(room,member,packet,now){
+    if(room.phase!=='playing'||!member.role?.startsWith('gunner-'))return false;
+    if(packet.type==='cancel'){room.aims.delete(member.id);return true;}
+    if((packet.type!=='aim'&&packet.type!=='fire')||!validNumber(packet.angle)||!validNumber(packet.power))return false;
+    const angle=normalize(packet.angle),power=clamp(packet.power,0,1);
+    if(packet.type==='aim'){room.aims.set(member.id,{angle,power,until:now+1000});return true;}
+    if(!room.aims.has(member.id)||room.aims.get(member.id).until<=now)return false;
+    room.aims.delete(member.id);
+    return room.game.fire(member.id,member.color,angle,power);
+  }
+  function startBots(room){
+    room.gunnerBots=room.game.course.gunnerBots===true?roles.filter(role=>role.startsWith('gunner-')&&!room.players.some(p=>p.role===role))
+      .map(role=>({id:'bot:'+role,role,color:botColor,reaction:.45+.12*(Number(role.at(-1))-1),pending:null})):[];
+  }
+  function cancelBots(room){
+    for(const bot of room.gunnerBots){bot.pending=null;room.aims.delete(bot.id);}
+  }
+  function botAim(room,bot,target){
+    const g=room.game,ship=g.ship;
+    const visible=c=>Math.hypot(c.x-ship.x,c.z-ship.z)<=ship.sight+(c.r??0);
+    if(!target||!visible(target))return null;
+    let reserved=0;
+    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.targetId===target.id)reserved+=damage(g.config.shotDamage,target.attrs.armor);
+    for(const shot of g.shots)if(shot.botTargetId===target.id)reserved+=damage(shot.damage,target.attrs.armor);
+    if(reserved>=target.hp)return null;
+    const aim=leadShot(ship,target,g.config);
+    if(!aim)return null;
+    const d=direction(aim.angle),offset=g.config.radius+.1,x=ship.x+d.x*offset,z=ship.z+d.z*offset;
+    if([...g.course.reefs,...g.mines].some(c=>visible(c)&&segmentHitsCircle(x,z,aim.x-x,aim.z-z,c)))return null;
+    return aim;
+  }
+  function updateBots(room,now){
+    const g=room.game;
+    for(const bot of room.gunnerBots){
+      if(g.weaponStatus(bot.id).remaining>0)continue;
+      let target=g.enemies.find(e=>e.id===bot.pending?.targetId),aim=botAim(room,bot,target);
+      if(!aim){
+        if(bot.pending)gunnerCommand(room,bot,{type:'cancel'},now);
+        bot.pending=null;
+        // Deterministic nearest viable target. Reserve a pending shot as soon as aiming begins.
+        const candidates=[...g.enemies].sort((a,b)=>Math.hypot(a.x-g.ship.x,a.z-g.ship.z)-Math.hypot(b.x-g.ship.x,b.z-g.ship.z)||a.id-b.id);
+        for(const e of candidates){aim=botAim(room,bot,e);if(aim){target=e;break;}}
+        if(!aim)continue;
+        bot.pending={targetId:target.id,fireAt:g.time+bot.reaction};
+      }
+      gunnerCommand(room,bot,{type:'aim',...aim},now);
+      if(g.time+1e-8>=bot.pending.fireAt){
+        if(gunnerCommand(room,bot,{type:'fire',...aim},now))g.shots.at(-1).botTargetId=target.id;
+        bot.pending=null;
+      }
+    }
   }
   function connect(key,link) {
     prune();const session=sessions.get(key);
@@ -80,16 +134,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       else if(room.phase==='playing') {
         if(packet.type==='helm'&&member.role==='helm'&&validNumber(packet.x)&&validNumber(packet.y)) {
           room.input={x:clamp(packet.x,-1,1),y:clamp(packet.y,-1,1),until:now+500};
-        } else if(member.role?.startsWith('gunner-')) {
-          if(packet.type==='cancel')room.aims.delete(member.id);
-          else if((packet.type==='aim'||packet.type==='fire')&&validNumber(packet.angle)&&validNumber(packet.power)) {
-            const angle=normalize(packet.angle),power=clamp(packet.power,0,1);
-            if(packet.type==='aim')room.aims.set(member.id,{angle,power,until:now+1000});
-            else if(room.aims.has(member.id)&&room.aims.get(member.id).until>now) {
-              room.aims.delete(member.id);room.game.fire(member.id,member.color,angle,power);
-            }
-          }
-        }
+        } else gunnerCommand(room,member,packet,now);
       }
     }
     function disconnect() {
@@ -98,7 +143,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       if(member===room.display)return;
       if(room.phase==='lobby'||room.phase==='countdown')member.ready=false;
       room.aims.delete(member.id);
-      if(member.role==='helm') {room.input=neutral();if(room.phase==='playing'){room.phase='paused';room.aims.clear();}}
+      if(member.role==='helm') {room.input=neutral();if(room.phase==='playing'){room.phase='paused';room.aims.clear();cancelBots(room);}}
     }
     return {receive,disconnect};
   }
@@ -112,14 +157,15 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         }
         if(!validCrew(r)){r.phase='lobby';r.deadline=0;}
         else if(r.phase==='lobby'){r.phase='countdown';r.deadline=now+countdownMs;}
-        else if(now>=r.deadline){r.phase='playing';r.deadline=0;r.game=encounterFactory();r.input=neutral();}
+        else if(now>=r.deadline){r.phase='playing';r.deadline=0;r.game=encounterFactory();r.input=neutral();startBots(r);}
       } else if(r.phase==='paused'&&r.players.some(p=>p.role==='helm'&&p.link)) {
         r.phase='playing';r.input=neutral();r.aims.clear();
       } else if(r.phase==='playing') {
         if(r.input.until<=now)r.input=neutral();
         for(const [id,a] of r.aims)if(a.until<=now)r.aims.delete(id);
         r.game.step(r.input,dt);
-        if(r.game.phase!=='playing'){r.phase=r.game.phase;r.aims.clear();r.input=neutral();}
+        if(r.game.phase!=='playing'){r.phase=r.game.phase;r.aims.clear();cancelBots(r);r.input=neutral();}
+        else updateBots(r,now);
       }
       if(broadcast)for(const p of [r.display,...r.players])p.link?.send(snapshot(r,p));
     }

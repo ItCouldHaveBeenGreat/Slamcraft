@@ -43,6 +43,11 @@ function makeCannonShip(){
     sail:new THREE.MeshStandardMaterial({color:0xc65b51,side:THREE.DoubleSide,roughness:1}),flag:mat(0xae3833)});
   ship.scale.setScalar(.84);return ship;
 }
+function makeChaser(){
+  const ship=makeShip({wood:mat(0x956641),lightWood:mat(0xd2a264),darkWood:mat(0x60422e),
+    sail:new THREE.MeshStandardMaterial({color:0x4a9d8c,side:THREE.DoubleSide,roughness:1}),flag:mat(0x276e68)});
+  ship.scale.set(.68,.76,.80);return ship;
+}
 function makeAttacker(){
   const ship=makeShip({wood:mat(0x8b5737),lightWood:mat(0xc68d59),darkWood:mat(0x56382b),
     sail:new THREE.MeshStandardMaterial({color:0xe0af87,side:THREE.DoubleSide,roughness:1}),flag:mat(0xc84b3b)});
@@ -218,7 +223,7 @@ export function createView(container){
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
     });
     synchronize(enemyShips,enemyMotion.sample(t),p=>{
-      const o=p.type==='cannon'?makeCannonShip():makeAttacker();
+      const o=p.type==='chaser'?makeChaser():p.type==='cannon'?makeCannonShip():makeAttacker();
       const bar=document.createElement('div');bar.className='enemy-health';bar.setAttribute('aria-hidden','true');
       bar.append(document.createElement('div'));container.append(bar);o.userData.healthBar=bar;return o;
     },(o,p)=>{

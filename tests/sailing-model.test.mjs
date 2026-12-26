@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEncounter, defaults, moveShip, damage, shotParameters, segmentHitsCircle, clamp } from '../multiplayer/sailing-model.mjs';
+import { createEncounter, defaults, map, moveShip, damage, shotParameters, segmentHitsCircle, clamp } from '../multiplayer/sailing-model.mjs';
 import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
 
 test('helm accelerates, caps speed, turns in place, and brakes without reversing',()=>{
@@ -67,8 +67,8 @@ test('rooms enforce five human seats, unique roles, invalid credentials and cros
   assert.equal(members.length,5);
 });
 
-test('the shorter Chase course has a collision-free route around two minutes',()=>{
-  const g=createEncounter(),waypoints=[[13,-13],[13,-365],[0,-390]];
+test('the shorter Chase course has a collision-free navigation route around two minutes',()=>{
+  const g=createEncounter(defaults,{...map,delayedEnemies:[]}),waypoints=[[13,-13],[13,-365],[0,-390]];
   let index=0;
   while(g.phase==='playing'&&g.time<140){
     const [x,z]=waypoints[index],dx=x-g.ship.x,dz=z-g.ship.z;

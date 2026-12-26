@@ -1,5 +1,5 @@
 import { createRoomCore } from './room-core.mjs';
-import { createEncounter, defaults } from './model.mjs';
+import { createEncounter, defaults, chaserWave } from './model.mjs';
 
 export const scenarios=Object.freeze([
   Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and cannon fire.'}),
@@ -7,6 +7,8 @@ export const scenarios=Object.freeze([
   Object.freeze({id:'dev-attacker',name:'Gunner — explosive attacker',title:'Attacker test',role:'gunner-1',description:'Destroy incoming explosive ships. A new one arrives every 20 seconds.'}),
   Object.freeze({id:'dev-cannon',name:'Gunner — cannon attacker',title:'Cannon attacker test',role:'gunner-1',description:'Destroy a cannon ship before it sinks you.'}),
   Object.freeze({id:'dev-cannon-helm',name:'Helm — cannon attacker',title:'Dodge cannon fire',role:'helm',description:'Steer around slow incoming cannonballs.'}),
+  Object.freeze({id:'dev-chasers',name:'Helm — chasers',title:'Chaser test',role:'helm',description:'Sail north. Two fast cannon ships arrive after five seconds; no gunner bots.'}),
+  Object.freeze({id:'dev-bots',name:'Helm — gunner bots',title:'Gunner bot test',role:'helm',description:'Watch three bot gunners defend the ship against approaching enemies.'}),
 ]);
 const gunnerCourse=Object.freeze({left:-50,right:50,start:50,end:-50,goal:null,reefs:[],mines:[]});
 const mineCourse=Object.freeze({...gunnerCourse,mines:[
@@ -15,7 +17,13 @@ const mineCourse=Object.freeze({...gunnerCourse,mines:[
 const attacker={id:0,type:'explosive',x:-10,z:-16,heading:120,attributes:{activationRadius:22}};
 const attackerCourse=Object.freeze({...gunnerCourse,enemies:[attacker],repeatEnemies:[{interval:20,spawn:attacker}]});
 const cannonCourse=Object.freeze({...gunnerCourse,enemies:[{id:0,type:'cannon',x:-10,z:-14,heading:120}]});
-const scenarioCourses={'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse};
+const chaserCourse=Object.freeze({...gunnerCourse,left:-18,right:18,start:4,end:-160,goal:{x:0,z:-150,r:3},delayedEnemies:chaserWave(5)});
+const botsCourse=Object.freeze({...gunnerCourse,gunnerBots:true,enemies:[
+  {id:0,type:'cannon',x:-10,z:-14,heading:120},
+  {id:1,type:'explosive',x:9,z:-12,heading:220},
+  {id:2,type:'cannon',x:13,z:8,heading:300},
+]});
+const scenarioCourses={'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
