@@ -155,7 +155,7 @@ function render(){
     show('crew-cards',!local);if(!local)cards(s.players);
     health($('hp'),s.ship);$('health-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp;
     if(!local||s.round)$('encounter-title').textContent=encounterName(s.encounter)+(s.round?' · Round '+s.round:'');
-    show('treasure-count',!!s.round);$('treasure-count').textContent='Treasure: '+s.collected;
+    show('treasure-count',s.pickupTotal>0);$('treasure-count').textContent='Treasure: '+s.collected+' / '+s.pickupTotal;
     show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const dx=t.x-s.ship.x,dz=t.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;return '◆ '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+' '+Math.round(Math.hypot(dx,dz))+' m';}).join(' · ');
     show('goal',!!s.goal||s.objective==='defeat-boss');
     if(s.objective==='defeat-boss')$('goal').textContent='Defeat the boss';

@@ -49,7 +49,8 @@ export const map = Object.freeze({
   towers:[{id:7,reefId:1,bearing:90},{id:8,reefId:9,bearing:90}],
   left: -18, right: 18, start: 4, end: -400,
   goal: { x: 0, z: -390, r: 3 },
-  pickups:[{id:0,x:5,z:-46,r:.7},{id:1,x:-12,z:-83,r:.7},{id:2,x:5,z:-219,r:.7}],
+  pickups:[{id:0,x:5,z:-46,r:.7},{id:1,x:-12,z:-83,r:.7},{id:2,x:5,z:-219,r:.7},
+    {id:3,x:-15,z:-236,r:.7},{id:4,x:15.6,z:-334,r:.7}],
   reefs: [
     [0,-18,2.6],[-8,-37,3.1],[5,-57,3.4],[0,-81,3.8],[-5,-105,2.7],
     [4,-134,4.7],[-3,-158,3.8],[0,-184,4.1],[8,-207,3.5],[-6,-232,3.8],
@@ -75,7 +76,8 @@ export const minefieldMap=Object.freeze({
   left:-18,right:18,start:4,end:-360,goal:{x:0,z:-350,r:3},mineRows:minefieldRows,
   mines:minefieldRows.flatMap(({z,side},row)=>mineString.map((x,i)=>({id:row*mineString.length+i,x:x*side,z}))),
   reefs:[[-9,-61,2.2],[8,-108,2.4],[-8,-196,2.4],[8,-289,2.6]].map(([x,z,r],id)=>({id,x,z,r,kind:['palm','coral','rock'][id%3]})),
-  pickups:[{id:0,x:-11,z:-43,r:.7},{id:1,x:11,z:-181,r:.7},{id:2,x:11,z:-273,r:.7}],
+  pickups:[{id:0,x:-11,z:-43,r:.7},{id:1,x:11,z:-181,r:.7},{id:2,x:11,z:-273,r:.7},
+    {id:3,x:14.5,z:-89,r:.7},{id:4,x:-14.5,z:-319,r:.7}],
   enemies:[{id:0,type:'cannon',x:-9,z:-65,heading:180},{id:1,type:'explosive',x:10,z:-151,heading:180},
     {id:2,type:'cannon',x:10,z:-240,heading:180},{id:3,type:'explosive',x:-10,z:-335,heading:180}],
 });
@@ -83,7 +85,7 @@ export const courseFor=mode=>mode==='battle'?battleMap:mode==='minefield'?minefi
 export const battleMap=Object.freeze({
   encounter:'battle',bossId:0,goalRadius:3,gunnerBots:true,
   left:-30,right:30,start:35,end:-35,goal:null,reefs:[],mines:[],
-  pickups:[{id:0,x:22,z:-18,r:.7}],
+  pickups:[],
   enemies:[{id:0,type:'boss',x:0,z:-14,heading:180}],
 });
 export const clamp = (v,min,max) => Math.max(min, Math.min(max,v));

@@ -63,7 +63,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(room.phase==='debrief')state.reward=room.reward;
     if(room.drafts){state.reward=room.reward;if(member!==room.display)state.draft=room.drafts[member.role];}
     if(g) {
-      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;
+      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.length;
       if(g.config.treasureSpotter)state.treasures=g.pickups.map(({id,x,z})=>({id,x,z}));
       if(member.role?.startsWith("gunner-"))state.weapon=g.weaponStatus(member.id,weaponType(room,member));
       if(member===room.display) {
