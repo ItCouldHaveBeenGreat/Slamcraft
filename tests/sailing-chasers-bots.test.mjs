@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEncounter, defaults, chaserDefaults, cannonDefaults, explosiveDefaults, towerDefaults, bossDefaults, chaserWave, map, clamp, leadShot, leadMortar, direction, shotParameters } from '../games/sailing/model.mjs';
+import { createEncounter, defaults, chaserDefaults, chaserMovementAttributes, cannonDefaults, explosiveDefaults, towerDefaults, bossDefaults, chaserWave, map, clamp, leadShot, leadMortar, direction, shotParameters } from '../games/sailing/model.mjs';
 import { createLocalSession } from '../games/sailing/local-session.mjs';
 import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
 const neutral={x:0,y:0};
@@ -25,7 +25,7 @@ function hosted(c,humanGunner=false){
   h.receive({type:'ready',ready:true});service.tick(0);service.tick(0);
   return {get state(){return state;},get game(){return game;},get gunnerState(){return gunnerState;},gun,
     pause(){h.disconnect();},resume(){h=connectHelm();service.tick(0);},
-    step(n){for(let i=0;i<n;i++){now+=1000/30;service.tick();}}};
+    step(n,command){for(let i=0;i<n;i++){now+=1000/30;if(command&&i%2===0)h.receive(command);service.tick();}}};
 }
 test('One-off delayed fixture appears once at 30 simulation seconds at the original start, not at the current crew',()=>{
   const g=createEncounter(defaults,course({delayedEnemies:chaserWave(),enemies:[enemy(7,35,-50)]}));
@@ -50,7 +50,8 @@ test('standard Chase repeats waves from original start, escalates at 90s, and co
     assert.equal(wave.length,count);assert.deepEqual(wave.map(e=>e.id),Array.from({length:count},()=>id++));
     assert.deepEqual(wave.map(e=>[e.x,e.z,e.speed]),count===2?[[-1.8,0,0],[1.8,0,0]]:[[-1.8,0,0],[1.8,0,0],[0,0,0]]);
     assert.ok(wave.every(e=>e.hp===52&&e.active));
-    if(count===3)assert.equal(wave[2].lane,((at-30)/20)%2);
+    assert.ok(wave.every(e=>e.pursuitWave===1+(at-30)/20));
+    if(count===3)assert.equal(wave[2].lane,2+((at-30)/20)%2);
     near(g.pursuit.remaining,20);
     // Destroy prior wave without advancing the schedule: future waves are independent.
     for(const e of wave)e.hp=0;g.step(neutral);elapsed=at+1/30;
@@ -76,8 +77,19 @@ test('fast chasers close on a moving crew and fire normal cannonballs',()=>{
   for(let i=0;i<900;i++){g.step({x:0,y:1});
     maxSpeed=Math.max(maxSpeed,first.speed);closest=Math.min(closest,Math.hypot(first.x-g.ship.x,first.z-g.ship.z));
     shotSeen||=g.shots.some(s=>s.faction==='enemy'&&s.damage===10&&s.speed===4.95);}
-  assert.ok(maxSpeed>defaults.maxSpeed&&maxSpeed<=chaserDefaults.maxSpeed);
+  assert.ok(maxSpeed>defaults.maxSpeed&&maxSpeed<=chaserDefaults.pursuitMaxSpeed);
   assert.ok(closest<10&&closest<initial);assert.ok(shotSeen);
+});
+test('long-range pursuit boosts smoothly only when distant and aligned with the lane',()=>{
+  const a=chaserDefaults;
+  assert.equal(chaserMovementAttributes(a,25,0),a);
+  assert.equal(chaserMovementAttributes(a,80,4),a);
+  const full=chaserMovementAttributes(a,40,1);
+  assert.equal(full.maxSpeed,12);assert.equal(full.acceleration,5);assert.equal(full.activeBrake,8);near(full.neutralBrake,2.65);
+  const halfway=chaserMovementAttributes(a,32.5,0);
+  near(halfway.maxSpeed,(4.8+12)/2);near(halfway.acceleration,3.5);
+  const laneBlend=chaserMovementAttributes(a,40,2.5);near(laneBlend.maxSpeed,halfway.maxSpeed);
+  assert.equal(chaserMovementAttributes(a,80).maxSpeed,12);
 });
 test('constant-velocity lead meets the predicted moving target with launch offset and rejects unreachable targets',()=>{
   const ship={x:0,z:0},target={x:0,z:-10,heading:90,speed:2};
@@ -128,21 +140,39 @@ test('developer chaser and bot scenarios start with the proper roles, timing and
   assert.equal(seen.size,3);assert.equal(bot.state.enemies.length,0);assert.ok(bot.state.ship.hp>0);bot.session.close();
   const isolated=local('dev-cannon');isolated.step(120);assert.ok(isolated.state.shots.every(s=>s.faction==='enemy'));isolated.session.close();
 });
-test('full Chase: chasers catch up along the approach lanes and bots defend a roughly two-minute solo route',()=>{
-  assert.deepEqual(map.pursuit,{firstAt:30,interval:20,tripleAt:90});
-  const h=local('solo');h.session.send({type:'ready',ready:true});h.step(153);
-  const waypoints=[[13,-13],[13,-365],[0,-390]];
-  let index=0,chaserSeen=false,botShot=false,waves=0,previousCountdown=h.state.pursuit.remaining;
-  for(let i=0;i<4200&&h.state.phase==='playing';i++){
-    let [x,z]=waypoints[index];let dx=x-h.state.ship.x,dz=z-h.state.ship.z;
-    if(Math.hypot(dx,dz)<1.5&&index<waypoints.length-1){[x,z]=waypoints[++index];dx=x-h.state.ship.x;dz=z-h.state.ship.z;}
-    const error=((Math.atan2(dx,-dz)*180/Math.PI-h.state.ship.heading+540)%360)-180;
-    h.step(1,{type:'helm',x:clamp(error/8,-1,1),y:Math.abs(error)>30?0:1});
+function runChase(cruise,course=map,waypoints=[[13,-13],[13,-365],[0,-390]]){
+  const h=hosted(course),waveByEnemy=new Map(),engaged=new Set();
+  let index=0,waves=0,previousCountdown=h.state.pursuit.remaining;
+  for(let i=0;i<8100&&h.game.phase==='playing';i++){
+    const ship=h.game.ship;
+    let [x,z]=waypoints[index],dx=x-ship.x,dz=z-ship.z;
+    if(Math.hypot(dx,dz)<1.5&&index<waypoints.length-1){[x,z]=waypoints[++index];dx=x-ship.x;dz=z-ship.z;}
+    const error=((Math.atan2(dx,-dz)*180/Math.PI-ship.heading+540)%360)-180;
+    h.step(1,i%2===0?{type:'helm',x:clamp(error/8,-1,1),y:Math.abs(error)>30||ship.speed>cruise?0:1}:undefined);
     if(h.state.pursuit&&h.state.pursuit.remaining>previousCountdown+1)waves++;
     previousCountdown=h.state.pursuit?.remaining??0;
-    chaserSeen||=h.state.enemies.some(e=>e.type==='chaser');
-    botShot||=h.state.shots.some(s=>s.owner.startsWith('bot:'));
+    for(const e of h.game.enemies)if(e.pursuitWave)waveByEnemy.set(e.id,e.pursuitWave);
+    for(const shot of h.game.shots){
+      const wave=waveByEnemy.get(shot.botTargetId??shot.sourceEnemyId);
+      if(wave)engaged.add(wave);
+    }
   }
-  assert.equal(h.state.phase,'won');assert.ok(h.state.elapsed>=100&&h.state.elapsed<=130);
-  assert.ok(chaserSeen&&botShot);assert.equal(waves,1+Math.floor((h.state.elapsed-30)/20));assert.equal(h.state.pursuit,null);assert.ok(h.state.ship.hp>0);h.session.close();
+  assert.equal(h.state.phase,'won');assert.ok(h.state.ship.hp>0);
+  assert.equal(waves,1+Math.floor((h.state.elapsed-30)/20));assert.equal(h.state.pursuit,null);
+  return {time:h.state.elapsed,engaged:[...engaged].sort((a,b)=>a-b)};
+}
+test('full Chase: fast route engages at least three waves, slower cruising engages more waves',()=>{
+  assert.deepEqual(map.pursuit,{firstAt:30,interval:20,tripleAt:90});
+  const fast=runChase(3.5),medium=runChase(2.7),slow=runChase(2.3);
+  assert.ok(fast.time>=100&&fast.time<=130);
+  assert.ok(fast.engaged.length>=3,JSON.stringify(fast));
+  assert.deepEqual(fast.engaged.slice(0,3),[1,2,3]);
+  assert.ok(medium.time>fast.time&&medium.engaged.length>fast.engaged.length,JSON.stringify({fast,medium}));
+  assert.ok(slow.time>medium.time&&slow.engaged.length>medium.engaged.length,JSON.stringify({medium,slow}));
+});
+
+test('even an unobstructed straight-line lower-bound traversal engages three waves',()=>{
+  const straight=runChase(3.5,{...map,reefs:[],mines:[],towers:[],enemies:[]},[[0,-390]]);
+  assert.ok(straight.time>=110&&straight.time<114,JSON.stringify(straight));
+  assert.deepEqual(straight.engaged.slice(0,3),[1,2,3]);
 });
