@@ -25,7 +25,7 @@ function startLocal(mode){
   history.replaceState(null,'','#'+mode);
   show('dev-picker',false);show('local-actions',true);show('scenario-reset',!!scenario);
   $('connection').textContent='Local session · no server';
-  $('encounter-title').textContent=scenario?'Gunner test':'Chase';
+  $('encounter-title').textContent=scenario?.title??'Chase';
   localSession=createLocalSession({mode,onState:s=>{state=s;render();},onError:error});
   let tick=0;localSession.tick(0);
   localTimer=setInterval(()=>localSession.tick(1/30,++tick%2===0),1000/30);

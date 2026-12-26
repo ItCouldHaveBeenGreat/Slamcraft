@@ -28,6 +28,8 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const send=(ws,type,data)=>ws.send(JSON.stringify({type,...data}));
   const countdown=wait(d,m=>m.phase==='countdown');send(h,'ready',{ready:true});send(g,'ready',{ready:true});await countdown;
   const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);
+  assert.ok(playing.mines.some(m=>m.id===0));assert.deepEqual(playing.explosions,[]);
+  assert.ok(playing.reefs.some(r=>r.kind==='rock'));
   const aiming=wait(d,m=>m.aims?.length===1&&m.ship.speed>0);
   send(h,'helm',{x:0,y:1});send(g,'aim',{angle:90,power:1});const active=await aiming;
   assert.equal(active.aims[0].angle,90);

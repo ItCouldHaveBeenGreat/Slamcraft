@@ -2,9 +2,13 @@ import { createRoomCore } from './room-core.mjs';
 import { createEncounter, defaults } from './model.mjs';
 
 export const scenarios=Object.freeze([
-  Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',role:'gunner-1',description:'Open water, fixed heading, real aim and cannon fire.'}),
+  Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and cannon fire.'}),
+  Object.freeze({id:'dev-mines',name:'Gunner — sea mines',title:'Sea mine test',role:'gunner-1',description:'Shoot mines at different ranges, including a three-mine cluster. A nearby blast can damage your ship.'}),
 ]);
-const gunnerCourse=Object.freeze({left:-50,right:50,start:50,end:-50,goal:null,reefs:[]});
+const gunnerCourse=Object.freeze({left:-50,right:50,start:50,end:-50,goal:null,reefs:[],mines:[]});
+const mineCourse=Object.freeze({...gunnerCourse,mines:[
+  {id:0,x:0,z:-3.5},{id:1,x:8,z:-6},{id:2,x:-10,z:-4},{id:3,x:4,z:8},{id:4,x:-4,z:9},{id:5,x:10.5,z:-6},{id:6,x:13,z:-6},
+]});
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
@@ -18,7 +22,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   const service=createRoomCore({
     clock,secret:()=>String(++nextId),makeInvite:()=>({}),RoomError:LocalRoomError,maxRooms:1,roomLifetimeMs:Infinity,
     countdownMs:scenario?0:5000,
-    encounterFactory:scenario?()=>createEncounter(defaults,gunnerCourse):createEncounter,
+    encounterFactory:scenario?()=>createEncounter(defaults,scenario.id==='dev-mines'?mineCourse:gunnerCourse):createEncounter,
   });
   const room=service.create();
   const open=(member,receive)=>service.connect(member.key,{
