@@ -23,4 +23,4 @@
 
 ## Open decisions
 
-Final mine density, chain radius, damage and blast tuning; moving mines and future explosion effects. Mine damage to enemy ships and ship-to-mine interactions follow [explosive attackers](ship-game-explosive-ships.md). Carpenter repair, functional bots and progression remain separate iterations.
+Final mine density, chain radius, damage and blast tuning; moving mines and future explosion effects. Enemy steering includes live mines in the same local avoidance checks as reefs, but actual contact and hostile projectiles still trigger mines. Mine damage to enemy ships and ship-to-mine interactions follow [explosive attackers](ship-game-explosive-ships.md). Carpenter repair, functional bots and progression remain separate iterations.
