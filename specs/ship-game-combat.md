@@ -3,10 +3,16 @@
 ## Gunner role and aiming
 
 - A gunner typically controls one gun in the first prototype. Do not hard-code a one-gun-per-gunner invariant: future roles may operate several weapons, including special weapons with long cooldowns.
-- Start with a simple circular phone controller. Press near center and drag opposite the intended firing direction, then release to fire. Pull downward to aim forward/up; left/right adjustments change the aiming direction. Show a simple ship outline to communicate the ship's current orientation and approximate source of the shot. Align the aiming presentation with the shared view so the player can reason about direction; exact orientation mapping and aim timing must be refined during playtesting.
+- Start with a simple circular phone controller. Press near center and drag opposite the intended firing direction, then release to fire. Pull downward to aim north/up; left/right adjustments change the aiming direction. Pin zero degrees to world north at the top of the circular controller, independent of the ship's heading. A simple ship outline rotates in the center according to authoritative ship heading. A fixed pull direction continues to aim in the same world direction as the ship turns. Aim timing must be refined during playtesting.
 - The default gun can fire in any direction regardless of the ship's heading (360 degrees). Make firing arcs configurable by weapon so later weapons can be restricted relative to the ship.
 - Pulling farther primarily increases maximum projectile range and also increases projectile speed slightly. Keep range and speed independently configurable; do not assume range is an implicit consequence of speed. Charge curves and the exact range-expiry mechanism are open.
 - The initial cannon projectile travels on the water plane, not in a ballistic arc. It collides with applicable world objects along its path. The default crew gun has unlimited ammunition; support later weapon-specific ammunition limits. Rate-of-fire limits and the dodge/lead requirement in [Chase](ship-game-chase.md) still apply. Future weapons may use other flight behaviors.
+
+## Live aim previews
+
+- Give each human player a distinct room-scoped color (see [multiplayer](ship-game-multiplayer.md)). On the shared display, draw a dotted aiming line for each actively aiming gunner using that gunner's color. Use the current weapon launch position and world-space aim direction, and convey the intended range where applicable.
+- While a gunner drags, refresh the preview frequently enough for it to feel responsive. Use bounded, transient input updates over the existing WebSocket and server state broadcasts; start with the existing 15 Hz snapshot cadence as a tunable target. Clients can interpolate presentation, but actual firing and collision remain authoritative. Do not show dotted previews through obscured areas in a way that reveals hidden threats.
+- Remove the aim line when firing, canceling, or losing the active aim (including disconnection). A preview is not a projectile or an authoritative commitment to a hit. Exact trajectory prediction, source offset, refresh cadence, and timeout can be tuned while implementing.
 
 ## Damage and collisions
 
@@ -19,7 +25,8 @@
 
 ## Acceptance checks
 
-- A gunner can aim and fire in every direction with the default weapon, even if the helm changes heading. Verify a configured restricted weapon cannot fire outside its allowed arc once such a weapon is introduced.
+- A gunner can aim and fire in every direction with the default weapon. Hold an aim while the helm turns; verify the phone's north remains at the top, the ship outline rotates and the world aim direction does not rotate with the hull. Verify a configured restricted weapon cannot fire outside its allowed arc once such a weapon is introduced.
+- Simultaneously aim with two gunners and verify distinct dotted previews on the shared display update while dragging, reflect world direction and charge, and disappear on release or cancellation.
 - Verify longer pulls increase range and increase velocity by a smaller relative amount under the agreed tuning; check rate-of-fire limits, unlimited default ammunition, and plane-based collision including fast projectile crossings. Resolve detailed aim/range timing before implementing.
 - Verify the default shot satisfies the Chase dodge/lead benchmark once established.
 - Verify flat armor: e.g., an incoming 12 damage against armor 5 applies 7; incoming 3 against armor 5 applies zero. Verify zero hit points sinks the ship and a sunk crew ship fails the encounter.
@@ -28,4 +35,4 @@
 
 ## Open decisions
 
-Aim gesture geometry, orientation synchronization and press/release timing; default shot speed, charge and range tuning, weapon position, cooldowns, multi-weapon UI, collision and mine equations, armor applicability to non-projectile damage, and the details of sinking presentation.
+Detailed aim gesture geometry, exact press/release timing, preview range and refresh tuning; default shot speed, charge and range tuning, weapon position, cooldowns, multi-weapon UI, collision and mine equations, armor applicability to non-projectile damage, and the details of sinking presentation.

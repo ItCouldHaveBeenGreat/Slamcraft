@@ -8,8 +8,9 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 
 - The Node.js server owns the canonical game state, including ship movement, combat, bots, encounter resolution and upgrades. Neither the display nor a phone can authoritatively change game state.
 - Each phone sends intentions through a role-specific interface. Validate commands against the authenticated room membership, assigned role and current game phase. Derive identity from the session rather than trusting claimed sender identity.
+- Assign every human a distinct room-scoped player color and keep it stable through reconnection and encounter transitions. Include it in roster and role/controller state; use it to identify live aim previews on the shared display. Exact palette and bot colors remain open.
 - Bots generate commands through the same gameplay command-processing path as humans. Do not create a helm bot.
-- The shared display renders server state. Send state snapshots and events to the display and relevant controller state (including upgrade choices) to phones over WebSockets. Presentation may interpolate authoritative snapshots; it does not determine outcomes.
+- The shared display renders server state. Send state snapshots and events (including transient [gunner aim previews](ship-game-combat.md)) to the display and relevant controller state (including upgrade choices) to phones over WebSockets. Presentation may interpolate authoritative snapshots; it does not determine outcomes.
 - Keep the game simulation independent of rendering, DOM and transport so model tests can exercise it directly using scripted commands. Initial tunable targets are a 30 Hz server simulation and 15 Hz snapshots, with independent client rendering. Exact protocols and final rates remain implementation decisions subject to playability checks.
 
 ## Lobby and lifecycle
@@ -40,6 +41,7 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 - On the Node edition, connect a shared display and one phone to a room. Verify the display is not counted as a player, the phone occupies the helm, and the game state is owned by the server. Repeat with up to five phones and verify a sixth cannot take a player seat.
 - Verify a QR invite joins the intended room, any human can claim an available helm, and valid crew plus all human readiness triggers one five-second countdown. Verify a lost readiness/crew condition cancels countdown and role changes or bot takeovers during encounters are rejected.
 - Verify the server rejects commands from another room, unauthenticated clients, or a controller without the assigned role, and rejects a start without a human helm.
+- Verify human colors are distinct and stable on reconnect; test concurrent aim updates and cancellation, room isolation and update rate limits.
 - Observe server-driven updates on the shared display and corresponding controller state on phones. Refresh the display and reconnect a controller; verify current state is restored without starting a second simulation. Disconnect the helmsperson during play and verify the authoritative encounter pauses, including encounter time and pursuer spawning. Verify resume behavior when specified.
 - Exercise the simulation independently from network and renderer code and verify bot commands follow the same gameplay rules.
 - Run the existing Planet Ball room, WebSocket and site unlock regression checks. Verify the new entry and assets are packaged and served under the existing HTTPS access gate; repeat a multi-device check on AWS after deployment.

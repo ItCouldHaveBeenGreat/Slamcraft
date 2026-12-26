@@ -18,10 +18,18 @@ Define simple, readable visual effects and ship silhouettes for the [cooperative
 - **Turning:** show a visible water disturbance when the ship turns. A curved or trailing wake following its recent movement is a candidate visual treatment; the exact effect is open.
 - Keep effects consistent with the minimalist art style. They are cosmetic and must not affect movement, collision, damage, visibility calculations or other gameplay. Effects must respect the fog of war and must not reveal hidden ships.
 
+## Ship health and combat feedback
+
+- Make the crew ship's health obvious on the shared display. Use a simple horizontal bar with rounded corners, filled in proportion to current hit points divided by maximum hit points. The color is green at full/high health, yellow around half health, and red at low health. Exact transition thresholds, placement and visual interpolation remain open. Update the bar as damage and repairs change authoritative hit points.
+- As crew ship damage increases, introduce and increase simple smoke or fire-like visual effects to communicate worsening condition at a glance. These are cosmetic, not a new fire/damage mechanic. Reduce the effects when repairs restore health.
+- Provide responsive visual feedback to combat. As later visual polish, destroyed ships may break apart and sink (for an ordinary ship, potentially splitting in half) or explode when appropriate to their type, especially explosive attackers. These animations are roadmap items; the initial implementation may use simpler destruction feedback. They do not delay or change the authoritative damage outcome or encounter resolution.
+- Use [player-colored dotted aim lines](ship-game-combat.md) to make simultaneous gunner intentions legible on the shared display.
+
 ## Open decisions
 
 - Exact geometry, relative dimensions, palette and materials. Use Three.js for the initial 3D renderer.
 - Shoreline wave spacing, open-water animation cadence, bow-wave size and response to speed, and precise turn-wake treatment. A trailing stern wake is an optional complementary effect rather than a committed requirement.
+- Health-bar placement, transition thresholds, smoke intensity curve, destruction animation details and timing.
 - Effect lifetimes, density, draw distances and other performance tuning parameters.
 
 ## Acceptance checks
@@ -29,4 +37,5 @@ Define simple, readable visual effects and ship silhouettes for the [cooperative
 - Compare the player ship and all ordinary enemy variants at the same camera scale; the player ship is visibly the largest ordinary vessel. Boss-scale vessels may exceed it.
 - Observe simple animated waves reaching and dissipating at shorelines and subtle animation in open water.
 - Move the player ship and verify that a bow wave appears and follows its direction. Turn the ship and verify the water visually communicates the turn.
+- Damage and repair the crew ship; verify the health bar changes proportionally from green through yellow to red as health falls, and that smoke increases with damage and recedes with repairs once implemented. Verify type-specific destruction effects when added, without changing the destruction outcome.
 - Verify the effects respect sight range, keep the gameplay scene readable, and do not change simulation results.
