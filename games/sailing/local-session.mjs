@@ -9,6 +9,10 @@ export const scenarios=Object.freeze([
   Object.freeze({id:'dev-cannon-helm',name:'Helm — cannon attacker',title:'Dodge cannon fire',role:'helm',description:'Steer around slow incoming cannonballs.'}),
   Object.freeze({id:'dev-chasers',name:'Helm — chasers',title:'Chaser test',role:'helm',description:'Sail north. Two fast cannon ships arrive after five seconds; no gunner bots.'}),
   Object.freeze({id:'dev-bots',name:'Helm — gunner bots',title:'Gunner bot test',role:'helm',description:'Watch three bot gunners defend the ship against approaching enemies.'}),
+  Object.freeze({id:'dev-torpedo',name:'Gunner — guided torpedo',title:'Torpedo test',role:'gunner-1',description:'Launch, steer, and detonate against clustered ships.'}),
+  Object.freeze({id:'dev-rapid',name:'Gunner — rapid-fire gun',title:'Rapid-fire test',role:'gunner-1',description:'Point and hold to fire at ships without pulling back.'}),
+  Object.freeze({id:'dev-mortar',name:'Gunner — mortar',title:'Mortar test',role:'gunner-1',description:'Lob shells over an island into a cluster of enemy ships.'}),
+  Object.freeze({id:'dev-tower',name:'Gunner — island tower',title:'Island tower test',role:'gunner-1',description:'Destroy a long-range island cannon with your mortar.'}),
 ]);
 const gunnerCourse=Object.freeze({left:-50,right:50,start:50,end:-50,goal:null,reefs:[],mines:[]});
 const mineCourse=Object.freeze({...gunnerCourse,mines:[
@@ -23,7 +27,18 @@ const botsCourse=Object.freeze({...gunnerCourse,gunnerBots:true,enemies:[
   {id:1,type:'explosive',x:9,z:-12,heading:220},
   {id:2,type:'cannon',x:13,z:8,heading:300},
 ]});
-const scenarioCourses={'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
+const stationary=(id,x,z)=>({id,type:'cannon',x,z,heading:180,attributes:{activationRadius:0}});
+const torpedoCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'torpedo'},enemies:[
+  stationary(0,0,-13),stationary(1,-2.7,-13),stationary(2,2.7,-13),stationary(3,10,-7),
+]});
+const rapidCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'rapid'},enemies:[
+  stationary(0,-8,-10),stationary(1,11,-9),{id:2,type:'cannon',x:0,z:-16,heading:180},
+]});
+const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-7,r:2,kind:'palm'}],enemies:[
+  stationary(0,0,-14),stationary(1,2.7,-14),stationary(2,-2.7,-14),
+]});
+const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-19,r:3,kind:'rock'}],towers:[{id:0,reefId:0,bearing:180}]});
+const scenarioCourses={'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }

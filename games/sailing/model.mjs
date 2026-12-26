@@ -19,9 +19,21 @@ export const chaserDefaults=Object.freeze({
   ...cannonDefaults,type:'chaser',radius:.68,maxSpeed:4.8,acceleration:2,maxHp:40,
   standOff:8,resumeDistance:12,fireDistance:10,shotDamage:10,reload:3.5,
 });
+export const towerDefaults=Object.freeze({...cannonDefaults,type:'tower',radius:.9,maxHp:65,armor:2,
+  maxSpeed:0,activationRadius:26,fireDistance:26,shotRange:32,reload:4});
+export const specialWeapons=Object.freeze({
+  torpedo:Object.freeze({name:'Guided torpedo',minRange:6,maxRange:6,minShotSpeed:5,maxShotSpeed:9,shotDamage:65,reload:10,
+    radius:.25,maxSpeed:9,acceleration:5,turnSpeed:125,neutralBrake:1,activeBrake:5,lifetime:10,blastRadius:4.5}),
+  rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:5.8,maxShotSpeed:5.8,shotDamage:6,reload:.3}),
+  mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:9,maxShotSpeed:9,shotDamage:36,reload:3.5,blastRadius:3.8,peak:3.5}),
+});
+export function weaponProfile(type,config=defaults){
+  return Object.hasOwn(specialWeapons,type)?{...specialWeapons[type],...config.weaponOverrides?.[type]}:{...config,name:'Cannon'};
+}
 export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
 export const map = Object.freeze({
   gunnerBots:true,delayedEnemies:chaserWave(),chaserLanes:[-13,13],
+  towers:[{id:7,reefId:1,bearing:90},{id:8,reefId:9,bearing:90}],
   left: -18, right: 18, start: 4, end: -400,
   goal: { x: 0, z: -390, r: 3 },
   reefs: [
@@ -118,11 +130,16 @@ export function createEncounter(config=defaults,course=map) {
   const shots=[],lastFire=new Map(),contacts=new Set();
   const mines=(course.mines??[]).map(m=>({...m,r:m.r??config.mineRadius}));
   function spawnEnemy(f){
-    const attrs={...(f.type==='chaser'?chaserDefaults:f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
-    return {id:f.id,type:f.type??'explosive',lane:f.lane,x:f.x,z:f.z,heading:f.heading??180,speed:0,
+    const attrs={...(f.type==='tower'?towerDefaults:f.type==='chaser'?chaserDefaults:f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
+    return {id:f.id,type:f.type??'explosive',supportId:f.supportId,lane:f.lane,x:f.x,z:f.z,heading:f.heading??180,speed:0,
       hp:attrs.maxHp,maxHp:attrs.maxHp,r:attrs.radius,active:f.type==='chaser',circling:false,lastFire:-Infinity,attrs};
   }
   const enemies=(course.enemies??[]).map(spawnEnemy);
+  for(const f of course.towers??[]){
+    const reef=course.reefs.find(c=>c.id===f.reefId);if(!reef)continue;
+    const d=direction(f.bearing??90);
+    enemies.push(spawnEnemy({...f,type:'tower',supportId:reef.id,x:reef.x+d.x*reef.r*.88,z:reef.z+d.z*reef.r*.88,heading:f.bearing??90}));
+  }
   let nextEnemy=Math.max(-1,...enemies.map(e=>e.id))+1;
   const repeats=(course.repeatEnemies??[]).filter(f=>f.interval>0).map(f=>({...f,nextAt:f.interval}));
   const delayed=(course.delayedEnemies??[]).filter(f=>Number.isFinite(f.at)&&f.at>=0).slice().sort((a,b)=>a.at-b.at);
@@ -178,6 +195,18 @@ export function createEncounter(config=defaults,course=map) {
       }
     }
   }
+  // Direct crew splash cannot hurt the crew, but secondary mine/ship blasts can.
+  function weaponSplash(s,previous,fraction){
+    explosions.push({id:'weapon:'+s.id,kind:'weapon',x:s.x,z:s.z,radius:s.blastRadius,startedAt:time,duration:config.blastDuration});
+    const dead=[],nearbyMines=mines.filter(m=>Math.hypot(m.x-s.x,m.z-s.z)<=s.blastRadius+m.r);
+    for(const e of enemies){
+      const pos=at(previous.get(e)??e,e,fraction);
+      e.hp=Math.max(0,e.hp-blastDamage(Math.hypot(pos.x-s.x,pos.z-s.z),e.r,s.blastRadius,s.damage,e.attrs.armor));
+      if(e.hp<=0){Object.assign(e,pos);dead.push(e);}
+    }
+    for(const e of dead)detonate('enemy',e);
+    for(const m of nearbyMines)detonate('mine',m);
+  }
   function point(body){return {x:body.x,z:body.z};}
   function at(start,body,t){return {x:start.x+(body.x-start.x)*t,z:start.z+(body.z-start.z)*t};}
   function relativeEntry(a0,a,b0,b,r){
@@ -186,7 +215,8 @@ export function createEncounter(config=defaults,course=map) {
   function separateEnemies(){
     const next=new Set();
     for(let i=0;i<enemies.length;i++)for(let j=i+1;j<enemies.length;j++){
-      const a=enemies[i],b=enemies[j],key=a.id+':'+b.id,dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),r=a.r+b.r;
+      const a=enemies[i],b=enemies[j];if(a.type==='tower'||b.type==='tower')continue;
+      const key=a.id+':'+b.id,dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),r=a.r+b.r;
       if(d<r){
         next.add(key);
         const nx=d>1e-8?dx/d:1,nz=d>1e-8?dz/d:0,depth=(r-d)/2;
@@ -202,7 +232,7 @@ export function createEncounter(config=defaults,course=map) {
     enemyPairContacts.clear();for(const key of next)enemyPairContacts.add(key);
   }
   function clearShot(e){
-    return course.reefs.every(c=>!segmentHitsCircle(e.x,e.z,ship.x-e.x,ship.z-e.z,c));
+    return course.reefs.every(c=>(e.type==='tower'&&c.id===e.supportId)||!segmentHitsCircle(e.x,e.z,ship.x-e.x,ship.z-e.z,c));
   }
   function enemyInput(e){
     if(e.type!=='cannon'&&e.type!=='chaser')return pursuitInput(e,ship,course,e.attrs);
@@ -230,10 +260,20 @@ export function createEncounter(config=defaults,course=map) {
   }
   function enemyFire(e){
     const a=e.attrs,dx=ship.x-e.x,dz=ship.z-e.z,d=Math.hypot(dx,dz);
-    if((e.type!=='cannon'&&e.type!=='chaser')||!e.active||d>a.fireDistance||d===0||
+    if((e.type!=='cannon'&&e.type!=='chaser'&&e.type!=='tower')||!e.active||d>a.fireDistance||d===0||
       !clearShot(e)||time-e.lastFire<a.reload-1e-8||shots.length>=100)return;
+    const x=dx/d,z=dz/d;
+    let offset=e.r+.1;
+    if(e.type==='tower'){
+      const reef=course.reefs.find(c=>c.id===e.supportId);
+      if(reef){
+        const px=e.x-reef.x,pz=e.z-reef.z,b=px*x+pz*z,c=px*px+pz*pz-reef.r*reef.r;
+        offset=Math.max(offset,-b+Math.sqrt(Math.max(0,b*b-c))+.1);
+      }
+      e.heading=normalize(Math.atan2(dx,-dz)*180/Math.PI);
+    }
+    if(offset>=d)return;
     e.lastFire=time;
-    const x=dx/d,z=dz/d,offset=e.r+.1;
     shots.push({id:++nextShot,owner:'enemy:'+e.id,faction:'enemy',sourceEnemyId:e.id,color:'#c74c40',
       x:e.x+x*offset,z:e.z+z*offset,dx:x,dz:z,speed:a.shotSpeed,damage:a.shotDamage,remaining:a.shotRange});
   }
@@ -248,7 +288,7 @@ export function createEncounter(config=defaults,course=map) {
     moveShip(ship,input,dt,config);resolveTerrain(ship,config,contacts);
     for(const e of enemies){
       if(Math.hypot(e.x-ship.x,e.z-ship.z)<=e.attrs.activationRadius)e.active=true;
-      if(!e.active)continue;
+      if(!e.active||e.type==='tower')continue;
       moveShip(e,enemyInput(e),dt,e.attrs);
       if(!enemyTerrainContacts.has(e))enemyTerrainContacts.set(e,new Set());
       resolveTerrain(e,e.attrs,enemyTerrainContacts.get(e));
@@ -256,6 +296,7 @@ export function createEncounter(config=defaults,course=map) {
     separateEnemies();
     // Pair separation must not push an enemy inside solid terrain or the walls.
     for(const e of enemies){
+      if(e.type==='tower')continue;
       if(!enemyTerrainContacts.has(e))enemyTerrainContacts.set(e,new Set());
       resolveTerrain(e,e.attrs,enemyTerrainContacts.get(e));
     }
@@ -265,7 +306,7 @@ export function createEncounter(config=defaults,course=map) {
       .filter(contact=>contact.t!==null).sort((a,b)=>a.t-b.t);
     for(const {mine,t} of mineContacts)detonate('mine',mine,previous.x+hullDx*t,previous.z+hullDz*t);
     for(const e of [...enemies]){
-      if(!enemies.includes(e))continue;
+      if(!enemies.includes(e)||e.type==='tower')continue;
       const start=enemyPrevious.get(e),dx=e.x-start.x,dz=e.z-start.z;
       const hits=mines.map(mine=>({mine,t:segmentCircleEntry(start.x,start.z,dx,dz,{...mine,r:mine.r+e.r})}))
         .filter(contact=>contact.t!==null).sort((a,b)=>a.t-b.t);
@@ -273,7 +314,7 @@ export function createEncounter(config=defaults,course=map) {
       if(first){Object.assign(e,at(start,e,first.t));detonate('mine',first.mine);}
     }
     // Relative hull motion catches a ram even if neither endpoint overlaps.
-    const rams=enemies.map(e=>({e,t:relativeEntry(previous,ship,enemyPrevious.get(e),e,config.radius+e.r)}))
+    const rams=enemies.filter(e=>e.type!=='tower').map(e=>({e,t:relativeEntry(previous,ship,enemyPrevious.get(e),e,config.radius+e.r)}))
       .filter(h=>h.t!==null).sort((a,b)=>a.t-b.t);
     for(const {e,t} of rams){
       if(!enemies.includes(e))continue;
@@ -296,7 +337,43 @@ export function createEncounter(config=defaults,course=map) {
     }
     for(const id of crewEnemyContacts)if(!enemies.some(e=>e.id===id&&Math.hypot(e.x-ship.x,e.z-ship.z)<config.radius+e.r+.25))crewEnemyContacts.delete(id);
     for(let i=shots.length-1;i>=0;i--){
-      const s=shots[i],distance=Math.min(s.remaining,s.speed*dt),dx=s.dx*distance,dz=s.dz*distance;
+      const s=shots[i];
+      if(s.kind==='mortar'){
+        const distance=Math.min(s.remaining,s.speed*dt);
+        s.x+=s.dx*distance;s.z+=s.dz*distance;s.remaining-=distance;
+        const progress=clamp(1-s.remaining/s.range,0,1);s.height=4*s.peak*progress*(1-progress);
+        if(s.remaining<=1e-8){
+          if(s.x>=course.left&&s.x<=course.right&&s.z>=course.end&&s.z<=course.start)
+            weaponSplash(s,enemyPrevious,dt>0?Math.min(1,distance/(s.speed*dt)):0);
+          shots.splice(i,1);
+        }
+        continue;
+      }
+      if(s.kind==='torpedo'){
+        const start=point(s),travel=Math.min(dt,s.ttl),fraction=dt>0?travel/dt:0,w=s.profile;
+        moveShip(s,s.controlUntil>time?s.input:{x:0,y:0},travel,w);
+        const dx=s.x-start.x,dz=s.z-start.z;
+        let hit=null;
+        function check(t){if(t!==null&&t>=0&&t<=1&&(hit===null||t<hit))hit=t;}
+        for(const reef of course.reefs)check(segmentCircleEntry(start.x,start.z,dx,dz,{...reef,r:reef.r+w.radius}));
+        for(const mine of mines)check(segmentCircleEntry(start.x,start.z,dx,dz,{...mine,r:mine.r+w.radius}));
+        for(const e of enemies){
+          const p=enemyPrevious.get(e)??e;
+          check(relativeEntry(start,s,p,at(p,e,fraction),e.r+w.radius));
+        }
+        // First intersection with the center's inset navigable rectangle.
+        if(start.x<course.left+w.radius||start.x>course.right-w.radius||start.z<course.end+w.radius||start.z>course.start-w.radius)check(0);
+        if(s.x<course.left+w.radius)check((course.left+w.radius-start.x)/dx);
+        if(s.x>course.right-w.radius)check((course.right-w.radius-start.x)/dx);
+        if(s.z<course.end+w.radius)check((course.end+w.radius-start.z)/dz);
+        if(s.z>course.start-w.radius)check((course.start-w.radius-start.z)/dz);
+        s.ttl-=travel;
+        if(hit!==null){
+          s.x=start.x+dx*hit;s.z=start.z+dz*hit;weaponSplash(s,enemyPrevious,hit*fraction);shots.splice(i,1);
+        }else if(s.ttl<=1e-8)shots.splice(i,1);
+        continue;
+      }
+      const distance=Math.min(s.remaining,s.speed*dt),dx=s.dx*distance,dz=s.dz*distance;
       let hit=null;
       for(const reef of course.reefs){
         const t=segmentCircleEntry(s.x,s.z,dx,dz,reef);
@@ -335,19 +412,35 @@ export function createEncounter(config=defaults,course=map) {
       enemies.push(spawnEnemy({...delayed[nextDelayed++].spawn,id:nextEnemy++}));
     }
   }
-  function fire(owner,color,angle,power) {
+  function activeTorpedo(owner){return shots.find(s=>s.owner===owner&&s.kind==='torpedo');}
+  function steerTorpedo(owner,x,y){
+    const s=activeTorpedo(owner);
+    if(phase!=='playing'||!s||!Number.isFinite(x)||!Number.isFinite(y))return false;
+    s.input={x:clamp(x,-1,1),y:clamp(y,-1,1)};s.controlUntil=time+.5;return true;
+  }
+  function clearTorpedoInput(owner){
+    for(const s of shots)if(s.kind==='torpedo'&&(owner===undefined||s.owner===owner)){s.input={x:0,y:0};s.controlUntil=0;}
+  }
+  function fire(owner,color,angle,power,type='cannon') {
+    const w=weaponProfile(type,config);
     if(phase!=='playing'||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||
-        time-(lastFire.get(owner)??-Infinity)<config.reload-1e-8||shots.length>=100) return false;
+        time-(lastFire.get(owner)??-Infinity)<w.reload-1e-8||shots.length>=100||activeTorpedo(owner)) return false;
     lastFire.set(owner,time);
-    const d=direction(angle), {speed,range}=shotParameters(power,config);
-    const offset=config.radius+.1;
-    shots.push({id:++nextShot,owner,color,faction:'crew',x:ship.x+d.x*offset,z:ship.z+d.z*offset,dx:d.x,dz:d.z,speed,damage:config.shotDamage,remaining:range});
-    return true;
+    const d=direction(angle),{speed,range}=shotParameters(power,w),offset=config.radius+.1;
+    const shot={id:++nextShot,owner,color,faction:'crew',x:ship.x+d.x*offset,z:ship.z+d.z*offset,dx:d.x,dz:d.z,speed,damage:w.shotDamage,remaining:range};
+    if(type==='torpedo')Object.assign(shot,{kind:type,heading:normalize(angle),speed:w.minShotSpeed,ttl:w.lifetime,blastRadius:w.blastRadius,
+      input:{x:0,y:1},controlUntil:time+.5,profile:w,r:w.radius});
+    if(type==='mortar')Object.assign(shot,{kind:type,range,peak:w.peak,height:0,blastRadius:w.blastRadius});
+    if(type==='rapid')shot.kind=type;
+    shots.push(shot);return true;
   }
-  function weaponStatus(owner){
-    const remaining=Math.max(0,config.reload-(time-(lastFire.get(owner)??-Infinity)));
-    return {name:'Cannon',damage:config.shotDamage,minSpeed:config.minShotSpeed,maxSpeed:config.maxShotSpeed,
-      reload:config.reload,remaining:remaining<1e-8?0:remaining};
+  function weaponStatus(owner,type='cannon'){
+    const w=weaponProfile(type,config),remaining=Math.max(0,w.reload-(time-(lastFire.get(owner)??-Infinity)));
+    const status={name:w.name,damage:w.shotDamage,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,reload:w.reload,remaining:remaining<1e-8?0:remaining};
+    if(type!=='cannon'){status.type=type;if(w.blastRadius)status.blastRadius=w.blastRadius;}
+    const torpedo=activeTorpedo(owner);
+    if(torpedo)status.torpedo={id:torpedo.id,heading:torpedo.heading,speed:torpedo.speed,remaining:torpedo.ttl,input:torpedo.controlUntil>time?{...torpedo.input}:{x:0,y:0}};
+    return status;
   }
-  return {ship,shots,mines,enemies,explosions,step,fire,weaponStatus,course,get time(){return time},get phase(){return phase},config};
+  return {ship,shots,mines,enemies,explosions,step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,course,get time(){return time},get phase(){return phase},config};
 }

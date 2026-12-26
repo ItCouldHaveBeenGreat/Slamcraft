@@ -7,6 +7,7 @@ export function createShotInterpolator(){
     const alpha=track.duration?Math.max(0,Math.min(1,(now-track.start)/track.duration)):1;
     const position={x:track.from.x+(track.to.x-track.from.x)*alpha,
       z:track.from.z+(track.to.z-track.from.z)*alpha};
+    if(Number.isFinite(track.from.height)&&Number.isFinite(track.to.height))position.height=track.from.height+(track.to.height-track.from.height)*alpha;
     if(Number.isFinite(track.from.heading)&&Number.isFinite(track.to.heading)){
       position.heading=((track.from.heading+((((track.to.heading-track.from.heading+540)%360)-180)*alpha))%360+360)%360;
     }

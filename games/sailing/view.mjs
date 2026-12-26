@@ -43,6 +43,15 @@ function makeCannonShip(){
     sail:new THREE.MeshStandardMaterial({color:0xc65b51,side:THREE.DoubleSide,roughness:1}),flag:mat(0xae3833)});
   ship.scale.setScalar(.84);return ship;
 }
+function makeTower(){
+  const g=new THREE.Group(),stone=mat(0x96918b),trim=mat(0xc6baa2),gun=mat(0x353b42);
+  cylinder(g,.59,.77,1.25,0,.72,0,stone,8);
+  cylinder(g,.77,.68,.22,0,1.43,0,trim,8);
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;box(g,.25,.25,.25,Math.sin(a)*.62,1.65,Math.cos(a)*.62,trim);}
+  box(g,.55,.18,.6,0,1.58,0,mat(0x73563a));
+  const barrel=cylinder(g,.13,.19,.92,0,1.76,-.48,gun,8);barrel.rotation.x=Math.PI/2;
+  return g;
+}
 function makeChaser(){
   const ship=makeShip({wood:mat(0x956641),lightWood:mat(0xd2a264),darkWood:mat(0x60422e),
     sail:new THREE.MeshStandardMaterial({color:0x4a9d8c,side:THREE.DoubleSide,roughness:1}),flag:mat(0x276e68)});
@@ -119,6 +128,40 @@ function makeMine(r){
     spike.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);g.add(spike);
   }
   return g;
+}
+function makeProjectile(p){
+  const group=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:0x33383d});
+  const body=p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
+    new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),dark);
+  if(p.kind==='torpedo')body.rotation.x=Math.PI/2;
+  const hull=new THREE.Group();hull.add(body);group.add(hull);
+  if(p.kind==='torpedo')box(hull,.48,.065,.20,0,0,.25,dark);
+  const trail=new THREE.Group();group.add(trail);
+  const segments=[];
+  // Small colored tapering segments follow only confirmed visible rendered positions.
+  for(let i=0;i<6;i++){
+    const segment=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1,5),new THREE.MeshBasicMaterial({color:p.color||0xffffff,transparent:true,opacity:.88-i*.11,depthWrite:false}));
+    trail.add(segment);segment.visible=false;segments.push(segment);
+  }
+  group.userData={hull,segments,history:[]};return group;
+}
+function updateProjectile(o,p,t,state,current){
+  const y=.28+(p.height??0),pos=new THREE.Vector3(p.x,y,p.z),{hull,segments,history}=o.userData;
+  o.position.copy(pos);if(p.kind==='torpedo')hull.rotation.y=-(p.heading??0)*Math.PI/180;
+  // Fog and pause cannot preserve trails through previously hidden water.
+  const visible=q=>Math.hypot(q.x-current.x,q.z-current.z)<=state.ship.sight;
+  while(history.length&&(t-history[0].time>280||!visible(history[0].pos)))history.shift();
+  if(state.phase==='playing'&&visible(pos)&&(!history.length||t-history.at(-1).time>=38))history.push({time:t,pos:pos.clone()});
+  const track=[pos,...history.slice(-6).reverse().map(h=>h.pos)];
+  for(const [i,segment] of segments.entries()){
+    const a=track[i],b=track[i+1];
+    if(!a||!b||!visible(a)||!visible(b)){segment.visible=false;continue;}
+    const delta=new THREE.Vector3().subVectors(a,b),length=delta.length();
+    segment.visible=length>.01;if(!segment.visible)continue;
+    segment.position.copy(a).add(b).multiplyScalar(.5).sub(pos);
+    segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+    segment.scale.set(1-i*.11,length,1-i*.11);
+  }
 }
 function makeBlast(event){
   const group=new THREE.Group();
@@ -223,7 +266,7 @@ export function createView(container){
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
     });
     synchronize(enemyShips,enemyMotion.sample(t),p=>{
-      const o=p.type==='chaser'?makeChaser():p.type==='cannon'?makeCannonShip():makeAttacker();
+      const o=p.type==='tower'?makeTower():p.type==='chaser'?makeChaser():p.type==='cannon'?makeCannonShip():makeAttacker();
       const bar=document.createElement('div');bar.className='enemy-health';bar.setAttribute('aria-hidden','true');
       bar.append(document.createElement('div'));container.append(bar);o.userData.healthBar=bar;return o;
     },(o,p)=>{
@@ -266,10 +309,19 @@ export function createView(container){
         }
       }
     });
-    synchronize(shots,shotMotion.sample(t),p=>new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),new THREE.MeshBasicMaterial({color:p.color||0x242a2e})),(o,p)=>o.position.set(p.x,.28,p.z));
-    synchronize(aims,state.aims||[],p=>line(p.color||0xffffff,true),(o,p)=>{
-      const a=p.angle*Math.PI/180,dx=Math.sin(a),dz=-Math.cos(a),range=Math.max(0,Math.min(p.range,s.sight-1.0));
-      points(o,[[current.x+dx,.15,current.z+dz],[current.x+dx*range,.15,current.z+dz*range]]);
+    synchronize(shots,shotMotion.sample(t),makeProjectile,(o,p)=>updateProjectile(o,p,t,state,current));
+    synchronize(aims,state.aims||[],p=>{
+      const g=new THREE.Group(),beam=line(p.color||0xffffff,true);g.add(beam);
+      if(p.weapon==='mortar'){
+        const ring=new THREE.Mesh(new THREE.RingGeometry(p.blastRadius-.055,p.blastRadius,48),new THREE.MeshBasicMaterial({color:p.color||0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.8,depthWrite:false}));
+        ring.rotation.x=-Math.PI/2;g.add(ring);
+      }
+      return g;
+    },(o,p)=>{
+      const a=p.angle*Math.PI/180,dx=Math.sin(a),dz=-Math.cos(a),offset=p.launchOffset??1,
+        intended=p.range+(p.weapon==='mortar'?offset:0),range=Math.max(0,Math.min(intended,s.sight-1.0));
+      points(o.children[0],[[current.x+dx*offset,.15,current.z+dz*offset],[current.x+dx*range,.15,current.z+dz*range]]);
+      const ring=o.children[1];if(ring){ring.visible=intended<=s.sight;ring.position.set(current.x+dx*intended,.17,current.z+dz*intended);}
     });
     renderer.render(scene,camera);
   }

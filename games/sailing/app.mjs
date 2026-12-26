@@ -8,7 +8,8 @@ let localMode=null,localSession=null,localTimer=null;
 const storageKey='sailing:'+ (invite||'display');
 const saved=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{return null}};
 let session=saved(),ws,state,view,viewLoading=false,retry=0,stopped=false,activePointer=null,activeMode=null;
-const helmLever=createHelmLever();
+const helmLever=createHelmLever(),torpedoLever=createHelmLever();
+let activeTorpedoId=null;
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','carpenter':'Carpenter'})[r]||r;
 const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
@@ -107,14 +108,31 @@ function render(){
     $('controller-role').textContent=roleLabel(me.role);
     show('helm',me.role==='helm');show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
     if(s.weapon){
-      const w=s.weapon,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
+      const w=s.weapon,kind=w.type??'cannon',guided=w.torpedo,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
       $('weapon-name').textContent=w.name;
-      $('weapon-ready').textContent=ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
+      $('weapon-ready').textContent=guided?'In flight':kind==='rapid'?(activeMode==='gunner'&&aim.power?'Firing':'Hold to fire'):ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
       $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
       $('weapon-meter').setAttribute('aria-valuetext',ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');
       $('weapon-fill').style.width=pct+'%';$('weapon-fill').style.background=ready?'#78d791':'#ffcc65';
       $('weapon-damage').textContent=w.damage;
-      $('weapon-speed').textContent=w.minSpeed+'–'+w.maxSpeed+' m/s';
+      $('weapon-speed').textContent=(w.minSpeed===w.maxSpeed?w.maxSpeed:w.minSpeed+'–'+w.maxSpeed)+' m/s';
+      show('weapon-meter',kind!=='rapid');show('weapon-extra',kind!=='cannon');
+      $('weapon-extra').textContent=kind==='rapid'?(1/w.reload).toFixed(1)+'/s':w.blastRadius?'Splash '+w.blastRadius+' m':'';
+      show('aim-area',!guided);show('aim-hint',!guided);show('torpedo-panel',!!guided);
+      show('power',kind==='cannon'||kind==='mortar');$('pull').style.display=kind==='rapid'?'none':'';
+      $('aim-hint').textContent=kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Pull back and release to launch. Then steer your torpedo.':kind==='mortar'?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
+      $('aim-pad').setAttribute('aria-label',$('aim-hint').textContent);
+      if(guided){
+        $('torpedo-info').textContent=guided.speed.toFixed(1)+' m/s · '+Math.ceil(guided.remaining)+' s remaining';
+        if(activeTorpedoId!==guided.id){
+          if(activeMode==='gunner'){activePointer=null;activeMode=null;}
+          activeTorpedoId=guided.id;
+          paintTorpedo(torpedoLever.set(guided.input.x,guided.input.y));
+        }
+      }else if(activeTorpedoId!==null){
+        if(activeMode==='torpedo'){activePointer=null;activeMode=null;}
+        paintTorpedo(torpedoLever.cancel());activeTorpedoId=null;
+      }
     }
     $('ship-outline').setAttribute('transform','translate(150 150) rotate('+s.ship.heading+')');
     health($('carpenter-hp'),s.ship);$('carpenter-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp+' HP';
@@ -125,7 +143,7 @@ function render(){
     $('result-copy').textContent=s.phase==='paused'?'Waiting for the helmsperson to reconnect.':s.phase==='won'?'Chase completed.':'The crew ship has sunk.';
     $('result').querySelector('a').hidden=s.phase==='paused'||local;show('result-menu',local&&finished);
   }
-  if(s.phase!=='playing'&&(activePointer!==null||helmLever.command()))release(false);
+  if(s.phase!=='playing'&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
 }
 $('create').onclick=async()=>{try{$('create').disabled=true;remember(await api('create',{}));connect();}catch(e){error(e.message);$('create').disabled=false;}};
 $('join-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{remember(await api('join',{invite,name:$('name').value}));connect();}catch(ex){error(ex.message);button.disabled=false;}};
@@ -140,33 +158,52 @@ function updateHelm(e){
 function paintHelm(value){
   $('helm-dot').style.left=(50+value.x*45)+'%';$('helm-dot').style.top=(50-value.y*45)+'%';
 }
+function paintTorpedo(value){
+  $('torpedo-dot').style.left=(50+value.x*45)+'%';$('torpedo-dot').style.top=(50-value.y*45)+'%';
+}
+function updateTorpedo(e){
+  const r=$('torpedo-steer').getBoundingClientRect();
+  paintTorpedo(torpedoLever.set((e.clientX-r.left-r.width/2)/(r.width*.45),(r.top+r.height/2-e.clientY)/(r.height*.45)));
+}
 function aimCoords(e){const svg=$('aim-pad');const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse());}
 function updateAim(e){
   const p=aimCoords(e),dx=p.x-150,dy=p.y-150,len=Math.hypot(dx,dy),ratio=len?Math.min(1,120/len):0;
-  aim={angle:(Math.atan2(-dx,dy)*180/Math.PI+360)%360,power:Math.min(1,len/120),dx:dx*ratio,dy:dy*ratio};
+  const rapid=state?.weapon?.type==='rapid';
+  aim={angle:(Math.atan2(rapid?dx:-dx,rapid?-dy:dy)*180/Math.PI+360)%360,power:rapid?(len>=20?1:0):Math.min(1,len/120),dx:dx*ratio,dy:dy*ratio};
   const angle=Number.isFinite(aim.angle)?aim.angle:0;$('angle').textContent=Math.round(angle)%360+'°';$('power').textContent=Math.round(aim.power*100)+'% power';
   $('aim-dot').setAttribute('cx',150+aim.dx);$('aim-dot').setAttribute('cy',150+aim.dy);
   $('pull').setAttribute('x2',150+aim.dx);$('pull').setAttribute('y2',150+aim.dy);
-  $('aim-line').setAttribute('x2',150-aim.dx);$('aim-line').setAttribute('y2',150-aim.dy);
+  $('aim-line').setAttribute('x2',150+(rapid?1:-1)*aim.dx);$('aim-line').setAttribute('y2',150+(rapid?1:-1)*aim.dy);
 }
 function release(fire){
   const mode=activeMode;activePointer=null;activeMode=null;
   if(mode==='helm'&&fire){const value=helmLever.release();paintHelm(value);send('helm',value);}
   else if(!fire&&(mode==='helm'||helmLever.command())){const value=helmLever.cancel();paintHelm(value);send('helm',value);}
-  if(mode==='gunner'){if(fire&&aim.power>.02)send('fire',{angle:aim.angle,power:aim.power});else send('cancel');aim={angle:0,power:0,dx:0,dy:0};
+  if(mode==='torpedo'&&fire&&activeTorpedoId!==null){const value=torpedoLever.release();paintTorpedo(value);send('torpedo',value);}
+  else if(!fire&&(mode==='torpedo'||torpedoLever.command())){paintTorpedo(torpedoLever.cancel());send('cancel');}
+  if(mode==='gunner'){if(fire&&aim.power>.02&&state?.weapon?.type!=='rapid'&&activeTorpedoId===null)send('fire',{angle:aim.angle,power:aim.power});else send('cancel');aim={angle:0,power:0,dx:0,dy:0};
     $('power').textContent='0% power';for(const [id,axes] of [['aim-dot',['cx','cy']],['pull',['x2','y2']],['aim-line',['x2','y2']]])for(const axis of axes)$(id).setAttribute(axis,'150');
   }
 }
 function bindPointer(el,mode,update){
-  el.addEventListener('pointerdown',e=>{if(state?.phase!=='playing'||activePointer!==null)return;if(mode==='gunner'){const p=aimCoords(e);if(Math.hypot(p.x-150,p.y-150)>43)return;}
+  el.addEventListener('pointerdown',e=>{if(state?.phase!=='playing'||activePointer!==null)return;if(mode==='gunner'){const p=aimCoords(e);if(Math.hypot(p.x-150,p.y-150)>(state?.weapon?.type==='rapid'?145:43))return;}
     e.preventDefault();activePointer=e.pointerId;activeMode=mode;el.setPointerCapture(e.pointerId);update(e);renew();
   });
   el.addEventListener('pointermove',e=>{if(e.pointerId===activePointer)update(e)});
   el.addEventListener('pointerup',e=>{if(e.pointerId===activePointer){update(e);release(true)}});
   for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,e=>{if(e.pointerId===activePointer)release(false)});
 }
-function renew(){if(state?.phase!=='playing'||document.hidden)return;const command=helmLever.command();if(command)send('helm',command);else if(activeMode==='gunner')send('aim',{angle:aim.angle,power:aim.power});}
-bindPointer($('helm'),'helm',updateHelm);bindPointer($('aim-pad'),'gunner',updateAim);
+function renew(){
+  if(state?.phase!=='playing'||document.hidden)return;
+  const command=helmLever.command(),torpedo=torpedoLever.command();
+  if(command)send('helm',command);
+  else if(torpedo&&activeTorpedoId!==null)send('torpedo',torpedo);
+  else if(activeMode==='gunner'){
+    if(state?.weapon?.type==='rapid'){if(aim.power)send('hold',{angle:aim.angle});else send('cancel');}
+    else send('aim',{angle:aim.angle,power:aim.power});
+  }
+}
+bindPointer($('helm'),'helm',updateHelm);bindPointer($('torpedo-steer'),'torpedo',updateTorpedo);bindPointer($('aim-pad'),'gunner',updateAim);
 setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});window.addEventListener('pagehide',()=>release(false));
 if(fragment==='solo'||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
 else if(hosted&&session)connect();
