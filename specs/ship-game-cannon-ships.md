@@ -11,6 +11,6 @@
 
 ## Fixtures and verification
 
-- Add three dormant cannon attackers along the central/left Chase hazards, preserving a safe outer solo route while gunner bots are idle.
+- Add three dormant cannon attackers along the central/left Chase hazards, preserving a safe outer solo route with gunner bots defending the crew.
 - Add static local Gunner — cannon attacker and Helm — cannon attacker scenarios with one attacker, no goal, full crew HP and real controls; the gunner fixture uses the neutral helm. Reset restores state.
-- Verify activation, closing, continued circling motion in clear water, pursuit after the crew escapes the orbit, cooldown and clear firing distance, dodgeable shots, friendly fire, mine and terrain collision, armor, ordinary sinking with a cosmetic effect but without blast damage or mine chains, and crew contact. Verify both developer scenarios and the existing approximately two-minute solo route. Chasers, bots operating weapons, repairs and reward mechanics remain deferred.
+- Verify activation, closing, continued circling motion in clear water, pursuit after the crew escapes the orbit, cooldown and clear firing distance, dodgeable shots, friendly fire, mine and terrain collision, armor, ordinary sinking with a cosmetic effect but without blast damage or mine chains, and crew contact. Verify both developer scenarios and the existing approximately two-minute solo route. Repairs and reward mechanics remain deferred.

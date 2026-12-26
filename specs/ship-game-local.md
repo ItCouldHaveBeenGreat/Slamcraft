@@ -3,7 +3,7 @@
 ## Standard single-player
 
 - On both GitHub Pages and the hosted edition, Sailing offers Single player. Host multiplayer is available only when hosted; Developer mode is available only on the static GitHub Pages edition. Local play does not require an account, room invite, HTTP room API, WebSocket, or another device. Hosted site access still applies when using that edition.
-- Single player opens a local crew lobby with one human helmsperson and the normal unoccupied bot seats. Ready starts the usual five-second countdown and the same Chase encounter. Human role is fixed to helm during normal solo play; bots remain idle within the initial prototype scope.
+- Single player opens a local crew lobby with one human helmsperson and the normal unoccupied bot seats. Ready starts the usual five-second countdown and the same Chase encounter. Human role is fixed to helm during normal solo play; gunner bots defend the ship and the carpenter bot remains idle.
 - The shared display and the existing role controller are visible together on one screen: side by side on wide screens and stacked on phones. The helm gesture, world view, health, goal, timing and result use the same controls and state as hosted multiplayer.
 - Use an in-browser mock server/transport that accepts the same intentions and broadcasts the same authoritative snapshots, using the same pure game model and command/room logic as the Node service. Keep the production server authoritative for hosted multiplayer. Local sessions are private to the page, ephemeral, and cannot join or influence hosted rooms. Refresh starts a fresh local session. Returning to the Sailing menu ends it.
 - Serve browser-safe modules through repository-relative paths, including on project-subpath static GitHub Pages. Use the same pinned Three.js version as the hosted game; static play may load it from the existing CDN pattern (internet is needed to initially load the page and library). Do not expose server-only dependencies/credentials to the browser.
@@ -17,6 +17,7 @@
 - Third scenario: **Gunner — explosive attacker**, with a moving enemy, real cannon damage and ram damage under [explosive attacker rules](ship-game-explosive-ships.md).
 - The explosive attacker scenario spawns a fresh attacker every 20 simulation seconds.
 - Fourth scenario: **Gunner — cannon attacker**, with stationary crew and an approaching cannon ship; a companion **Helm — cannon attacker** allows steering to dodge shots. Both use the real simulation and no destination or time limit. See [cannon attackers](ship-game-cannon-ships.md).
+- Fifth scenario: **Helm — chasers**, with a clear corridor and a two-ship wave delayed by five seconds for quick testing, gunner bots disabled. Sixth scenario: **Helm — gunner bots**, with nearby enemies in clear water and all three gunner bots active. Existing isolated scenarios keep bots disabled, even in unoccupied seats.
 - Offer Reset scenario (same starting state, clears projectiles, aim and cooldown) and return to the Sailing menu. Keep the picker extensible with additional scenarios and roles; exact future fixture controls are open.
 
 ## Acceptance checks

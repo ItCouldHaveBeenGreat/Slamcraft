@@ -22,7 +22,7 @@ Enemy ships are bot-controlled. The encounter may contain a configurable mix and
 | Cannon attacker | Pursues the crew ship until reaching a configured firing distance, then circles while attempting to fire its cannon subject to its weapon's rate-of-fire limit, using the [cannon attacker rules](ship-game-cannon-ships.md). Use a variant of the player's sailing ship; a visible gun model is not required. |
 | Chaser | Arrives behind the crew, spawning at the player's original starting location after a configurable delay, initially 30 seconds from encounter start. Pursues the crew with a high movement speed, using the same underlying ship mechanics as other enemies. Use a sailing-ship variant of the player's ship, not a modern motorboat or speedboat. |
 
-Spawn a configurable number of chasers. Whether there are repeated waves after the first delayed spawn and which weapons or attack behaviors a chaser uses remain open. Enemy activation ranges, exact pursuit behavior, speed, durability, damage, spawn counts and difficulty scaling are also open.
+Use the initial [delayed chaser](ship-game-chasers.md) wave of two cannon-armed sailing ships after 30 simulation seconds. Additional waves and difficulty scaling remain open. Unoccupied gunner roles use the [gunner bot](ship-game-gunner-bots.md) behavior.
 
 Default cannon projectiles for both enemy and crew ships should be slow enough that a moving ship can steer out of their way. The purpose is to make dodging meaningful and to reward gunners for tracking and leading moving targets rather than simply pointing at the target's current position. Set a repeatable dodge/lead benchmark when movement and projectile parameters are specified. See [ship and weapon attributes](ship-game-attributes.md).
 
