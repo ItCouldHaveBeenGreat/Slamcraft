@@ -29,11 +29,15 @@ The ship has the following attributes:
 
 The carpenter repairs damage sustained during an active encounter. The role is intended to be more cerebral than steering or firing. A dedicated repair minigame is a candidate; its mechanics, constraints, and interaction with damage and repair rates require their own iteration. Carpenter upgrades cover repair capabilities and hull or durability improvements. The exact mapping from upgrades to attributes is open. As with other non-helm roles, an unoccupied carpenter role is filled by a simple bot using the same gameplay command interface and rules as a human.
 
+## Sight
+
+The ship has an upgradable sight range expressed as a world-space radius, used for the [fog of war in Chase](ship-game-chase.md). The initial radius and upgrade-owning role remain open.
+
 ## Weapons
 
 Each weapon has a maximum rate of fire, limiting how frequently it can fire, and a weapon-specific firing behavior. A simple cannon can launch a single cannonball that deals a scalar amount of damage on impact. A weapon can also launch multiple projectiles per firing action; grapeshot is an example, with each projectile dealing damage on its own impact. Keep the weapon module flexible enough to represent different projectile types and firing behaviors rather than hard-coding all weapons as single-ball cannons. Rockets and torpedoes are possible future examples, not required initial weapon types.
 
-The gunner's existing pullback-and-release control remains the intended initial firing gesture. Rate-of-fire limits apply to the weapon, not to each individual projectile in a multi-projectile shot. How aim, charge, and weapon type affect projectile speed, direction, damage, reloads and special behavior remains open. No multiple damage types or armor formula are established.
+The gunner's existing pullback-and-release control remains the intended initial firing gesture. Rate-of-fire limits apply to the weapon, not to each individual projectile in a multi-projectile shot. How aim, charge, and weapon type affect projectile speed, direction, damage, reloads and special behavior remains open. Default cannon projectiles for both crew and enemy ships must be dodgeable through ship movement and encourage leading shots; the [Chase encounter](ship-game-chase.md) calls for a repeatable benchmark once the movement and projectile parameters are specified. No multiple damage types or armor formula are established.
 
 ## Acceptance checks
 

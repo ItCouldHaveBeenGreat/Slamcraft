@@ -1,0 +1,57 @@
+# Chase encounter
+
+## Objective and pacing
+
+Chase is the first encounter type in the [cooperative sailing game](ship-game.md). Sail from a starting location to a clearly marked circular destination at the far end of the map while keeping the ship alive. Reaching the circle alive wins the encounter and leads to the reward and upgrade phase. Defeating enemies and collecting pickups are optional rather than conditions of victory. As with other encounters, target a typical duration of about five minutes, not a fixed deadline.
+
+## Map and hazards
+
+- The map is a long, wide, generally linear corridor of navigable water. Obvious, impassable cliffs bound both sides. The crew can maneuver laterally within the corridor rather than being forced along a single track.
+- Place small islands and reefs along the route so the helmsperson needs to steer around them. Contact with an island or reef damages the ship and causes it to bounce away from the obstacle rather than pass through.
+- Include recognizable sea mines, visually represented as simple spiked floating balls, as additional hazards. Their precise trigger, damage, interaction with weapons and destruction rules remain open.
+- Show a clear indication of the destination direction even before the circle is visible. The goal circle itself is clearly identifiable when in view.
+
+## Enemies and pursuit
+
+Enemy ships are bot-controlled. The encounter may contain a configurable mix and number of enemies initially placed at locations along the route. These placements do not imply that enemies remain stationary after activation.
+
+| Enemy | Behavior |
+|---|---|
+| Explosive attacker | Approaches the crew ship with the intent of ramming and exploding. Make its danger visually obvious, for example with a smoke trail or stylized explosive cargo. |
+| Cannon attacker | Pursues the crew ship until reaching a configured firing distance, then continuously attempts to fire its cannon subject to its weapon's rate-of-fire limit. |
+| Chaser | Arrives behind the crew, spawning at the player's original starting location after a configurable delay, initially 30 seconds from encounter start. Pursues the crew with a high movement speed, using the same underlying ship mechanics as other enemies. |
+
+Spawn a configurable number of chasers. Whether there are repeated waves after the first delayed spawn and which weapons or attack behaviors a chaser uses remain open. Enemy activation ranges, exact pursuit behavior, speed, durability, damage, spawn counts and difficulty scaling are also open.
+
+Default cannon projectiles for both enemy and crew ships should be slow enough that a moving ship can steer out of their way. The purpose is to make dodging meaningful and to reward gunners for tracking and leading moving targets rather than simply pointing at the target's current position. Set a repeatable dodge/lead benchmark when movement and projectile parameters are specified. See [ship and weapon attributes](ship-game-attributes.md).
+
+## Camera and fog of war
+
+- The shared display camera follows the crew ship and keeps it centered in the isometric view.
+- The crew ship has a configurable sight range measured as a radius in world coordinates. The surrounding area beyond this radius is obscured by fog of war, using a simple treatment such as clouds or darkness.
+- Set the initial sight radius and camera framing so a significant portion of the visible screen is obscured, making navigation and threat discovery meaningful.
+- Sight range can be upgraded. The role associated with this upgrade is open. The objective direction indicator remains useful even if the destination is outside sight range.
+- Exact fog appearance, boundary softness, whether previously visited terrain remains partially visible, and visibility rules for individual object footprints remain open.
+
+## Optional pickups
+
+Place optional collectibles along the course. Some can be collected by sailing through them; defeated enemies may drop collectibles that can also be collected by sailing through them. Collectibles influence the upgrade phase at the end of the encounter. They are not required to reach the goal. Their types, reward effects, spawn frequency, and collection radii remain open.
+
+## Open decisions
+
+- Corridor dimensions, initial route layout, placement method, cliff contact response, obstacle collision damage and bounce equations.
+- Mine rules, enemy attack and spawn details, projectile and steering parameters, and interaction of damage with armor.
+- Sight radius, camera zoom/framing, fog presentation, and sight-upgrade ownership.
+- Pickup reward model, goal-circle radius and precise arrival geometry, run consequences of failure, and what carries over between encounters.
+
+## Acceptance checks
+
+- From the start, show an intelligible direction toward the goal. Navigate a route through the bounded corridor; verify ships cannot cross its cliff walls and hitting an island or reef damages the ship and bounces it away.
+- Verify visible hazards and different enemy types are distinguishable when within sight. Verify the explosive attacker approaches to ram, the cannon attacker pursues into firing range and fires subject to its weapon limit, and the configured chasers do not spawn before the delay but spawn at the original starting location when it elapses.
+- Verify both crew and enemy default cannon projectiles satisfy the agreed dodge/lead benchmark once specified.
+- Move the crew ship and confirm the camera follows it, sight range remains centered on it, and increasing sight radius reveals a larger area without changing the objective.
+- Sail through a placed collectible and an enemy-dropped collectible. Verify each affects the upgrade phase according to the eventual reward rules; skipping them does not prevent victory.
+- Reach the goal alive and verify the encounter ends successfully and enters the upgrade phase. A destroyed crew ship cannot win by reaching the circle.
+- Verify that a representative course at the eventual baseline parameters meets the approximate five-minute pacing target.
+
+These are high-level scenario checks; specify material mechanics and parameters before implementing their detailed behavior.

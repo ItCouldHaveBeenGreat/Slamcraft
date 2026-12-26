@@ -15,7 +15,7 @@ An unnamed cooperative naval roguelite for one to five human players. The crew c
 ## Encounters and progression
 
 - A run consists of successive encounters with defined objectives. A typical encounter lasts around five minutes; this is a pacing target, not a hard deadline.
-- The initial encounter objective is to navigate the ship to a specified destination while keeping it alive. The encounter model should accommodate other objective types later, such as defeating enemy ships.
+- The initial encounter, [Chase](ship-game-chase.md), requires navigating a hazardous corridor to a marked destination while keeping the ship alive. The encounter model should accommodate other objective types later, such as defeating enemy ships.
 - After an encounter, resolve its outcome and enter a reward and upgrade phase before starting the next encounter.
 - Players individually select available upgrades. The ship and its role-specific capabilities are upgradable; upgrades are associated with specific roles and carry forward within the run. Exact effects, reward quantities, availability and selection rules remain open. No minimum reward count is established.
 
