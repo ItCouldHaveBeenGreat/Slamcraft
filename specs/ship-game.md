@@ -21,7 +21,7 @@ An unnamed cooperative naval roguelite for one to five human players. The crew c
 
 ## Visual direction
 
-Use a cute, minimalist, voxel-inspired sailing ship (such as a small galleon) in an isometric view. Start with a simple hull, masts and sails and a limited palette of roughly four or five colors. All ships belong to an Age of Sail setting: wooden hulls, sails, masts and spars, with no modern motorboats. Enemy vessels should read as variations on the same simple sailing-ship design. Actual voxels, elaborate models, detailed textures and realistic water are not required. The display should make gameplay state legible, with a simple prototype preferred over visual polish.
+Use a cute, minimalist, voxel-inspired sailing ship (such as a small galleon) in an isometric view. Start with a simple hull, masts and sails and a limited palette of roughly four or five colors. All ships belong to an Age of Sail setting: wooden hulls, sails, masts and spars, with no modern motorboats. Enemy vessels should read as variations on the same simple sailing-ship design. The player ship is larger than ordinary enemy ships; deliberately oversized boss-type vessels are exceptions. See [visual direction and water effects](ship-game-visuals.md). Actual voxels, elaborate models, detailed textures and realistic water are not required. The display should make gameplay state legible, with a simple prototype preferred over visual polish.
 
 ## Open decisions
 
