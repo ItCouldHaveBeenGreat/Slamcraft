@@ -37,7 +37,7 @@ Enemy cannon projectiles and crew mortar shells should be slow enough that a mov
 
 ## Optional pickups
 
-Place optional collectibles along the course. Some can be collected by sailing through them; defeated enemies may drop collectibles that can also be collected by sailing through them. Collectibles influence the upgrade phase at the end of the encounter. They are not required to reach the goal. Each optional reward should present an understandable challenge or tradeoff: for example, defeat a reward-bearing enemy, navigate a mine-surrounded pickup, or enter and backtrack from a dead-end detour. Avoid placing rewards without an associated challenge. Their types, reward effects, spawn frequency, and collection radii remain open.
+Place optional collectibles along the course. Some can be collected by sailing through them; defeated enemies may drop collectibles that can also be collected by sailing through them. Each collectible grants an extra roll in the [upgrade draft](ship-game-upgrades.md) at the end of the encounter. They are not required to reach the goal. Each optional reward should present an understandable challenge or tradeoff: for example, defeat a reward-bearing enemy, navigate a mine-surrounded pickup, or enter and backtrack from a dead-end detour. Avoid placing rewards without an associated challenge. Their types, roll allocation, spawn frequency, and collection radii remain open.
 
 ## Open decisions
 

@@ -17,7 +17,7 @@ An unnamed cooperative naval roguelite for one to five human players. The crew c
 - A run consists of successive encounters with defined objectives. Players retain their roles between encounters in the initial version. A typical encounter lasts around five minutes; this is a pacing target, not a hard deadline.
 - The initial encounter, [Chase](ship-game-chase.md), requires navigating a hazardous corridor to a marked destination while keeping the ship alive. The next encounter concept is [Battle](ship-game-battle.md): defeat a boss, then sail alive to the goal created at its death location.
 - After an encounter, resolve its outcome and enter a reward and upgrade phase before starting the next encounter.
-- Players individually select available upgrades. The ship and its role-specific capabilities are upgradable; upgrades are associated with specific roles and carry forward within the run. Exact effects, reward quantities, availability and selection rules remain open. No minimum reward count is established.
+- Players individually select available upgrades. The ship and its role-specific capabilities are upgradable; upgrades are associated with specific roles and carry forward within the run. A successful encounter grants one roll by default, with an additional roll per collected optional pickup. Each roll presents three random role-specific upgrade options, from which the player chooses one. See [rewards and upgrades](ship-game-upgrades.md) for rules and proposed starter decks; allocation and detailed tuning remain open.
 
 ## Visual direction
 
