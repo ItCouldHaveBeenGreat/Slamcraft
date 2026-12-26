@@ -1,4 +1,4 @@
-import { createEncounter, defaults, map, battleMap, shotParameters, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
+import { createEncounter, defaults, courseFor, direction, shotParameters, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
 
 import {makeSeat,draw,apply,runConfig} from './upgrades.mjs';
 
@@ -8,8 +8,8 @@ const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
 const safeName=v=>typeof v==='string'?v.trim().slice(0,24):'';
-export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random,debriefMs=8000}={}) {
-  const factory=encounterFactory??((mode,config)=>createEncounter(config,mode==='battle'?battleMap:map));
+export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random,debriefMs=8000,itineraries={chase:['chase','minefield','battle'],battle:['battle','chase','minefield'],minefield:['minefield','chase','battle']}}={}) {
+  const factory=encounterFactory??((mode,config)=>createEncounter(config,courseFor(mode)));
   const rooms=new Map(), sessions=new Map();
   const validCrew=r=>r.players.length>0&&r.players.some(p=>p.role==='helm'&&p.link)&&
     r.players.every(p=>p.role&&p.ready&&p.link);
@@ -21,11 +21,11 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(now-r.created>roomLifetimeMs || (now-r.created>60000 && ![r.display,...r.players].some(p=>p.link) && now-r.lastActive>60000)) destroy(r);
   }}
   function create(origin,encounter='chase') {
-    if(!['chase','battle'].includes(encounter))throw new RoomError(400,'Unknown encounter.');
+    if(!Object.hasOwn(itineraries,encounter))throw new RoomError(400,'Unknown encounter.');
     prune();if(rooms.size>=maxRooms) throw new RoomError(429,'Room capacity reached.');
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
-    const itinerary=encounter==='battle'?['battle','chase']:['chase','battle'];
+    const itinerary=[...itineraries[encounter]];
     const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],round:1,seats:null,drafts:null,rollSerial:0,reports:[]};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
@@ -115,30 +115,56 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const visible=c=>Math.hypot(c.x-ship.x,c.z-ship.z)<=ship.sight+(c.r??0);
     if(!target||!visible(target))return null;
     let reserved=0;
-    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.targetId===target.id)reserved+=damage(weaponProfile(weaponType(room,other),g.config,other.id).shotDamage,target.attrs.armor);
+    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.kind!=='mine'&&other.pending?.targetId===target.id)reserved+=damage(weaponProfile(weaponType(room,other),g.config,other.id).shotDamage,target.attrs.armor);
     for(const shot of g.shots)if(shot.botTargetId===target.id)reserved+=damage(shot.damage,target.attrs.armor);
     if(reserved>=target.hp)return null;
     const aim=leadMortar(ship,target,g.config,bot.id,weaponType(room,bot));
     if(!aim||aim.x<g.course.left||aim.x>g.course.right||aim.z<g.course.end||aim.z>g.course.start)return null;
     return aim;
   }
+  // Identify the connected blast cluster at the actual predicted landing point.
+  function mineAim(room,bot,target){
+    const g=room.game,ship=g.ship,w=weaponProfile(weaponType(room,bot),g.config,bot.id);
+    if(!g.course.clearMines||!target||!w.blastRadius)return null;
+    const dx=target.x-ship.x,dz=target.z-ship.z,d=direction(ship.heading);
+    const forward=dx*d.x+dz*d.z,lateral=Math.abs(dx*d.z-dz*d.x);
+    if(forward<=0||lateral>2.5||Math.hypot(dx,dz)>ship.sight+target.r)return null;
+    const aim=leadMortar(ship,{...target,heading:0,speed:0},g.config,bot.id,weaponType(room,bot));
+    if(!aim)return null;
+    const cluster=g.mines.filter(m=>Math.hypot(m.x-aim.x,m.z-aim.z)<=w.blastRadius+m.r);
+    if(!cluster.includes(target))return null;
+    const included=new Set(cluster);
+    for(let i=0;i<cluster.length;i++)for(const m of g.mines){
+      if(!included.has(m)&&Math.hypot(m.x-cluster[i].x,m.z-cluster[i].z)<=g.config.mineChainRadius){included.add(m);cluster.push(m);}
+    }
+    // Account for remaining reaction time and worst-case travel toward a blast.
+    const reaction=bot.pending?.kind==='mine'?Math.max(0,bot.pending.fireAt-g.time):bot.reaction;
+    const t=aim.time+reaction,accel=g.config.acceleration,cap=g.config.maxSpeed,up=Math.min(t,Math.max(0,(cap-ship.speed)/accel));
+    const travel=ship.speed*up+.5*accel*up*up+cap*(t-up);
+    const margin=g.config.mineBlastRadius+g.config.radius+.35+travel;
+    if(cluster.some(m=>Math.hypot(m.x-ship.x,m.z-ship.z)<=margin))return null;
+    const reserved=new Set([...room.gunnerBots.filter(b=>b!==bot).flatMap(b=>b.pending?.mineIds??[]),...g.shots.flatMap(s=>s.botMineIds??[])]);
+    if(cluster.some(m=>reserved.has(m.id)))return null;
+    return {...aim,mineIds:cluster.map(m=>m.id)};
+  }
   function updateBots(room,now){
     const g=room.game;
     for(const bot of room.gunnerBots){
       if(g.weaponStatus(bot.id,weaponType(room,bot)).remaining>0)continue;
-      let target=g.enemies.find(e=>e.id===bot.pending?.targetId),aim=botAim(room,bot,target);
+      let kind=bot.pending?.kind??'enemy',target=(kind==='mine'?g.mines:g.enemies).find(e=>e.id===bot.pending?.targetId),aim=kind==='mine'?mineAim(room,bot,target):botAim(room,bot,target);
       if(!aim){
         if(bot.pending)gunnerCommand(room,bot,{type:'cancel'},now);
         bot.pending=null;
         // Deterministic nearest viable target. Reserve a pending shot as soon as aiming begins.
         const candidates=[...g.enemies].sort((a,b)=>Math.hypot(a.x-g.ship.x,a.z-g.ship.z)-Math.hypot(b.x-g.ship.x,b.z-g.ship.z)||a.id-b.id);
-        for(const e of candidates){aim=botAim(room,bot,e);if(aim){target=e;break;}}
+        kind='enemy';for(const e of candidates){aim=botAim(room,bot,e);if(aim){target=e;break;}}
+        if(!aim&&g.course.clearMines){kind='mine';for(const m of [...g.mines].sort((a,b)=>Math.hypot(a.x-g.ship.x,a.z-g.ship.z)-Math.hypot(b.x-g.ship.x,b.z-g.ship.z))){aim=mineAim(room,bot,m);if(aim){target=m;break;}}}
         if(!aim)continue;
-        bot.pending={targetId:target.id,fireAt:g.time+bot.reaction};
+        bot.pending={kind,targetId:target.id,fireAt:g.time+bot.reaction,mineIds:aim.mineIds};
       }
       gunnerCommand(room,bot,{type:'aim',...aim},now);
       if(g.time+1e-8>=bot.pending.fireAt){
-        if(gunnerCommand(room,bot,{type:'fire',...aim},now))g.shots.at(-1).botTargetId=target.id;
+        if(gunnerCommand(room,bot,{type:'fire',...aim},now)){const shot=g.shots.at(-1);if(kind==='mine')shot.botMineIds=aim.mineIds;else shot.botTargetId=target.id;}
         bot.pending=null;
       }
     }

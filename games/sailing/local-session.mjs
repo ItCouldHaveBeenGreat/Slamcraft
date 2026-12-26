@@ -1,7 +1,8 @@
 import { createRoomCore } from './room-core.mjs';
-import { createEncounter, defaults, battleMap, map as normalMap } from './model.mjs';
+import { createEncounter, defaults, battleMap, minefieldMap, courseFor } from './model.mjs';
 
 export const scenarios=Object.freeze([
+  Object.freeze({id:'dev-minefield',name:'Helm — Minefield',title:'Minefield',role:'helm',description:'Navigate seven mine barriers or let mortar bots make a safe passage.'}),
   Object.freeze({id:'dev-voyage',name:'Voyage transitions',title:'Voyage test',role:'helm',description:'Preview the intro, captain’s log, draft and final victory in two short test encounters.'}),
   Object.freeze({id:'dev-upgrades',name:'Helm — upgrade draft',title:'Upgrade draft',role:'helm',description:'Collect two tokens and immediately draft three upgrades; continue into Battle.'}),
   Object.freeze({id:'dev-upgrades-gunner',name:'Gunner — upgrade draft',title:'Gunner upgrade draft',role:'gunner-1',description:'Draft three upgrades, then try the upgraded weapon in Battle.'}),
@@ -42,7 +43,7 @@ const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mor
   stationary(0,0,-14),stationary(1,2.7,-14),stationary(2,-2.7,-14),
 ]});
 const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-19,r:3,kind:'rock'}],towers:[{id:0,reefId:0,bearing:180}]});
-const scenarioCourses={'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
+const scenarioCourses={'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
@@ -51,14 +52,14 @@ class LocalRoomError extends Error {
 // the same player commands via an in-process link rather than a network socket.
 export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=>{},onError=()=>{}}={}) {
   const scenario=scenarios.find(s=>s.id===mode);
-  if(!['solo','solo-battle'].includes(mode)&&!scenario)throw Error('Unknown local scenario.');
+  if(!['solo','solo-battle','solo-minefield'].includes(mode)&&!scenario)throw Error('Unknown local scenario.');
   let nextId=0,displayState,playerState,closed=false;
   const service=createRoomCore({
     clock,secret:()=>String(++nextId),makeInvite:()=>({}),RoomError:LocalRoomError,maxRooms:1,roomLifetimeMs:Infinity,
     countdownMs:mode==='dev-voyage'?2000:scenario?0:5000,
-    ...(mode==='dev-voyage'?{progression:true,debriefMs:3500,encounterFactory:(mode,config)=>createEncounter(config,{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0}]})}:scenario?.id.startsWith('dev-upgrades')?{progression:true,debriefMs:0,encounterFactory:(mode,config,round)=>createEncounter(config,round===1?{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:mode==='battle'?battleMap:normalMap)}:scenario?{encounterFactory:()=>createEncounter(defaults,scenarioCourses[scenario.id])}:{}),
+    ...(mode==='dev-voyage'?{progression:true,itineraries:{chase:['chase','battle']},debriefMs:3500,encounterFactory:(mode,config)=>createEncounter(config,{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0}]})}:scenario?.id.startsWith('dev-upgrades')?{progression:true,itineraries:{chase:['chase','battle']},debriefMs:0,encounterFactory:(mode,config,round)=>createEncounter(config,round===1?{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:courseFor(mode))}:scenario?{encounterFactory:()=>createEncounter(mode==='dev-minefield'?{...defaults,sight:14}:defaults,scenarioCourses[scenario.id])}:{}),
   });
-  const room=service.create(undefined,mode==='solo-battle'||mode==='dev-battle'?'battle':'chase');
+  const room=service.create(undefined,mode==='solo-battle'||mode==='dev-battle'?'battle':mode==='solo-minefield'||mode==='dev-minefield'?'minefield':'chase');
   const open=(member,receive)=>service.connect(member.key,{
     send:message=>{if(message.type==='state')receive(structuredClone(message));else if(message.type==='error')onError(message.message);},
     close(){},

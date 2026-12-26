@@ -51,7 +51,7 @@ test('private rolls are stable, replay rejected, bots auto-draft and next round 
     if(pstate.draft.remaining)p.receive({type:'upgrade',rollId:pstate.draft.rollId,cardId:pstate.draft.options[0].id});
     core.tick();
   }
-  assert.equal(display.phase,'next');core.tick();assert.equal(display.phase,'playing');assert.equal(display.round,2);assert.equal(display.encounter,'battle');
+  assert.equal(display.phase,'next');core.tick();assert.equal(display.phase,'playing');assert.equal(display.round,2);assert.equal(display.encounter,'minefield');
   assert.ok(Math.abs(g.config.maxSpeed-defaults.maxSpeed*1.2**3)<1e-8);assert.equal(pstate.weapon.type,'rapid');assert.equal(display.collected,0);assert.equal(display.pickups.length,0);
 });
 test('static upgrade fixture exposes three selectable rolls in local state',()=>{

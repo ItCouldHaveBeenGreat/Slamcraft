@@ -64,6 +64,22 @@ export const map = Object.freeze({
   enemies:[...[[-8,-48],[-7,-111],[-9,-202],[-7,-299]].map(([x,z],id)=>({id,x,z,type:'explosive',heading:180})),
     ...[[-8,-83],[-9,-172],[-8,-270]].map(([x,z],id)=>({id:id+4,x,z,type:'cannon',heading:180}))],
 });
+// The row positions and openings are hand-authored; expansion merely assigns mine IDs.
+export const minefieldRows=Object.freeze([
+  {z:-38,side:1},{z:-84,side:-1},{z:-130,side:1},{z:-176,side:-1},
+  {z:-222,side:1},{z:-268,side:-1},{z:-314,side:1},
+]);
+const mineString=[-17,-14.4,-11.8,-8.75,-6.15,-3.55,-.5,2.1,4.7];
+export const minefieldMap=Object.freeze({
+  encounter:'minefield',gunnerBots:true,clearMines:true,pursuit:{firstAt:30,interval:20,tripleAt:70},
+  left:-18,right:18,start:4,end:-360,goal:{x:0,z:-350,r:3},mineRows:minefieldRows,
+  mines:minefieldRows.flatMap(({z,side},row)=>mineString.map((x,i)=>({id:row*mineString.length+i,x:x*side,z}))),
+  reefs:[[-9,-61,2.2],[8,-108,2.4],[-8,-196,2.4],[8,-289,2.6]].map(([x,z,r],id)=>({id,x,z,r,kind:['palm','coral','rock'][id%3]})),
+  pickups:[{id:0,x:-11,z:-43,r:.7},{id:1,x:11,z:-181,r:.7},{id:2,x:11,z:-273,r:.7}],
+  enemies:[{id:0,type:'cannon',x:-9,z:-65,heading:180},{id:1,type:'explosive',x:10,z:-151,heading:180},
+    {id:2,type:'cannon',x:10,z:-240,heading:180},{id:3,type:'explosive',x:-10,z:-335,heading:180}],
+});
+export const courseFor=mode=>mode==='battle'?battleMap:mode==='minefield'?minefieldMap:map;
 export const battleMap=Object.freeze({
   encounter:'battle',bossId:0,goalRadius:3,gunnerBots:true,
   left:-30,right:30,start:35,end:-35,goal:null,reefs:[],mines:[],
@@ -142,7 +158,7 @@ export function blastDamage(distance,hullRadius,radius,maxDamage,armor=0) {
   return damage(maxDamage*clamp(1-edgeDistance/radius,0,1),armor);
 }
 // Local clearance steering uses the same throttle and turn axes as a human helm.
-export function pursuitInput(enemy,ship,course,attributes=explosiveDefaults,desiredHeading){
+export function pursuitInput(enemy,ship,course,attributes=explosiveDefaults,desiredHeading,mines=course.mines??[]){
   const dx=ship.x-enemy.x,dz=ship.z-enemy.z;
   const desired=desiredHeading??normalize(Math.atan2(dx,-dz)*180/Math.PI);
   const radius=attributes.radius,look=Math.max(2.8,enemy.speed**2/(2*attributes.activeBrake)+1.5);
@@ -150,8 +166,8 @@ export function pursuitInput(enemy,ship,course,attributes=explosiveDefaults,desi
     const d=direction(heading),x=d.x*distance,z=d.z*distance;
     if(enemy.x+x<course.left+radius||enemy.x+x>course.right-radius||
        enemy.z+z<course.end+radius||enemy.z+z>course.start-radius)return false;
-    return course.reefs.every(c=>{
-      const r=c.r+radius+.25,px=enemy.x-c.x,pz=enemy.z-c.z;
+    return [...course.reefs,...mines].every(c=>{
+      const r=(c.r??defaults.mineRadius)+radius+.25,px=enemy.x-c.x,pz=enemy.z-c.z;
       // Permit movement away from an obstacle whose clearance margin already overlaps.
       if(px*px+pz*pz<=r*r&&px*x+pz*z>=0)return true;
       return segmentCircleEntry(enemy.x,enemy.z,x,z,{...c,r})===null;
@@ -161,6 +177,26 @@ export function pursuitInput(enemy,ship,course,attributes=explosiveDefaults,desi
   const target=bearing??normalize(enemy.heading+100),error=((target-enemy.heading+540)%360)-180;
   const forwardClear=clear(enemy.heading,Math.max(1.0,enemy.speed**2/(2*attributes.activeBrake)+.4));
   return {x:clamp(error/12,-1,1),y:bearing===undefined||!forwardClear||Math.abs(error)>60?-1:Math.abs(error)>30 ? .55 : 1};
+}
+// A Minefield barrier is a known transverse row. Pick a live clearance interval,
+ // including any opening already made by the crew, without global pathfinding.
+export function mineGapWaypoint(enemy,target,course,mines,radius){
+  const dz=target.z-enemy.z,sign=Math.sign(dz);if(!sign)return null;
+  const row=(course.mineRows??[]).filter(r=>(r.z-enemy.z)*sign>=0&&(target.z-r.z)*sign>=0&&Math.abs(r.z-enemy.z)<=26)
+    .sort((a,b)=>Math.abs(a.z-enemy.z)-Math.abs(b.z-enemy.z))[0];
+  if(!row)return null;
+  const live=mines.filter(m=>m.z===row.z).sort((a,b)=>a.x-b.x);
+  if(!live.length)return null;
+  const pad=radius+.4,lo=course.left+pad,hi=course.right-pad;
+  const gaps=[];let edge=lo;
+  for(const m of live){const left=m.x-(m.r??defaults.mineRadius)-pad,right=m.x+(m.r??defaults.mineRadius)+pad;if(left-edge>.5)gaps.push([edge,Math.min(left,hi)]);edge=Math.max(edge,right);}
+  if(hi-edge>.5)gaps.push([edge,hi]);
+  const crossing=enemy.x+(target.x-enemy.x)*(row.z-enemy.z)/dz;
+  if(gaps.some(([a,b])=>crossing>=a+.2&&crossing<=b-.2))return null;
+  const choices=gaps.map(([a,b])=>({a,b,x:clamp(crossing,a+.3,b-.3)})).sort((a,b)=>Math.abs(a.x-enemy.x)+Math.abs(a.x-target.x)-Math.abs(b.x-enemy.x)-Math.abs(b.x-target.x));
+  if(!choices.length)return null;
+  const gap=choices[0];
+  return {x:gap.x,z:Math.abs(enemy.x-gap.x)<.7?row.z+sign*4:row.z-sign*4};
 }
 // Chasers sprint down a clear approach lane far outside ordinary sight, then
 // transition to the regular combat movement limits before reaching the crew.
@@ -321,11 +357,15 @@ export function createEncounter(config=defaults,course=map) {
   }
   function chaseMovement(e){
     if(e.type!=='chaser')return e.attrs;
+    if(course.mineRows?.some(row=>Math.abs(row.z-e.z)<19&&mines.some(m=>m.z===row.z)))return e.attrs;
     const lane=course.chaserLanes?.[e.lane];
     return chaserMovementAttributes(e.attrs,Math.hypot(e.x-ship.x,e.z-ship.z),Number.isFinite(lane)?e.x-lane:undefined);
   }
   function enemyInput(e,movement=e.attrs){
-    if(e.type!=='cannon'&&e.type!=='chaser'&&e.type!=='boss')return pursuitInput(e,ship,course,e.attrs);
+    const steer=(target,a=movement,heading)=>pursuitInput(e,target,course,a,heading,mines);
+    const gap=mineGapWaypoint(e,ship,course,mines,e.r);
+    if(gap)return steer(gap);
+    if(e.type!=='cannon'&&e.type!=='chaser'&&e.type!=='boss')return steer(ship,e.attrs);
     const distance=Math.hypot(e.x-ship.x,e.z-ship.z),a=movement;
     if(distance>a.resumeDistance)e.circling=false;
     else if(distance<=a.fireDistance)e.circling=true;
@@ -334,19 +374,19 @@ export function createEncounter(config=defaults,course=map) {
       if(e.type==='chaser'&&Number.isFinite(lane)&&distance>20&&Math.abs(ship.z-e.z)>18){
         // Separate approach lanes bypass Chase's center hazards without teleporting.
         const dz=Math.sign(ship.z-e.z)*(Math.abs(lane-e.x)>1?4:12);
-        return pursuitInput(e,{x:lane,z:e.z+dz},course,a);
+        return steer({x:lane,z:e.z+dz},a);
       }
       if(e.type==='chaser'){
         const side=direction(ship.heading+90),offset=(e.lane===0||e.lane===2?-1:e.lane===1||e.lane===3?1:e.id%2===0?-1:1)*1.8;
-        return pursuitInput(e,{x:ship.x+side.x*offset,z:ship.z+side.z*offset},course,a);
+        return steer({x:ship.x+side.x*offset,z:ship.z+side.z*offset},a);
       }
-      return pursuitInput(e,ship,course,a);
+      return steer(ship,a);
     }
     // Tangent at the desired radius, angle inward when too far and outward when too close.
     const bearing=Math.atan2(ship.x-e.x,e.z-ship.z)*180/Math.PI;
     const tangent=clamp(90-(distance-a.standOff)*14,30,150);
     const desired=normalize(bearing+(e.id%2===0?1:-1)*tangent);
-    return pursuitInput(e,ship,course,a,desired);
+    return steer(ship,a,desired);
   }
   function surfaceShot(e,x,z,offset){
     const a=e.attrs;

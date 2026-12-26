@@ -24,17 +24,17 @@ function reset(){release(false);stopped=true;clearTimeout(retry);ws?.close();ses
 function localMenu(){release(false);localSession?.close();clearInterval(localTimer);sessionStorage.removeItem(storageKey);history.replaceState(null,'',location.pathname+location.search);location.reload();}
 function startLocal(mode){
   const scenario=scenarios.find(s=>s.id===mode);
-  if(!['solo','solo-battle'].includes(mode)&&(!scenario||hosted))return;
+  if(!['solo','solo-battle','solo-minefield'].includes(mode)&&(!scenario||hosted))return;
   localMode=mode;document.body.dataset.local=mode;
   history.replaceState(null,'','#'+mode);
   show('start',false);show('dev-picker',false);show('local-actions',true);show('scenario-reset',!!scenario);
   $('connection').textContent='Local session · no server';
-  $('encounter-title').textContent=scenario?.title??(mode==='solo-battle'?'Battle':'Chase');
+  $('encounter-title').textContent=scenario?.title??encounterName(mode==='solo-battle'?'battle':mode==='solo-minefield'?'minefield':'chase');
   localSession=createLocalSession({mode,onState:s=>{state=s;render();},onError:error});
   let tick=0;localSession.tick(0);
   localTimer=setInterval(()=>localSession.tick(1/30,++tick%2===0),1000/30);
 }
-$('solo').onclick=()=>startLocal($('encounter-select').value==='battle'?'solo-battle':'solo');
+$('solo').onclick=()=>startLocal($('encounter-select').value==='chase'?'solo':'solo-'+$('encounter-select').value);
 $('dev').onclick=()=>{show('start',false);show('dev-picker',true);};
 $('dev-back').onclick=()=>{show('dev-picker',false);show('start',true);};
 $('local-menu').onclick=localMenu;
@@ -80,7 +80,7 @@ function cards(players){
 }
 function health(element,ship){const pct=clamp(ship.hp/ship.maxHp*100,0,100);element.style.width=pct+'%';element.style.background=pct>65?'#78d791':pct>25?'#ffcc65':'#ed6667';element.setAttribute('aria-valuenow',String(Math.round(pct)));element.setAttribute('aria-valuetext',Math.ceil(ship.hp)+' of '+ship.maxHp+' hull HP');}
 function duration(seconds){const n=Math.floor(seconds??0);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
-const encounterName=mode=>mode==='battle'?'Battle':'Chase';
+const encounterName=mode=>mode==='battle'?'Battle':mode==='minefield'?'Minefield':'Chase';
 const accuracy=r=>r.hits+r.misses?Math.round(100*r.hits/(r.hits+r.misses))+'%':'—';
 function textRow(label,copy,color){
   const row=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('span');
@@ -112,7 +112,7 @@ function render(){
     const next=s.phase==='next',mode=next?s.nextEncounter:s.encounter;
     $('intro-round').textContent='Round '+((s.round??1)+(next?1:0))+(s.roundTotal?' of '+s.roundTotal:'');
     $('intro-title').textContent=encounterName(mode);
-    $('intro-objective').textContent=mode==='battle'?'Defeat the boss, then sail to its wreck.':'Navigate the hazards and reach the destination alive.';
+    $('intro-objective').textContent=mode==='battle'?'Defeat the boss, then sail to its wreck.':mode==='minefield'?'Shoot through the mine strings or sail around them. Reach the destination alive.':'Navigate the hazards and reach the destination alive.';
     $('intro-countdown').textContent=Math.ceil(s.remaining/1000);
     const waiting=next&&!s.players.some(p=>p.role==='helm'&&p.connected);
     $('intro-caption').textContent=waiting?'Waiting for the helmsperson':'Prepare to set sail';
@@ -138,7 +138,7 @@ function render(){
   if(s.round!==lastRound){lastRound=s.round;release(false);lastDraft='';}
 
   if(lobby){
-    roster(s);$('lobby-encounter').textContent=s.encounter==='battle'?'Battle · Defeat the boss':'Chase · Reach the destination';show('invite',display);show('player-lobby',!display);show('role-choice',!local);
+    roster(s);$('lobby-encounter').textContent=encounterName(s.encounter)+(s.encounter==='battle'?' · Defeat the boss':' · Reach the destination');show('invite',display);show('player-lobby',!display);show('role-choice',!local);
     $('lobby-status').textContent=s.phase==='countdown'?'Starting in '+Math.ceil(s.remaining/1000)+'…':local?'You steer; the other seats are bots. Ready when you are.':'Choose roles. All human players must be ready.';
     if(display){if($('qr').getAttribute('src')!==session.qr)$('qr').src=session.qr;$('link').value=session.url;}
     else if(me){
@@ -154,7 +154,7 @@ function render(){
     if(s.pursuit)$('pursuit-countdown').textContent=Math.ceil(Math.max(0,s.pursuit.remaining-1e-8));
     show('crew-cards',!local);if(!local)cards(s.players);
     health($('hp'),s.ship);$('health-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp;
-    if(!local||s.round)$('encounter-title').textContent=(s.encounter==='battle'?'Battle':'Chase')+(s.round?' · Round '+s.round:'');
+    if(!local||s.round)$('encounter-title').textContent=encounterName(s.encounter)+(s.round?' · Round '+s.round:'');
     show('treasure-count',!!s.round);$('treasure-count').textContent='Treasure: '+s.collected;
     show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const dx=t.x-s.ship.x,dz=t.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;return '◆ '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+' '+Math.round(Math.hypot(dx,dz))+' m';}).join(' · ');
     show('goal',!!s.goal||s.objective==='defeat-boss');
@@ -205,7 +205,7 @@ function render(){
   }
   if(finished||s.phase==='paused'){
     $('result-title').textContent=s.phase==='won'?'Destination reached':s.phase==='failed'?'Ship lost':'Paused';
-    $('result-copy').textContent=s.phase==='paused'?'Waiting for the helmsperson to reconnect.':s.phase==='won'?(s.encounter==='battle'?'Battle completed.':'Chase completed.'):'The crew ship has sunk.';
+    $('result-copy').textContent=s.phase==='paused'?'Waiting for the helmsperson to reconnect.':s.phase==='won'?encounterName(s.encounter)+' completed.':'The crew ship has sunk.';
     $('result').querySelector('a').hidden=s.phase==='paused'||local;show('result-menu',local&&finished);
   }
   if(s.phase!=='playing'&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
@@ -273,7 +273,7 @@ function renew(){
 }
 bindPointer($('helm'),'helm',updateHelm);bindPointer($('torpedo-steer'),'torpedo',updateTorpedo);bindPointer($('aim-pad'),'gunner',updateAim);
 setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});window.addEventListener('pagehide',()=>release(false));
-if(['solo','solo-battle'].includes(fragment)||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
+if(['solo','solo-battle','solo-minefield'].includes(fragment)||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
 else if(hosted&&session)connect();
 else if(hosted&&invite){show('mode-options',false);show('join-form',true);}
 else {

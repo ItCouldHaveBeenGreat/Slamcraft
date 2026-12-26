@@ -33,17 +33,20 @@ function harness(start='chase',fail=false){
   const connect=()=>core.connect(helm.key,{send:s=>player=structuredClone(s),close(){}});
   let h=connect();return {get display(){return display;},get player(){return player;},get g(){return g;},created,send:p=>h.receive(p),step(ms=0,dt=1/30){now+=ms;core.tick(dt);},disconnect(){h.disconnect();},reconnect(){h=connect();}};
 }
-for(const start of ['chase','battle'])test('fixed two-encounter itinerary, debrief, draft and permanent victory: '+start,()=>{
-  const h=harness(start);h.send({type:'ready',ready:true});h.step();assert.equal(h.display.phase,'countdown');assert.equal(h.display.roundTotal,2);
+for(const start of ['chase','battle','minefield'])test('fixed three-encounter itinerary, debrief, draft and permanent victory: '+start,()=>{
+  const h=harness(start);h.send({type:'ready',ready:true});h.step();assert.equal(h.display.phase,'countdown');assert.equal(h.display.roundTotal,3);
   h.send({type:'ready',ready:false});h.step(500);assert.equal(h.display.phase,'lobby');assert.equal(h.created.length,0);
   h.send({type:'ready',ready:true});h.step();h.send({type:'helm',x:0,y:1});h.step(1000);assert.equal(h.display.phase,'playing');assert.equal(h.g.ship.speed,0);
   h.step();assert.equal(h.display.phase,'debrief');assert.equal(h.display.reward.total,2);assert.equal(h.display.voyage.roundsCleared,1);const report=h.display.report;
   h.disconnect();h.step(1000);h.reconnect();h.step(500);assert.deepEqual(h.player.report,report);assert.equal(h.player.remaining,500);assert.equal(h.g.time,report.elapsed);
   h.step(500);assert.equal(h.display.phase,'upgrading');assert.equal(h.player.draft.remaining,2);
   for(let i=0;i<2;i++){h.send({type:'upgrade',rollId:h.player.draft.rollId,cardId:h.player.draft.options[0].id});h.step();}
-  assert.equal(h.display.phase,'next');const other=start==='chase'?'battle':'chase';assert.equal(h.display.nextEncounter,other);
+  assert.equal(h.display.phase,'next');const expected=start==='chase'?['chase','minefield','battle']:start==='battle'?['battle','chase','minefield']:['minefield','chase','battle'];const other=expected[1];assert.equal(h.display.nextEncounter,other);
   h.step(1000);assert.equal(h.display.phase,'playing');assert.equal(h.display.round,2);assert.equal(h.g.report().treasure,0);
-  h.step();assert.equal(h.display.phase,'victory');assert.equal(h.display.voyage.roundsCleared,2);assert.equal(h.display.voyage.treasure,2);assert.equal(h.display.reward,undefined);assert.deepEqual(h.created,[start,other]);
+  h.step();assert.equal(h.display.phase,'debrief');h.step(2000);assert.equal(h.display.phase,'upgrading');
+  for(let i=0;i<2;i++){h.send({type:'upgrade',rollId:h.player.draft.rollId,cardId:h.player.draft.options[0].id});h.step();}
+  assert.equal(h.display.phase,'next');assert.equal(h.display.nextEncounter,expected[2]);h.step(1000);h.step();
+  assert.equal(h.display.phase,'victory');assert.equal(h.display.voyage.roundsCleared,3);assert.equal(h.display.voyage.treasure,3);assert.equal(h.display.reward,undefined);assert.deepEqual(h.created,expected);
   const final=h.display.voyage;h.step(100000);assert.deepEqual(h.display.voyage,final);assert.equal(h.display.phase,'victory');
 });
 test('failed voyage freezes log without a draft',()=>{

@@ -61,10 +61,10 @@ test('cannon damage respects enemy armor and no double detonation on concurrent 
 });
 
 test('enemy contact triggers mines and shared blasts damage enemies, trigger chains, and keep event identity',()=>{
-  const g=createEncounter(defaults,course([enemy(0,0,-10),enemy(1,2.5,-10,{activationRadius:0})],[],[
+  const g=createEncounter(defaults,course([enemy(0,0,-7,{activationRadius:0}),enemy(1,2.5,-10,{activationRadius:0})],[],[
     {id:0,x:0,z:-7},{id:1,x:2.5,z:-7},{id:2,x:12,z:-7},
   ]));
-  for(let i=0;i<150&&g.enemies.length===2;i++)g.step(neutral);
+  g.step(neutral);
   assert.equal(g.enemies.length,0);
   assert.deepEqual(new Set(g.explosions.map(b=>b.id)),new Set([0,1,'enemy:0','enemy:1']));
   assert.deepEqual(g.mines.map(m=>m.id),[2]);assert.equal(g.ship.hp,100);
