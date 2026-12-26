@@ -10,6 +10,7 @@ Chase is the first encounter type in the [cooperative sailing game](ship-game.md
 - Design the fastest route to have the greatest concentration of hazards, with safer but longer alternatives. Avoid an unobstructed central shortcut that is both the fastest and safest choice. Exact routing and hazard density are tuning decisions.
 - Place small islands and reefs along the route so the helmsperson needs to steer around them. Contact with an island or reef damages the ship and causes it to bounce away from the obstacle rather than pass through.
 - Include recognizable sea mines, visually represented as simple spiked floating balls, as additional hazards. Crew weapons and ship contact detonate mines as specified in [sea mines and island variety](ship-game-mines.md).
+- Some islands have destroyable static [cannon towers](ship-game-island-defenses.md) with longer firing range than ships.
 - Show a clear indication of the destination direction even before the circle is visible. The goal circle itself is clearly identifiable when in view.
 
 ## Enemies and pursuit

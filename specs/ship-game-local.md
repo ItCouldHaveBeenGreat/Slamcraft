@@ -18,6 +18,7 @@
 - The explosive attacker scenario spawns a fresh attacker every 20 simulation seconds.
 - Fourth scenario: **Gunner — cannon attacker**, with stationary crew and an approaching cannon ship; a companion **Helm — cannon attacker** allows steering to dodge shots. Both use the real simulation and no destination or time limit. See [cannon attackers](ship-game-cannon-ships.md).
 - Fifth scenario: **Helm — chasers**, with a clear corridor and a two-ship wave delayed by five seconds for quick testing, gunner bots disabled. Sixth scenario: **Helm — gunner bots**, with nearby enemies in clear water and all three gunner bots active. Existing isolated scenarios keep bots disabled, even in unoccupied seats.
+- Additional isolated gunner scenarios: **Guided torpedo**, **Rapid-fire gun**, **Mortar**, and **Island tower** (mortar against a firing tower). Use the real weapon-specific controller and authoritative simulation. Gunner bots remain off in these tests.
 - Offer Reset scenario (same starting state, clears projectiles, aim and cooldown) and return to the Sailing menu. Keep the picker extensible with additional scenarios and roles; exact future fixture controls are open.
 
 ## Acceptance checks
