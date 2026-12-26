@@ -129,6 +129,38 @@ function makeMine(r){
   }
   return g;
 }
+// Face outlined tracer strips toward the fixed isometric camera. Actual mesh
+// widths are portable; WebGL lineWidth is often limited to one screen pixel.
+const tracerNormal=new THREE.Vector3(0,30,24).normalize();
+function makeOutlinedTracer(color,count){
+  const group=new THREE.Group();
+  for(const [i,c] of [0x20272b,color||0xffffff].entries()){
+    const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
+      new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,transparent:true,opacity:i?.94:.92,depthWrite:false}),count);
+    mesh.frustumCulled=false;mesh.count=0;mesh.renderOrder=1+i;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);
+  }
+  return group;
+}
+function paintOutlinedTracer(group,segments){
+  const [outline,core]=group.children;
+  let index=0;
+  for(const {a,b,width} of segments){
+    const along=new THREE.Vector3().subVectors(b,a),length=along.length();
+    if(length<.01)continue;
+    along.normalize();
+    const side=new THREE.Vector3().crossVectors(along,tracerNormal);
+    if(side.lengthSq()<1e-8)continue;
+    side.normalize();
+    const facing=new THREE.Vector3().crossVectors(side,along).normalize();
+    const center=a.clone().add(b).multiplyScalar(.5),basis=new THREE.Matrix4().makeBasis(side,along,facing);
+    outline.setMatrixAt(index,basis.clone().scale(new THREE.Vector3(width+.065,length+.035,1)).setPosition(center));
+    core.setMatrixAt(index,basis.scale(new THREE.Vector3(width,length,1)).setPosition(center.clone().addScaledVector(facing,.012)));
+    index++;
+  }
+  outline.count=core.count=index;
+  outline.instanceMatrix.needsUpdate=core.instanceMatrix.needsUpdate=true;
+}
 function makeProjectile(p){
   const group=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:0x33383d});
   const body=p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
@@ -136,32 +168,24 @@ function makeProjectile(p){
   if(p.kind==='torpedo')body.rotation.x=Math.PI/2;
   const hull=new THREE.Group();hull.add(body);group.add(hull);
   if(p.kind==='torpedo')box(hull,.48,.065,.20,0,0,.25,dark);
-  const trail=new THREE.Group();group.add(trail);
-  const segments=[];
-  // Small colored tapering segments follow only confirmed visible rendered positions.
-  for(let i=0;i<6;i++){
-    const segment=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1,5),new THREE.MeshBasicMaterial({color:p.color||0xffffff,transparent:true,opacity:.88-i*.11,depthWrite:false}));
-    trail.add(segment);segment.visible=false;segments.push(segment);
-  }
-  group.userData={hull,segments,history:[]};return group;
+  const trail=makeOutlinedTracer(p.color,6);group.add(trail);
+  group.userData={hull,trail,history:[]};return group;
 }
 function updateProjectile(o,p,t,state,current){
-  const y=.28+(p.height??0),pos=new THREE.Vector3(p.x,y,p.z),{hull,segments,history}=o.userData;
+  const y=.28+(p.height??0),pos=new THREE.Vector3(p.x,y,p.z),{hull,trail,history}=o.userData;
   o.position.copy(pos);if(p.kind==='torpedo')hull.rotation.y=-(p.heading??0)*Math.PI/180;
   // Fog and pause cannot preserve trails through previously hidden water.
   const visible=q=>Math.hypot(q.x-current.x,q.z-current.z)<=state.ship.sight;
   while(history.length&&(t-history[0].time>280||!visible(history[0].pos)))history.shift();
   if(state.phase==='playing'&&visible(pos)&&(!history.length||t-history.at(-1).time>=38))history.push({time:t,pos:pos.clone()});
   const track=[pos,...history.slice(-6).reverse().map(h=>h.pos)];
-  for(const [i,segment] of segments.entries()){
+  const segments=[];
+  for(let i=0;i<6;i++){
     const a=track[i],b=track[i+1];
-    if(!a||!b||!visible(a)||!visible(b)){segment.visible=false;continue;}
-    const delta=new THREE.Vector3().subVectors(a,b),length=delta.length();
-    segment.visible=length>.01;if(!segment.visible)continue;
-    segment.position.copy(a).add(b).multiplyScalar(.5).sub(pos);
-    segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
-    segment.scale.set(1-i*.11,length,1-i*.11);
+    if(!a||!b||!visible(a)||!visible(b))continue;
+    segments.push({a:a.clone().sub(pos),b:b.clone().sub(pos),width:.09*(1-i*.11)});
   }
+  paintOutlinedTracer(trail,segments);
 }
 function makeBlast(event){
   const group=new THREE.Group();
@@ -237,7 +261,7 @@ export function createView(container){
   }
   function synchronize(map,list,make,apply){
     const ids=new Set(list.map(p=>p.id));
-    for(const [id,o] of map)if(!ids.has(id)){scene.remove(o);o.userData.healthBar?.remove();map.delete(id);o.traverse(a=>{if(a.geometry)a.geometry.dispose();if(a.material)a.material.dispose();});}
+    for(const [id,o] of map)if(!ids.has(id)){scene.remove(o);o.userData.healthBar?.remove();map.delete(id);o.traverse(a=>{if(a.geometry)a.geometry.dispose();if(a.material)a.material.dispose();if(a.isInstancedMesh)a.dispose();});}
     for(const p of list){let o=map.get(p.id);if(!o){o=make(p);map.set(p.id,o);scene.add(o);}apply(o,p);}
   }
   function frame(t){
@@ -311,16 +335,27 @@ export function createView(container){
     });
     synchronize(shots,shotMotion.sample(t),makeProjectile,(o,p)=>updateProjectile(o,p,t,state,current));
     synchronize(aims,state.aims||[],p=>{
-      const g=new THREE.Group(),beam=line(p.color||0xffffff,true);g.add(beam);
+      const g=new THREE.Group(),beam=makeOutlinedTracer(p.color,64);g.add(beam);
       if(p.weapon==='mortar'){
-        const ring=new THREE.Mesh(new THREE.RingGeometry(p.blastRadius-.055,p.blastRadius,48),new THREE.MeshBasicMaterial({color:p.color||0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.8,depthWrite:false}));
-        ring.rotation.x=-Math.PI/2;g.add(ring);
+        const ring=new THREE.Group();
+        for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
+          const width=i?.055:.14,part=new THREE.Mesh(new THREE.RingGeometry(p.blastRadius-width/2,p.blastRadius+width/2,64),
+            new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
+          part.rotation.x=-Math.PI/2;part.position.y=.012*i;part.renderOrder=1+i;ring.add(part);
+        }
+        g.add(ring);
       }
       return g;
     },(o,p)=>{
       const a=p.angle*Math.PI/180,dx=Math.sin(a),dz=-Math.cos(a),offset=p.launchOffset??1,
         intended=p.range+(p.weapon==='mortar'?offset:0),range=Math.max(0,Math.min(intended,s.sight-1.0));
-      points(o.children[0],[[current.x+dx*offset,.15,current.z+dz*offset],[current.x+dx*range,.15,current.z+dz*range]]);
+      const segments=[];
+      for(let d=offset;d<range&&segments.length<64;d+=.54){
+        const end=Math.min(d+.26,range);
+        segments.push({a:new THREE.Vector3(current.x+dx*d,.15,current.z+dz*d),
+          b:new THREE.Vector3(current.x+dx*end,.15,current.z+dz*end),width:.085});
+      }
+      paintOutlinedTracer(o.children[0],segments);
       const ring=o.children[1];if(ring){ring.visible=intended<=s.sight;ring.position.set(current.x+dx*intended,.17,current.z+dz*intended);}
     });
     renderer.render(scene,camera);

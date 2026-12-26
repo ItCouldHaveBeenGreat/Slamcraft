@@ -1,7 +1,7 @@
 import { createEncounter, shotParameters, clamp, normalize, direction, leadShot, segmentCircleEntry, damage, specialWeapons, weaponProfile } from './model.mjs';
 
 export const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
-export const colors=['#63d8ff','#ffe15a','#ff668e','#c39bff','#b8f35a'];
+export const colors=['#ff963d','#ffe15a','#ff668e','#c39bff','#b8f35a'];
 const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
