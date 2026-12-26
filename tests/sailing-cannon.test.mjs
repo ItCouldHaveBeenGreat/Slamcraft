@@ -16,17 +16,17 @@ function local(mode){
 }
 test('weapon stats and cooldown are per-owner authoritative, and rejected shots do not restart reload',()=>{
   const g=createEncounter(defaults,course());
-  assert.deepEqual(g.weaponStatus('a'),{name:'Cannon',damage:20,minSpeed:4,maxSpeed:5.5,reload:2,remaining:0});
+  assert.deepEqual(g.weaponStatus('a'),{name:'Mortar',damage:36,minSpeed:7.5,maxSpeed:7.5,reload:3.5,remaining:0,type:'mortar',blastRadius:3.8});
   assert.equal(g.fire('a','#fff',90,1),true);
-  assert.equal(g.weaponStatus('a').remaining,2);
-  step(g,30);assert.ok(Math.abs(g.weaponStatus('a').remaining-1)<1e-8);
+  assert.equal(g.weaponStatus('a').remaining,3.5);
+  step(g,30);assert.ok(Math.abs(g.weaponStatus('a').remaining-2.5)<1e-8);
   assert.equal(g.fire('a','#fff',90,1),false);
   assert.equal(g.weaponStatus('b').remaining,0);
-  step(g,30);assert.equal(g.weaponStatus('a').remaining,0);
+  step(g,75);assert.equal(g.weaponStatus('a').remaining,0);
   const h=local('dev-gunner');assert.equal(h.state.weapon.remaining,0);
   h.session.send({type:'aim',angle:90,power:1});h.session.send({type:'fire',angle:90,power:1});
-  h.step(1);assert.ok(h.state.weapon.remaining>1.9);
-  h.step(60);assert.equal(h.state.weapon.remaining,0);h.session.close();
+  h.step(1);assert.ok(h.state.weapon.remaining>3.4);
+  h.step(105);assert.equal(h.state.weapon.remaining,0);h.session.close();
 });
 test('weapon data is private to each gunner snapshot',()=>{
   const rooms=createSailingRooms({clock:()=>0,countdownMs:0,encounterFactory:()=>createEncounter(defaults,course())});
@@ -42,7 +42,7 @@ test('weapon data is private to each gunner snapshot',()=>{
   assert.equal(states.helm.weapon,undefined);assert.equal(states.display.weapon,undefined);
   assert.equal(states.gunner1.weapon.remaining,0);
   peers[1].receive({type:'aim',angle:0,power:1});peers[1].receive({type:'fire',angle:0,power:1});
-  rooms.tick();assert.ok(states.gunner1.weapon.remaining>1.9);assert.equal(states.gunner2.weapon.remaining,0);
+  rooms.tick();assert.ok(states.gunner1.weapon.remaining>3.4);assert.equal(states.gunner2.weapon.remaining,0);
 });
 test('explosive developer scenario spawns at 20-second intervals with fresh IDs; reset restores schedule',()=>{
   const h=local('dev-attacker');
@@ -71,11 +71,11 @@ test('cannon attacker closes, continuously orbits, fires on its cooldown and dam
   const distance=Math.hypot(e.x-g.ship.x,e.z-g.ship.z);step(g,120);
   assert.ok(Math.hypot(e.x-g.ship.x,e.z-g.ship.z)<distance-5);
 });
-test('10% faster enemy cannon remains dodgeable; crew weapon is unchanged',()=>{
+test('10% faster enemy cannon remains dodgeable; crew uses the slower mortar',()=>{
   const dodge=createEncounter(defaults,course([cannon(0,0,-10)]));
   dodge.ship.heading=90;dodge.step(neutral);
   assert.equal(dodge.shots[0].speed,4.95);
-  assert.equal(dodge.weaponStatus('gun').maxSpeed,5.5);
+  assert.equal(dodge.weaponStatus('gun').maxSpeed,7.5);
   step(dodge,80,{x:0,y:1});assert.equal(dodge.ship.hp,100);
 });
 test('circling attacker respects nearby reef and cliff boundaries',()=>{
@@ -100,7 +100,7 @@ test('enemy cannon hits use armor, can hit other enemies, never hit launching hu
 });
 test('ordinary cannon ships produce only a cosmetic burst, and fresh hull collision damages both',()=>{
   const g=createEncounter(defaults,course([cannon(0,0,-8,{activationRadius:0})]));
-  for(const owner of ['a','b','c'])assert.equal(g.fire(owner,'#fff',0,1),true);
+  for(const owner of ['a','b','c'])assert.equal(g.fire(owner,'#fff',0,1,'cannon'),true);
   for(let i=0;i<60&&g.enemies.length;i++)g.step(neutral);
   assert.equal(g.enemies.length,0);assert.equal(g.explosions.length,1);assert.equal(g.explosions[0].kind,'ship');assert.equal(g.explosions[0].id,'enemy:0');assert.equal(g.ship.hp,100);
   step(g,30);assert.equal(g.explosions.length,0);assert.equal(g.ship.hp,100);
@@ -119,7 +119,7 @@ test('both cannon developer scenarios start directly in their respective role',(
 
 test('ordinary ship destruction cannot trigger nearby mines or hurt other ships; crew destruction is cosmetic',()=>{
   const g=createEncounter(defaults,course([cannon(0,0,-8,{activationRadius:0}),cannon(1,2,-8,{activationRadius:0})],[],[{id:0,x:0,z:-10}]));
-  for(const owner of ['a','b','c'])g.fire(owner,'#fff',0,1);
+  for(const owner of ['a','b','c'])g.fire(owner,'#fff',0,1,'cannon');
   for(let i=0;i<60&&g.enemies.length===2;i++)g.step(neutral);
   assert.deepEqual(g.enemies.map(e=>[e.id,e.hp]),[[1,60]]);
   assert.equal(g.mines.length,1);assert.equal(g.explosions[0].kind,'ship');

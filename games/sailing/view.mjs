@@ -162,10 +162,11 @@ function paintTracer(group,segments){
   if(outline){outline.count=index;outline.instanceMatrix.needsUpdate=true;}
 }
 function makeProjectile(p){
-  const group=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:0x33383d});
-  const body=p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
+  const group=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:p.kind==='rapid'?0xffbd3e:0x33383d});
+  const rapid=p.kind==='rapid',body=p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
+    rapid?new THREE.Mesh(new THREE.CapsuleGeometry(.055,.19,3,6),dark):
     new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),dark);
-  if(p.kind==='torpedo')body.rotation.x=Math.PI/2;
+  if(p.kind==='torpedo'||rapid)body.rotation.x=Math.PI/2;
   const hull=new THREE.Group();hull.add(body);group.add(hull);
   if(p.kind==='torpedo')box(hull,.48,.065,.20,0,0,.25,dark);
   const trail=makeTracer(p.color,6,false);group.add(trail);
@@ -174,6 +175,7 @@ function makeProjectile(p){
 function updateProjectile(o,p,t,state,current){
   const y=.28+(p.height??0),pos=new THREE.Vector3(p.x,y,p.z),{hull,trail,history}=o.userData;
   o.position.copy(pos);if(p.kind==='torpedo')hull.rotation.y=-(p.heading??0)*Math.PI/180;
+  else if(p.kind==='rapid')hull.rotation.y=-Math.atan2(p.dx,-p.dz);
   // Fog and pause cannot preserve trails through previously hidden water.
   const visible=q=>Math.hypot(q.x-current.x,q.z-current.z)<=state.ship.sight;
   while(history.length&&(t-history[0].time>280||!visible(history[0].pos)))history.shift();

@@ -22,13 +22,17 @@ export const chaserDefaults=Object.freeze({
 export const towerDefaults=Object.freeze({...cannonDefaults,type:'tower',radius:.9,maxHp:65,armor:2,
   maxSpeed:0,activationRadius:26,fireDistance:26,shotRange:32,reload:4});
 export const specialWeapons=Object.freeze({
-  torpedo:Object.freeze({name:'Guided torpedo',minRange:6,maxRange:6,minShotSpeed:5,maxShotSpeed:9,shotDamage:65,reload:10,
-    radius:.25,maxSpeed:9,acceleration:5,turnSpeed:125,neutralBrake:1,activeBrake:5,lifetime:10,blastRadius:4.5}),
-  rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:5.8,maxShotSpeed:5.8,shotDamage:6,reload:.3}),
-  mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:9,maxShotSpeed:9,shotDamage:36,reload:3.5,blastRadius:3.8,peak:3.5}),
+  torpedo:Object.freeze({name:'Guided torpedo',minRange:6,maxRange:6,minShotSpeed:2.8,maxShotSpeed:3,shotDamage:65,reload:10,
+    radius:.25,maxSpeed:3,acceleration:18,turnSpeed:125,neutralBrake:1,activeBrake:5,lifetime:10,blastRadius:4.5}),
+  rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:8,maxShotSpeed:8,shotDamage:6,reload:.3}),
+  mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:7.5,maxShotSpeed:7.5,shotDamage:36,reload:3.5,blastRadius:3.8,peak:3.5}),
 });
 export function weaponProfile(type,config=defaults){
-  return Object.hasOwn(specialWeapons,type)?{...specialWeapons[type],...config.weaponOverrides?.[type]}:{...config,name:'Cannon'};
+  // The surface-cannon profile remains for low-level collision regression tests;
+  // no room loadout exposes it to crew players.
+  if(type==='cannon')return {...config,name:'Cannon'};
+  const key=Object.hasOwn(specialWeapons,type)?type:'mortar';
+  return {...specialWeapons[key],...config.weaponOverrides?.[key]};
 }
 export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
 export const map = Object.freeze({
@@ -96,6 +100,23 @@ export function leadShot(ship,target,config=defaults){
   if(!Number.isFinite(t))return null;
   const dx=x+vx*t,dz=z+vz*t,angle=normalize(Math.atan2(dx,-dz)*180/Math.PI);
   return {angle,power:1,time:t,x:ship.x+dx,z:ship.z+dz};
+}
+export function leadMortar(ship,target,config=defaults){
+  const w=weaponProfile('mortar',config),offset=config.radius+.1,powerFloor=.021;
+  const aim=leadShot(ship,target,{...w,radius:config.radius});
+  // Minimum-charge landing still hits a nearby hull if it lies in the splash circle.
+  const min=shotParameters(powerFloor,w),minTime=min.range/min.speed;
+  const d=direction(target.heading);
+  if(aim&&aim.time>=minTime){
+    const power=clamp((aim.time*w.maxShotSpeed-w.minRange)/(w.maxRange-w.minRange),powerFloor,1);
+    return {...aim,power};
+  }
+  const x=target.x+d.x*target.speed*minTime-ship.x,z=target.z+d.z*target.speed*minTime-ship.z;
+  const distance=Math.hypot(x,z);
+  if(Math.abs(distance-(offset+min.range))>w.blastRadius+(target.r??0))return null;
+  const angle=distance>1e-8?normalize(Math.atan2(x,-z)*180/Math.PI):ship.heading;
+  const heading=direction(angle);
+  return {angle,power:powerFloor,time:minTime,x:ship.x+heading.x*(offset+min.range),z:ship.z+heading.z*(offset+min.range)};
 }
 export function segmentHitsCircle(x,z,dx,dz,c) {
   return segmentCircleEntry(x,z,dx,dz,c)!==null;
@@ -421,7 +442,8 @@ export function createEncounter(config=defaults,course=map) {
   function clearTorpedoInput(owner){
     for(const s of shots)if(s.kind==='torpedo'&&(owner===undefined||s.owner===owner)){s.input={x:0,y:0};s.controlUntil=0;}
   }
-  function fire(owner,color,angle,power,type='cannon') {
+  function fire(owner,color,angle,power,type='mortar') {
+    if(type!=='cannon'&&!Object.hasOwn(specialWeapons,type))type='mortar';
     const w=weaponProfile(type,config);
     if(phase!=='playing'||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||
         time-(lastFire.get(owner)??-Infinity)<w.reload-1e-8||shots.length>=100||activeTorpedo(owner)) return false;
@@ -434,7 +456,7 @@ export function createEncounter(config=defaults,course=map) {
     if(type==='rapid')shot.kind=type;
     shots.push(shot);return true;
   }
-  function weaponStatus(owner,type='cannon'){
+  function weaponStatus(owner,type='mortar'){
     const w=weaponProfile(type,config),remaining=Math.max(0,w.reload-(time-(lastFire.get(owner)??-Infinity)));
     const status={name:w.name,damage:w.shotDamage,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,reload:w.reload,remaining:remaining<1e-8?0:remaining};
     if(type!=='cannon'){status.type=type;if(w.blastRadius)status.blastRadius=w.blastRadius;}
@@ -442,5 +464,6 @@ export function createEncounter(config=defaults,course=map) {
     if(torpedo)status.torpedo={id:torpedo.id,heading:torpedo.heading,speed:torpedo.speed,remaining:torpedo.ttl,input:torpedo.controlUntil>time?{...torpedo.input}:{x:0,y:0}};
     return status;
   }
-  return {ship,shots,mines,enemies,explosions,step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,course,get time(){return time},get phase(){return phase},config};
+  return {ship,shots,mines,enemies,explosions,step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
+    launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get time(){return time},get phase(){return phase},config};
 }

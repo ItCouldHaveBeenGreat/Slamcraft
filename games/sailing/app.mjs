@@ -108,7 +108,7 @@ function render(){
     $('controller-role').textContent=roleLabel(me.role);
     show('helm',me.role==='helm');show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
     if(s.weapon){
-      const w=s.weapon,kind=w.type??'cannon',guided=w.torpedo,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
+      const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
       $('weapon-name').textContent=w.name;
       $('weapon-ready').textContent=guided?'In flight':kind==='rapid'?(activeMode==='gunner'&&aim.power?'Firing':'Hold to fire'):ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
       $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
@@ -118,9 +118,11 @@ function render(){
       $('weapon-speed').textContent=(w.minSpeed===w.maxSpeed?w.maxSpeed:w.minSpeed+'–'+w.maxSpeed)+' m/s';
       show('weapon-meter',kind!=='rapid');show('weapon-extra',kind!=='cannon');
       $('weapon-extra').textContent=kind==='rapid'?(1/w.reload).toFixed(1)+'/s':w.blastRadius?'Splash '+w.blastRadius+' m':'';
-      show('aim-area',!guided);show('aim-hint',!guided);show('torpedo-panel',!!guided);
+      show('aim-area',kind!=='torpedo');show('aim-hint',kind!=='torpedo');
+      show('torpedo-panel',!!guided);show('torpedo-launch-panel',kind==='torpedo'&&!guided);
+      $('torpedo-launch').disabled=!ready||!!guided||s.phase!=='playing';
       show('power',kind==='cannon'||kind==='mortar');$('pull').style.display=kind==='rapid'?'none':'';
-      $('aim-hint').textContent=kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Pull back and release to launch. Then steer your torpedo.':kind==='mortar'?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
+      $('aim-hint').textContent=kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Launch, then steer your torpedo.':kind==='mortar'?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
       $('aim-pad').setAttribute('aria-label',$('aim-hint').textContent);
       if(guided){
         $('torpedo-info').textContent=guided.speed.toFixed(1)+' m/s · '+Math.ceil(guided.remaining)+' s remaining';
@@ -149,6 +151,7 @@ $('create').onclick=async()=>{try{$('create').disabled=true;remember(await api('
 $('join-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{remember(await api('join',{invite,name:$('name').value}));connect();}catch(ex){error(ex.message);button.disabled=false;}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='Copied';}catch{$('link').select();error('Select and copy the invite link.');}};
 $('role').onchange=()=>send('role',{role:$('role').value});
+$('torpedo-launch').onclick=()=>{if(state?.phase==='playing'&&state.weapon?.type==='torpedo'&&!state.weapon.torpedo&&state.weapon.remaining===0){$('torpedo-launch').disabled=true;send('launch');}};
 $('ready').onclick=()=>{const me=state?.players.find(p=>p.id===state.you);if(me)send('ready',{ready:!me.ready});};
 
 function updateHelm(e){

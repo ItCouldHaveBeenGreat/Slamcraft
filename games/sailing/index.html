@@ -41,7 +41,7 @@
     <p id="helm-hint" hidden>Release to hold · center to brake</p>
     <div id="gunner" hidden>
       <div class="weapon-status">
-        <div class="weapon-heading"><strong id="weapon-name">Cannon</strong><span id="weapon-ready">Ready</span></div>
+        <div class="weapon-heading"><strong id="weapon-name">Mortar</strong><span id="weapon-ready">Ready</span></div>
         <div class="weapon-meter" role="progressbar" aria-label="Weapon reload" aria-valuemin="0" aria-valuemax="100" id="weapon-meter"><div id="weapon-fill"></div></div>
         <div class="weapon-stats"><span>Damage <strong id="weapon-damage">—</strong></span><span>Speed <strong id="weapon-speed">—</strong></span><span id="weapon-extra" hidden></span></div>
       </div>
@@ -54,6 +54,7 @@
         <circle id="aim-dot" cx="150" cy="150" r="14"/>
       </svg></div>
       <p id="aim-hint">Pull back from the centre, then release to fire.</p>
+      <div id="torpedo-launch-panel" hidden><button id="torpedo-launch" type="button">Launch</button><p>Launch in the ship’s heading, then steer.</p></div>
       <div id="torpedo-panel" hidden>
         <p id="torpedo-info" aria-live="off"></p>
         <div id="torpedo-steer" aria-label="Torpedo steering: release to hold the setting">

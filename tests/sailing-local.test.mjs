@@ -45,15 +45,15 @@ test('stationary dev fixture uses the actual aim, fire, expiry and cooldown path
   h.step(30,{type:'helm',x:1,y:1});assert.deepEqual(h.state.ship,ship);
   h.session.send({type:'aim',angle:90,power:.5});h.step();assert.equal(h.state.aims[0].angle,90);
   assert.equal(h.state.aims[0].color,h.me.color);
-  assert.equal(h.state.aims[0].range,17);
+  assert.equal(h.state.aims[0].range,14);
   h.session.send({type:'cancel'});h.step();assert.equal(h.state.aims.length,0);
   h.session.send({type:'fire',angle:90,power:1});h.step();assert.equal(h.state.shots.length,0);
   const fire=(angle,power)=>{h.session.send({type:'aim',angle,power});h.session.send({type:'fire',angle,power});h.step();};
   fire(90,.5);assert.equal(h.state.shots.length,1);assert.equal(h.state.aims.length,0);
   const first={...h.state.shots[0]};assert.ok(first.x>1);assert.ok(Math.abs(first.z)<1e-8);
   fire(180,1);assert.equal(h.state.shots.length,1);
-  h.step(Math.ceil(defaults.reload*30)+1);fire(180,1);assert.equal(h.state.shots.length,2);
-  assert.ok(h.state.shots[0].x>first.x);assert.ok(h.state.shots[1].z>1);
+  h.step(10);assert.ok(h.state.shots[0].x>first.x);
+  h.step(105);fire(180,1);assert.equal(h.state.shots.length,1);assert.ok(h.state.shots[0].z>1);
   h.session.send({type:'aim',angle:270,power:1});h.step();assert.equal(h.state.aims.length,1);
   h.step(32);assert.equal(h.state.aims.length,0);
   h.step(Math.ceil(defaults.maxRange/defaults.minShotSpeed*30));assert.equal(h.state.shots.length,0);assert.deepEqual(h.state.ship,ship);

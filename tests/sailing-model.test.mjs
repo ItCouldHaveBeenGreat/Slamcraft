@@ -27,11 +27,11 @@ test('north heading moves toward negative z; solid reef damage and goal outcome'
 test('charge controls range separately, shots use world direction and weapon cooldown, hit testing crosses obstacles',()=>{
   const a=shotParameters(.2),b=shotParameters(1);assert.ok(b.range>a.range);assert.ok(b.speed>a.speed);assert.ok(b.range/a.range>b.speed/a.speed);
   const g=createEncounter();g.ship.heading=90;
-  assert.equal(g.fire('gun','#ff0000',0,1),true);assert.equal(g.shots[0].dx,0);assert.equal(g.shots[0].dz,-1);
-  assert.equal(g.fire('gun','#ff0000',0,1),false);
-  assert.equal(g.fire('other','#00ff00',90,1),true);
-  for(let i=0;i<30;i++)g.step({x:0,y:0});assert.equal(g.fire('gun','#ff0000',0,1),false);
-  for(let i=0;i<30;i++)g.step({x:0,y:0});assert.equal(g.fire('gun','#ff0000',0,1),true);
+  assert.equal(g.fire('gun','#ff0000',0,1,'cannon'),true);assert.equal(g.shots[0].dx,0);assert.equal(g.shots[0].dz,-1);
+  assert.equal(g.fire('gun','#ff0000',0,1,'cannon'),false);
+  assert.equal(g.fire('other','#00ff00',90,1,'cannon'),true);
+  for(let i=0;i<30;i++)g.step({x:0,y:0});assert.equal(g.fire('gun','#ff0000',0,1,'cannon'),false);
+  for(let i=0;i<30;i++)g.step({x:0,y:0});assert.equal(g.fire('gun','#ff0000',0,1,'cannon'),true);
   assert.ok(segmentHitsCircle(0,0,0,-10,{x:0,z:-5,r:.5}));assert.equal(segmentHitsCircle(0,0,0,-10,{x:2,z:-5,r:.5}),false);
   assert.equal(damage(12,5),7);assert.equal(damage(3,5),0);
 });

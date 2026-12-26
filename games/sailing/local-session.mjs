@@ -2,14 +2,14 @@ import { createRoomCore } from './room-core.mjs';
 import { createEncounter, defaults, chaserWave } from './model.mjs';
 
 export const scenarios=Object.freeze([
-  Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and cannon fire.'}),
-  Object.freeze({id:'dev-mines',name:'Gunner — sea mines',title:'Sea mine test',role:'gunner-1',description:'Shoot mines at different ranges, including a three-mine cluster. A nearby blast can damage your ship.'}),
+  Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and mortar fire.'}),
+  Object.freeze({id:'dev-mines',name:'Gunner — sea mines',title:'Sea mine test',role:'gunner-1',description:'Lob mortar shells at mines at different ranges, including a three-mine cluster. A nearby blast can damage your ship.'}),
   Object.freeze({id:'dev-attacker',name:'Gunner — explosive attacker',title:'Attacker test',role:'gunner-1',description:'Destroy incoming explosive ships. A new one arrives every 20 seconds.'}),
   Object.freeze({id:'dev-cannon',name:'Gunner — cannon attacker',title:'Cannon attacker test',role:'gunner-1',description:'Destroy a cannon ship before it sinks you.'}),
   Object.freeze({id:'dev-cannon-helm',name:'Helm — cannon attacker',title:'Dodge cannon fire',role:'helm',description:'Steer around slow incoming cannonballs.'}),
   Object.freeze({id:'dev-chasers',name:'Helm — chasers',title:'Chaser test',role:'helm',description:'Sail north. Two fast cannon ships arrive after five seconds; no gunner bots.'}),
   Object.freeze({id:'dev-bots',name:'Helm — gunner bots',title:'Gunner bot test',role:'helm',description:'Watch three bot gunners defend the ship against approaching enemies.'}),
-  Object.freeze({id:'dev-torpedo',name:'Gunner — guided torpedo',title:'Torpedo test',role:'gunner-1',description:'Launch, steer, and detonate against clustered ships.'}),
+  Object.freeze({id:'dev-torpedo',name:'Gunner — guided torpedo',title:'Torpedo test',role:'gunner-1',description:'Press Launch, then steer into clustered ships.'}),
   Object.freeze({id:'dev-rapid',name:'Gunner — rapid-fire gun',title:'Rapid-fire test',role:'gunner-1',description:'Point and hold to fire at ships without pulling back.'}),
   Object.freeze({id:'dev-mortar',name:'Gunner — mortar',title:'Mortar test',role:'gunner-1',description:'Lob shells over an island into a cluster of enemy ships.'}),
   Object.freeze({id:'dev-tower',name:'Gunner — island tower',title:'Island tower test',role:'gunner-1',description:'Destroy a long-range island cannon with your mortar.'}),

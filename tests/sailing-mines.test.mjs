@@ -8,7 +8,7 @@ const neutral={x:0,y:0};
 const course=(mines,reefs=[],goal=null)=>({left:-50,right:50,start:50,end:-50,goal,reefs,mines});
 const mine=(id,x,z)=>({id,x,z});
 const near=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-8,`${actual} != ${expected}`);
-const northShot=(g,id='gun')=>assert.equal(g.fire(id,'#fff',0,1),true);
+const northShot=(g,id='gun')=>assert.equal(g.fire(id,'#fff',0,1,'cannon'),true);
 
 test('swept hull contact detonates once without a bounce, and a mine outside chain range stays inert',()=>{
   const fixture=course([mine(0,0,-3.5),mine(1,3.5,-3.5)]);
@@ -91,7 +91,7 @@ test('room snapshots expose only visible mines and explosions to the shared disp
   northShot(game);game.step(neutral,5);rooms.tick(0);
   assert.deepEqual(game.explosions.map(e=>e.id),[1]);assert.deepEqual(displayState.explosions,[]);
   assert.equal(helmState.explosions,undefined);
-  game.fire('another','#fff',Math.atan2(8,6)*180/Math.PI,1);game.step(neutral,2);rooms.tick(0);
+  game.fire('another','#fff',Math.atan2(8,6)*180/Math.PI,1,'cannon');game.step(neutral,2);rooms.tick(0);
   assert.deepEqual(displayState.explosions.map(e=>e.id),[0]);
   assert.equal(displayState.mines.some(m=>m.id===0),false);
   now+=1000;rooms.tick(1);assert.deepEqual(displayState.explosions,[]);
@@ -103,16 +103,16 @@ test('static sea mine scenario uses real aim and fire, then restores all mines o
   let local=start();
   assert.equal(state.phase,'playing');assert.equal(state.mines.length,7);assert.equal(state.ship.hp,100);
   assert.equal(state.players.find(p=>p.id===state.you).role,'gunner-1');
-  local.send({type:'aim',angle:0,power:1});local.send({type:'fire',angle:0,power:1});
+  local.send({type:'aim',angle:0,power:.03});local.send({type:'fire',angle:0,power:.03});
   let blastSeen=false;
   for(let i=0;i<40;i++){now+=1000/30;local.tick();blastSeen||=state.explosions.length>0;}
   assert.equal(blastSeen,true);assert.equal(state.mines.length,6);assert.ok(state.ship.hp<100);
   assert.deepEqual([state.ship.x,state.ship.z,state.ship.speed],[0,0,0]);
-  for(let i=0;i<65;i++){now+=1000/30;local.tick();}
+  for(let i=0;i<70;i++){now+=1000/30;local.tick();}
   const health=state.ship.hp,angle=Math.atan2(8,6)*180/Math.PI;
-  local.send({type:'aim',angle,power:1});local.send({type:'fire',angle,power:1});
+  local.send({type:'aim',angle,power:.25});local.send({type:'fire',angle,power:.25});
   let clusterSeen=false;
-  for(let i=0;i<100;i++){now+=1000/30;local.tick();clusterSeen||=state.explosions.length===3;}
+  for(let i=0;i<100;i++){now+=1000/30;local.tick();clusterSeen||=state.explosions.filter(e=>e.kind==='mine').length===3;}
   assert.equal(clusterSeen,true);assert.equal(state.mines.length,3);assert.equal(state.ship.hp,health);
   local.close();local=start();
   assert.equal(state.mines.length,7);assert.equal(state.ship.hp,100);assert.deepEqual(state.explosions,[]);

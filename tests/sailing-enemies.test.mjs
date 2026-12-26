@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEncounter, defaults, explosiveDefaults, cannonDefaults, map, blastDamage } from '../games/sailing/model.mjs';
+import { createEncounter, defaults, explosiveDefaults, cannonDefaults, map, blastDamage, leadMortar } from '../games/sailing/model.mjs';
 import { createLocalSession } from '../games/sailing/local-session.mjs';
 import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
 
@@ -9,7 +9,7 @@ const enemy=(id,x,z,attributes={})=>({id,x,z,type:'explosive',heading:180,attrib
 const course=(enemies=[],reefs=[],mines=[])=>({left:-50,right:50,start:50,end:-50,goal:null,enemies,reefs,mines});
 function step(g,count,input=neutral){for(let i=0;i<count;i++)g.step(input);}
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-7,`${a} != ${b}`);
-const fire=(g,angle,id='gun')=>assert.equal(g.fire(id,'#fff',angle,1),true);
+const fire=(g,angle,id='gun')=>assert.equal(g.fire(id,'#fff',angle,1,'cannon'),true);
 
 test('explosive attacker is dormant outside range, then pursues and rams at its own movement limits',()=>{
   const g=createEncounter(defaults,course([enemy(0,0,-22)])),e=g.enemies[0];
@@ -79,8 +79,9 @@ test('explosive attacker fixture can be shot down, doing nothing rams, and reset
   function tick(local,n){for(let i=0;i<n;i++){now+=1000/30;local.tick();}}
   let local=start();
   assert.equal(state.phase,'playing');assert.equal(state.enemies.length,1);assert.equal(state.ship.hp,100);
-  const angle=Math.atan2(state.enemies[0].x,-state.enemies[0].z)*180/Math.PI;
-  local.send({type:'aim',angle,power:1});local.send({type:'fire',angle,power:1});
+  tick(local,30);
+  const {angle,power}=leadMortar(state.ship,state.enemies[0]);
+  local.send({type:'aim',angle,power});local.send({type:'fire',angle,power});
   tick(local,80);assert.equal(state.enemies.length,0);assert.equal(state.ship.hp,100);
   local.close();local=start();assert.equal(state.enemies.length,1);
   tick(local,300);assert.equal(state.enemies.length,0);assert.ok(state.ship.hp<100);

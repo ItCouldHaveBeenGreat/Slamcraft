@@ -1,4 +1,4 @@
-import { createEncounter, shotParameters, clamp, normalize, direction, leadShot, segmentCircleEntry, damage, specialWeapons, weaponProfile } from './model.mjs';
+import { createEncounter, shotParameters, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
 
 export const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
 export const colors=['#ff5829','#ffe15a','#ff668e','#c39bff','#b8f35a'];
@@ -39,7 +39,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   }
   function weaponType(room,member){
     const type=room.game?.course.weaponsByRole?.[member.role];
-    return !member.bot&&Object.hasOwn(specialWeapons,type)?type:'cannon';
+    return !member.bot&&Object.hasOwn(specialWeapons,type)?type:'mortar';
   }
   function snapshot(room, member) {
     const g=room.game, now=clock();
@@ -73,13 +73,13 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const weapon=weaponType(room,member),g=room.game;
     if(packet.type==='cancel'){room.aims.delete(member.id);g.clearTorpedoInput(member.id);return true;}
     if(packet.type==='torpedo')return weapon==='torpedo'&&validNumber(packet.x)&&validNumber(packet.y)&&g.steerTorpedo(member.id,packet.x,packet.y);
+    if(weapon==='torpedo')return packet.type==='launch'&&g.launchTorpedo(member.id,member.color);
     if(weapon==='rapid'){
       if(packet.type!=='hold'||!validNumber(packet.angle))return false;
       const angle=normalize(packet.angle);
       room.aims.set(member.id,{angle,power:1,weapon,auto:true,until:now+500});
       g.fire(member.id,member.color,angle,1,weapon);return true;
     }
-    if(g.weaponStatus(member.id,weapon).torpedo)return false;
     if((packet.type!=='aim'&&packet.type!=='fire')||!validNumber(packet.angle)||!validNumber(packet.power))return false;
     const angle=normalize(packet.angle),power=clamp(packet.power,0,1);
     if(packet.type==='aim'){room.aims.set(member.id,{angle,power,weapon,until:now+1000});return true;}
@@ -99,17 +99,11 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const visible=c=>Math.hypot(c.x-ship.x,c.z-ship.z)<=ship.sight+(c.r??0);
     if(!target||!visible(target))return null;
     let reserved=0;
-    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.targetId===target.id)reserved+=damage(g.config.shotDamage,target.attrs.armor);
+    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.targetId===target.id)reserved+=damage(weaponProfile('mortar',g.config).shotDamage,target.attrs.armor);
     for(const shot of g.shots)if(shot.botTargetId===target.id)reserved+=damage(shot.damage,target.attrs.armor);
     if(reserved>=target.hp)return null;
-    const aim=leadShot(ship,target,g.config);
-    if(!aim)return null;
-    const d=direction(aim.angle),offset=g.config.radius+.1,x=ship.x+d.x*offset,z=ship.z+d.z*offset;
-    const dx=aim.x-x,dz=aim.z-z,entry=segmentCircleEntry(x,z,dx,dz,{x:aim.x,z:aim.z,r:target.r});
-    if([...g.course.reefs,...g.mines].some(c=>{
-      if(!visible(c))return false;
-      const t=segmentCircleEntry(x,z,dx,dz,c);return t!==null&&t<=(entry??1);
-    }))return null;
+    const aim=leadMortar(ship,target,g.config);
+    if(!aim||aim.x<g.course.left||aim.x>g.course.right||aim.z<g.course.end||aim.z>g.course.start)return null;
     return aim;
   }
   function updateBots(room,now){

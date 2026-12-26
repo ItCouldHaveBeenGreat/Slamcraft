@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEncounter, defaults, chaserDefaults, chaserWave, map, clamp, leadShot, direction, shotParameters } from '../games/sailing/model.mjs';
+import { createEncounter, defaults, chaserDefaults, chaserWave, map, clamp, leadShot, leadMortar, direction, shotParameters } from '../games/sailing/model.mjs';
 import { createLocalSession } from '../games/sailing/local-session.mjs';
 import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
 const neutral={x:0,y:0};
@@ -67,19 +67,26 @@ test('bots reserve sufficient damage rather than overfire, respect cooldown and 
   const h=hosted(course({gunnerBots:true,enemies:[enemy(0,0,-12,'explosive')]}));
   h.step(1);assert.equal(h.state.aims.length,1);assert.equal(h.state.aims[0].id,'bot:gunner-1');
   h.step(20);assert.equal(h.game.shots.length,1);
-  assert.equal(h.game.shots[0].owner,'bot:gunner-1');assert.equal(h.game.shots[0].damage,20);
+  assert.equal(h.game.shots[0].owner,'bot:gunner-1');assert.equal(h.game.shots[0].damage,36);
   assert.equal(h.game.weaponStatus('bot:gunner-1').remaining>0,true);
   h.step(100);assert.equal(h.game.enemies.length,0);assert.equal(h.game.ship.hp,100);
   assert.equal(h.game.weaponStatus('bot:gunner-2').remaining,0);
 });
-test('bots do not target invisible or obstructed ships or deliberately shoot mines',()=>{
+test('bots skip invisible targets and mines alone, but mortars can overfly obstacles',()=>{
   for(const c of [
     course({gunnerBots:true,enemies:[enemy(0,0,-24)]}),
-    course({gunnerBots:true,enemies:[enemy(0,0,-12)],reefs:[{id:0,x:0,z:-6,r:2}]}),
-    course({gunnerBots:true,enemies:[enemy(0,0,-12)],mines:[{id:0,x:0,z:-6}]}),
+    course({gunnerBots:true,mines:[{id:0,x:0,z:-6}]}),
   ]){
-    const h=hosted(c);h.step(60);assert.equal(h.state.aims.length,0);assert.equal(h.game.shots.length,0);assert.equal(h.game.enemies[0].hp,60);
+    const h=hosted(c);h.step(60);assert.equal(h.state.aims.length,0);assert.equal(h.game.shots.length,0);
   }
+  const h=hosted(course({gunnerBots:true,enemies:[enemy(0,0,-12)],reefs:[{id:0,x:0,z:-6,r:2}],mines:[{id:0,x:0,z:-5}]}));
+  h.step(120);assert.equal(h.game.enemies.length,0);assert.equal(h.game.mines.length,1);
+});
+test('mortar lead aims landing at a moving target, with charge matching its range',()=>{
+  const ship={x:0,z:0,heading:0},target={x:0,z:-10,heading:90,speed:2,r:.6};
+  const aim=leadMortar(ship,target);
+  assert.ok(aim.power>0&&aim.power<1);near(aim.x,target.x+2*aim.time);near(aim.z,target.z);
+  near(Math.hypot(aim.x,aim.z),defaults.radius+.1+4+20*aim.power);
 });
 test('human gunner seat remains owned by human, even disconnected; bot aims clear on pause and reacquire',()=>{
   const h=hosted(course({gunnerBots:true,enemies:[enemy(0,0,-12)]}),true);
