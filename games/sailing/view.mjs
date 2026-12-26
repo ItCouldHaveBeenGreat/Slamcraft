@@ -129,21 +129,21 @@ function makeMine(r){
   }
   return g;
 }
-// Face outlined tracer strips toward the fixed isometric camera. Actual mesh
+// Face tracer strips toward the fixed isometric camera. Actual mesh
 // widths are portable; WebGL lineWidth is often limited to one screen pixel.
 const tracerNormal=new THREE.Vector3(0,30,24).normalize();
-function makeOutlinedTracer(color,count){
+function makeTracer(color,count,outlined=true){
   const group=new THREE.Group();
-  for(const [i,c] of [0x20272b,color||0xffffff].entries()){
+  for(const [i,c] of (outlined?[0x20272b,color||0xffffff]:[color||0xffffff]).entries()){
     const mesh=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),
-      new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,transparent:true,opacity:i?.94:.92,depthWrite:false}),count);
-    mesh.frustumCulled=false;mesh.count=0;mesh.renderOrder=1+i;
+      new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide,transparent:true,opacity:(!outlined||i!==0)?.94:.92,depthWrite:false}),count);
+    mesh.frustumCulled=false;mesh.count=0;mesh.renderOrder=outlined?1+i:2;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);group.add(mesh);
   }
   return group;
 }
-function paintOutlinedTracer(group,segments){
-  const [outline,core]=group.children;
+function paintTracer(group,segments){
+  const core=group.children.at(-1),outline=group.children.length===2?group.children[0]:null;
   let index=0;
   for(const {a,b,width} of segments){
     const along=new THREE.Vector3().subVectors(b,a),length=along.length();
@@ -154,12 +154,12 @@ function paintOutlinedTracer(group,segments){
     side.normalize();
     const facing=new THREE.Vector3().crossVectors(side,along).normalize();
     const center=a.clone().add(b).multiplyScalar(.5),basis=new THREE.Matrix4().makeBasis(side,along,facing);
-    outline.setMatrixAt(index,basis.clone().scale(new THREE.Vector3(width+.065,length+.035,1)).setPosition(center));
-    core.setMatrixAt(index,basis.scale(new THREE.Vector3(width,length,1)).setPosition(center.clone().addScaledVector(facing,.012)));
+    if(outline)outline.setMatrixAt(index,basis.clone().scale(new THREE.Vector3(width+.065,length+.035,1)).setPosition(center));
+    core.setMatrixAt(index,basis.scale(new THREE.Vector3(width,length,1)).setPosition(outline?center.clone().addScaledVector(facing,.012):center));
     index++;
   }
-  outline.count=core.count=index;
-  outline.instanceMatrix.needsUpdate=core.instanceMatrix.needsUpdate=true;
+  core.count=index;core.instanceMatrix.needsUpdate=true;
+  if(outline){outline.count=index;outline.instanceMatrix.needsUpdate=true;}
 }
 function makeProjectile(p){
   const group=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:0x33383d});
@@ -168,7 +168,7 @@ function makeProjectile(p){
   if(p.kind==='torpedo')body.rotation.x=Math.PI/2;
   const hull=new THREE.Group();hull.add(body);group.add(hull);
   if(p.kind==='torpedo')box(hull,.48,.065,.20,0,0,.25,dark);
-  const trail=makeOutlinedTracer(p.color,6);group.add(trail);
+  const trail=makeTracer(p.color,6,false);group.add(trail);
   group.userData={hull,trail,history:[]};return group;
 }
 function updateProjectile(o,p,t,state,current){
@@ -183,9 +183,9 @@ function updateProjectile(o,p,t,state,current){
   for(let i=0;i<6;i++){
     const a=track[i],b=track[i+1];
     if(!a||!b||!visible(a)||!visible(b))continue;
-    segments.push({a:a.clone().sub(pos),b:b.clone().sub(pos),width:.09*(1-i*.11)});
+    segments.push({a:a.clone().sub(pos),b:b.clone().sub(pos),width:.1035*(1-i*.11)});
   }
-  paintOutlinedTracer(trail,segments);
+  paintTracer(trail,segments);
 }
 function makeBlast(event){
   const group=new THREE.Group();
@@ -335,7 +335,7 @@ export function createView(container){
     });
     synchronize(shots,shotMotion.sample(t),makeProjectile,(o,p)=>updateProjectile(o,p,t,state,current));
     synchronize(aims,state.aims||[],p=>{
-      const g=new THREE.Group(),beam=makeOutlinedTracer(p.color,64);g.add(beam);
+      const g=new THREE.Group(),beam=makeTracer(p.color,64);g.add(beam);
       if(p.weapon==='mortar'){
         const ring=new THREE.Group();
         for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
@@ -355,7 +355,7 @@ export function createView(container){
         segments.push({a:new THREE.Vector3(current.x+dx*d,.15,current.z+dz*d),
           b:new THREE.Vector3(current.x+dx*end,.15,current.z+dz*end),width:.085});
       }
-      paintOutlinedTracer(o.children[0],segments);
+      paintTracer(o.children[0],segments);
       const ring=o.children[1];if(ring){ring.visible=intended<=s.sight;ring.position.set(current.x+dx*intended,.17,current.z+dz*intended);}
     });
     renderer.render(scene,camera);
