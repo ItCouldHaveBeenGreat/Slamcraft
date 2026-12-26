@@ -23,7 +23,7 @@ Enemy ships are bot-controlled. The encounter may contain a configurable mix and
 | Cannon attacker | Pursues the crew ship until reaching a configured firing distance, then circles while attempting to fire its cannon subject to its weapon's rate-of-fire limit, using the [cannon attacker rules](ship-game-cannon-ships.md). Use a variant of the player's sailing ship; a visible gun model is not required. |
 | Chaser | Arrives behind the crew, spawning at the player's original starting location after a configurable delay, initially 30 seconds from encounter start. Pursues the crew with a high movement speed, using the same underlying ship mechanics as other enemies. Use a sailing-ship variant of the player's ship, not a modern motorboat or speedboat. |
 
-Use [recurring chaser](ship-game-chasers.md) waves of two cannon-armed sailing ships at 30, 50 and 70 simulation seconds, increasing to three per wave at 90 seconds and every 20 seconds thereafter. Show a centered countdown to the next wave on the shared display. Even a near-fastest viable traversal should engage at least three waves; slower travel or detours should expose the crew to more waves. Preserve launch from the original start and use tunable long-distance catch-up speed rather than spawning near the player. Unoccupied gunner roles use the [gunner bot](ship-game-gunner-bots.md) behavior.
+Use [recurring chaser](ship-game-chasers.md) waves of two cannon-armed sailing ships at 30 and 50 simulation seconds, increasing to three per wave at 70 seconds and every 20 seconds thereafter. Show a centered countdown to the next wave on the shared display. Even a near-fastest viable traversal should engage at least three waves; slower travel or detours should expose the crew to more waves. Preserve launch from the original start and use tunable long-distance catch-up speed rather than spawning near the player. Unoccupied gunner roles use the [gunner bot](ship-game-gunner-bots.md) behavior.
 
 Enemy cannon projectiles and crew mortar shells should be slow enough that a moving ship can steer out of their way. The purpose is to make dodging meaningful and to reward gunners for tracking and leading moving targets rather than simply pointing at the target's current position. Set a repeatable dodge/lead benchmark when movement and projectile parameters are specified. See [ship and weapon attributes](ship-game-attributes.md).
 
@@ -32,7 +32,7 @@ Enemy cannon projectiles and crew mortar shells should be slow enough that a mov
 - The shared display camera follows the crew ship and keeps it centered in the isometric view with fixed world orientation initially; a rotating mode is a later option. See [helm and shared movement](ship-game-movement.md).
 - The crew ship has a configurable sight range measured as a radius in world coordinates. The surrounding area beyond this radius is obscured by fog of war, using a cloudy visual treatment with a soft, feathered transition rather than a hard circular cutoff. The sight radius remains the mechanical visibility boundary; decorative clouds communicate it without exposing hidden threats.
 - Set the initial sight radius and camera framing so a significant portion of the visible screen is obscured, making navigation and threat discovery meaningful.
-- Sight range can be upgraded. The role associated with this upgrade is open. The objective direction indicator remains useful even if the destination is outside sight range.
+- Sight range starts at 14 world units and can be upgraded by the helm. Treasure spotter reveals optional pickup directions even outside sight. The objective direction indicator remains useful even if the destination is outside sight range.
 - Exact cloud shapes and transition width, whether previously visited terrain remains partially visible, and visibility rules for individual object footprints remain open.
 
 ## Optional pickups
@@ -43,7 +43,7 @@ Place optional collectibles along the course. Some can be collected by sailing t
 
 - Corridor dimensions, initial route layout, placement method, cliff contact response, obstacle collision damage and bounce equations.
 - Mine balance and future variants, enemy attack and spawn details, projectile and steering parameters, and armor applicability to other collision damage.
-- Sight radius, camera zoom/framing, cloud rendering details, and sight-upgrade ownership.
+- Camera zoom/framing and cloud rendering details remain tunable.
 - Pickup reward model, goal-circle radius and precise arrival geometry, run consequences of failure, and what carries over between encounters.
 
 ## Acceptance checks

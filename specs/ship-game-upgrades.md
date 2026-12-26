@@ -7,17 +7,17 @@
 - Gunners can be offered weapons that change how they play, e.g. a guided torpedo instead of a mortar, and effects that augment their attacks, e.g. a burning debuff dealing one damage per second for ten seconds. Helm upgrades affect ship handling and navigation; carpenter upgrades affect hull durability and repair. Repair minigame effects remain deferred.
 - Optional pickups should cost time, navigation risk, or combat effort. They are not required for victory. See [Chase](ship-game-chase.md) for challenge placement ideas. Increasing rewards for detours should interact with increasing pursuit pressure rather than make the reward free.
 
-## Proposed first playable draft (pending confirmation)
+## First playable draft
 
-1. On victory, freeze encounter simulation. Award the base roll plus one roll per distinct collected pickup. Recommended: each crew role earns the same number of rolls, because the crew controls one ship. Show the reward breakdown, e.g. 1 completion + 2 pickups = 3 rolls.
+1. On victory, freeze encounter simulation. Award the base roll plus one roll per distinct collected pickup. Each implemented crew role earns the same number of rolls, because the crew controls one ship. Show the reward breakdown, e.g. 1 completion + 2 pickups = 3 rolls.
 2. Each player receives three distinct eligible choices for the current roll on their own phone. Choose exactly one; resolve it, then draw the next roll if any remain. Each roll is independent, so repeatable cards may appear again across different rolls. Show selected card history and rolls remaining. Draw once on the authority, not on each refresh; allow reconnect to the same offer. No free rerolls.
-3. The shared display shows crew progress and chosen upgrades, not private selections. When everybody finishes, move to the next encounter with the same role assignments and upgraded ship. Recommended: alternate Chase and Battle for a minimal repeatable run; the initial lobby choice selects the starting encounter. Keep all selections across the run, not across a new room/reset. Restore hull to upgraded maximum at the start of the next encounter as a provisional simplification; failure ends the run without a draft.
-4. Recommended: bot seats automatically select from cards their current mechanics can use, avoiding human-only control upgrades (guided torpedo/rapid-fire until bot controllers exist). This lets solo and multiplayer explore the same role-based progression. Bot choices should be deterministic for a seeded draft and visible in the shared summary. A disconnected human seat keeps its choices; pause progression until reconnect, with a timeout/fallback decision deferred.
+3. The shared display shows crew progress and chosen upgrades, not private selections. When everybody finishes, move to the next encounter with the same role assignments and upgraded ship. Alternate Chase and Battle for a minimal repeatable run; the initial lobby choice selects the starting encounter. Keep all selections across the run, not across a new room/reset. Restore hull to upgraded maximum at the start of the next encounter as a provisional simplification; failure ends the run without a draft.
+4. Bot seats automatically select from cards their current mechanics can use, avoiding human-only control upgrades (guided torpedo/rapid-fire until bot controllers exist). This lets solo and multiplayer explore the same role-based progression. Bot choices should be deterministic for a seeded draft and visible in the shared summary. A disconnected human seat keeps its choices; pause progression until reconnect, with a timeout/fallback decision deferred.
 5. Keep the authority in the shared room core for hosted and local play. Offers are assigned to role/seat and roll ID; validate one selection from that exact offer, ignoring spoofed, duplicate, late or cross-seat commands. Derive upgraded attributes and weapons from persistent run state when starting the next encounter; reset transient encounter state (shots, cooldowns, aim, effects, enemies and pickup IDs).
 6. First pickup fixture: fixed visible pickup tokens, collected by sailing close enough to touch; award exactly once per token, including a swept crossing. Use a simple distinct icon and a collected counter on the shared display. Start with a small number of handcrafted optional locations. Enemy drops and procedural placement follow later.
 7. Provide a static developer **Upgrade draft** fixture to inspect role decks, exercise multiple rolls and choose upgrades without playing a full encounter. Preserve the existing isolated combat fixtures as single encounters with no upgrade phase.
 
-## Candidate starter decks (tuning proposals)
+## Starter decks (experimental tuning)
 
 Use a data-driven catalog with stable card IDs, eligibility predicates, display name/description, and effect descriptions. Include at least three repeatable stat cards per deck so depleted one-time choices do not prevent a three-choice roll. Select without replacement within one roll. Initially no rarity tiers or weighted draws. Values below are experimental per-card effects, not established final balance.
 
@@ -25,28 +25,29 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 
 | Card | Effect | Repeatable |
 |---|---|---|
-| Full sails | +8% max speed | Yes |
+| Full sails | +20% max speed, −10% acceleration | Yes |
 | Trim the sails | +15% acceleration | Yes |
 | Responsive rudder | +15% turning speed | Yes |
 | Sea brake | +20% passive and active braking | Yes |
 | Crow's nest | +15% sight radius | Yes |
+| Treasure spotter | Reveal direction and distance to all remaining optional collectibles, even outside sight range | No |
 
 ### Gunner (each gunner has an independent weapon/loadout and upgrade record)
 
 | Card | Effect | Repeatable |
 |---|---|---|
-| Guided torpedo | Replace current weapon with guided torpedo | Only if not equipped |
-| Rapid-fire gun | Replace current weapon with rapid-fire gun | Only if not equipped |
-| Mortar | Replace current weapon with mortar | Only if not equipped |
-| Incendiary rounds | Damaging hits apply 1 HP/s for 10s | No |
+| Guided torpedo | Replace current weapon with guided torpedo | Only from starting Mortar |
+| Rapid-fire gun | Replace current weapon with rapid-fire gun | Only from starting Mortar |
+| Heavy mortar | Replace starting Mortar with higher damage (48) and splash radius (2.6) | Only from starting Mortar |
+| Incendiary rounds | Damaging hits add one burn stack (1 HP/s per stack) for 10s; refresh duration, cap 20 | No |
 | Heavy ammunition | +15% weapon damage | Yes |
 | Quick reload | Reduce reload duration by 10% | Yes |
 | Improved powder | +10% projectile speed (torpedo maximum and launch speed if equipped) | Yes |
 | Wider blast | +20% splash radius | Yes, only if current weapon has splash |
 
-Proposed weapon-switch semantics: one equipped weapon per gunner in the first version; weapon changes replace it, not add a second control interface. Persistent gunner stat/effect upgrades apply to the equipped weapon even after switching; splash upgrades are dormant on weapons without splash. Switching to a previously used weapon is allowed. Incendiary rounds apply on damaging direct or splash hits to enemies only, not the crew or mines. One burn per gunner per enemy; subsequent hits from that gunner refresh its duration rather than stacking damage. Each gunner's burn ticks independently; use flat 1 HP per elapsed simulation second (armor does not reduce this periodic effect), up to ten ticks absent refresh. Stop burn when target dies; pause freezes timers. This avoids rapid-fire causing unbounded stacks. Burn can destroy a target through normal death logic.
+Proposed weapon-switch semantics: one equipped weapon per gunner in the first version; weapon changes replace it, not add a second control interface. Persistent gunner stat/effect upgrades apply to the equipped weapon even after switching; splash upgrades are dormant on weapons without splash. The starting Mortar branches once into Heavy mortar, Rapid-fire gun or Guided torpedo; no downgrade or cross-branch switching. Incendiary rounds apply on damaging direct or splash hits to enemies only, not the crew or mines. One burn per gunner per enemy; subsequent hits from that gunner refresh its duration rather than stacking damage. Each gunner's burn ticks independently; use flat 1 HP per elapsed simulation second (armor does not reduce this periodic effect), up to ten ticks absent refresh. Stop burn when target dies; pause freezes timers. This avoids rapid-fire causing unbounded stacks. Burn can destroy a target through normal death logic.
 
-### Carpenter (no repair minigame prerequisite)
+### Carpenter (future, not implemented)
 
 | Card | Effect | Repeatable |
 |---|---|---|
@@ -55,20 +56,19 @@ Proposed weapon-switch semantics: one equipped weapon per gunner in the first ve
 | Caulked seams | +0.2 HP/s passive regeneration | Yes |
 | Shock bracing | Reduce terrain/hull impact damage by 15% | Yes |
 
+Carpenter remains a placeholder and has no draft until its mechanics are implemented. Homing and further build-changing trade-offs are future card ideas.
+
 For initial repeatable percentage cards, multiply the existing stat by the stated factor each time; additive flat bonuses accumulate. Keep tuning limits/caps open (especially armor and cooldown). Carpenter effects are visible to all because they affect the shared hull, but belong to the carpenter's upgrade record.
 
 ## Difficulty and playtesting
 
 - Keep an unupgraded baseline separate from progression balance. Current automated Chase runs engage at least three waves on the fast route, but bot-controlled gunners can clear waves without hull damage. Measure waves engaged, ships destroyed, sustained damage, player hull remaining, clear time, optional pickup count and weapon/role choices for a fixed test route and seeded draft. Also test human gunners; automated leads do not approximate human accuracy.
-- Recommended small first difficulty experiment: escalate to three pursuers at 70s rather than 90s (one additional ship in the third wave). Prefer a single isolated change before editing obstacle layout, damage and hull HP together. Do not introduce this tuning until agreed; pickups in riskier parts of the corridor will naturally add difficulty and reward tradeoffs. Keep difficulty settings configurable.
+- First difficulty experiment: escalate to three pursuers at 70s rather than 90s (one additional ship in the third wave). Prefer a single isolated change before editing obstacle layout, damage and hull HP together. pickups in riskier parts of the corridor will naturally add difficulty and reward tradeoffs. Keep difficulty settings configurable.
 - Do not enforce a specific percentage of hull damage in a deterministic ideal route; measure pressure and survival. Upgrades can make later rounds easier, so test unupgraded and upgraded runs separately. Encounter-to-encounter difficulty scaling remains open.
 
-## Open decisions before implementation
+## Open decisions for later
 
-- Confirm whether pickups grant a roll to every crew role or a single roll allocated by the crew.
-- Confirm bot auto-selection versus human-only upgrades; define disconnected human draft behavior if timeout needed.
-- Confirm initial run sequence (alternate Chase and Battle, or repeat the selected encounter) and hull recovery between them.
-- Confirm burn stacking/refresh and weapon-swap persistence, starter card values, pickup placement/count and whether first difficulty experiment should ship alongside progression.
+- Define disconnected human draft timeout if needed.
 - Later: rarity/weighting, currency/shop, card caps, repair minigame cards, more roles, encounter generation, run termination and meta progression.
 
 ## Acceptance checks

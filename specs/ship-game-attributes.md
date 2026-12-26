@@ -31,7 +31,7 @@ The carpenter repairs damage sustained during an active encounter. The role is i
 
 ## Sight
 
-The ship has an upgradable sight range expressed as a world-space radius, used for the [fog of war in Chase](ship-game-chase.md). The initial radius and upgrade-owning role remain open.
+The ship has an upgradable sight range expressed as a world-space radius, used for the [fog of war in Chase](ship-game-chase.md). The normal encounter starts at radius 14; the helm owns sight upgrades. Isolated developer fixtures may use radius 22 to show their test targets.
 
 ## Weapons
 
