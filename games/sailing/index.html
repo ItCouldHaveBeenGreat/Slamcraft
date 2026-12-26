@@ -11,6 +11,7 @@
   <section id="start" class="panel">
     <h1>Sailing</h1><p>One ship. One crew.</p>
     <div id="mode-options">
+      <label for="encounter-select">Encounter</label><select id="encounter-select"><option value="chase">Chase</option><option value="battle">Battle</option></select>
       <button id="solo" disabled>Single player</button>
       <button id="create" disabled>Host on this display</button>
       <p id="static-notice" hidden>Multiplayer hosting requires the Slamcraft server.</p>
@@ -23,7 +24,7 @@
     <div id="scenarios"></div><button id="dev-back">Back</button>
   </section>
   <section id="lobby" class="panel" hidden>
-    <h1>Assemble your crew</h1>
+    <h1>Assemble your crew</h1><p id="lobby-encounter"></p>
     <div id="invite" hidden><img id="qr" alt="Scan this QR code with your phone to join the crew"><label for="link">Invite link</label><div class="invite-row"><input id="link" readonly><button id="copy">Copy</button></div></div>
     <p id="lobby-status" role="status"></p>
     <ul id="roster" aria-label="Crew roles"></ul>

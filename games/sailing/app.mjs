@@ -23,17 +23,17 @@ function reset(){release(false);stopped=true;clearTimeout(retry);ws?.close();ses
 function localMenu(){release(false);localSession?.close();clearInterval(localTimer);sessionStorage.removeItem(storageKey);history.replaceState(null,'',location.pathname+location.search);location.reload();}
 function startLocal(mode){
   const scenario=scenarios.find(s=>s.id===mode);
-  if(mode!=='solo'&&(!scenario||hosted))return;
+  if(!['solo','solo-battle'].includes(mode)&&(!scenario||hosted))return;
   localMode=mode;document.body.dataset.local=mode;
   history.replaceState(null,'','#'+mode);
-  show('dev-picker',false);show('local-actions',true);show('scenario-reset',!!scenario);
+  show('start',false);show('dev-picker',false);show('local-actions',true);show('scenario-reset',!!scenario);
   $('connection').textContent='Local session · no server';
-  $('encounter-title').textContent=scenario?.title??'Chase';
+  $('encounter-title').textContent=scenario?.title??(mode==='solo-battle'?'Battle':'Chase');
   localSession=createLocalSession({mode,onState:s=>{state=s;render();},onError:error});
   let tick=0;localSession.tick(0);
   localTimer=setInterval(()=>localSession.tick(1/30,++tick%2===0),1000/30);
 }
-$('solo').onclick=()=>startLocal('solo');
+$('solo').onclick=()=>startLocal($('encounter-select').value==='battle'?'solo-battle':'solo');
 $('dev').onclick=()=>{show('start',false);show('dev-picker',true);};
 $('dev-back').onclick=()=>{show('dev-picker',false);show('start',true);};
 $('local-menu').onclick=localMenu;
@@ -82,7 +82,7 @@ function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=['lobby','countdown'].includes(s.phase),finished=['won','failed'].includes(s.phase);
   show('start',false);show('lobby',lobby);show('display',shared&&!lobby);show('controller',!display&&!lobby&&!finished);show('result',finished||(s.phase==='paused'&&shared));document.body.classList.toggle('local-playing',local&&!lobby);
   if(lobby){
-    roster(s);show('invite',display);show('player-lobby',!display);show('role-choice',!local);
+    roster(s);$('lobby-encounter').textContent=s.encounter==='battle'?'Battle · Defeat the boss':'Chase · Reach the destination';show('invite',display);show('player-lobby',!display);show('role-choice',!local);
     $('lobby-status').textContent=s.phase==='countdown'?'Starting in '+Math.ceil(s.remaining/1000)+'…':local?'You steer; the other seats are bots. Ready when you are.':'Choose roles. All human players must be ready.';
     if(display){if($('qr').getAttribute('src')!==session.qr)$('qr').src=session.qr;$('link').value=session.url;}
     else if(me){
@@ -96,7 +96,9 @@ function render(){
   if(shared){
     show('crew-cards',!local);if(!local)cards(s.players);
     health($('hp'),s.ship);$('health-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp;
-    show('goal',!!s.goal);
+    if(!local)$('encounter-title').textContent=s.encounter==='battle'?'Battle':'Chase';
+    show('goal',!!s.goal||s.objective==='defeat-boss');
+    if(s.objective==='defeat-boss')$('goal').textContent='Defeat the boss';
     if(s.goal){const dx=s.goal.x-s.ship.x,dz=s.goal.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;
       $('goal').textContent='Destination '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+' · '+Math.round(Math.hypot(dx,dz))+' m';}
     $('elapsed').textContent=Math.floor(s.elapsed/60)+':'+String(Math.floor(s.elapsed%60)).padStart(2,'0');
@@ -142,12 +144,12 @@ function render(){
   }
   if(finished||s.phase==='paused'){
     $('result-title').textContent=s.phase==='won'?'Destination reached':s.phase==='failed'?'Ship lost':'Paused';
-    $('result-copy').textContent=s.phase==='paused'?'Waiting for the helmsperson to reconnect.':s.phase==='won'?'Chase completed.':'The crew ship has sunk.';
+    $('result-copy').textContent=s.phase==='paused'?'Waiting for the helmsperson to reconnect.':s.phase==='won'?(s.encounter==='battle'?'Battle completed.':'Chase completed.'):'The crew ship has sunk.';
     $('result').querySelector('a').hidden=s.phase==='paused'||local;show('result-menu',local&&finished);
   }
   if(s.phase!=='playing'&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
 }
-$('create').onclick=async()=>{try{$('create').disabled=true;remember(await api('create',{}));connect();}catch(e){error(e.message);$('create').disabled=false;}};
+$('create').onclick=async()=>{try{$('create').disabled=true;remember(await api('create',{encounter:$('encounter-select').value}));connect();}catch(e){error(e.message);$('create').disabled=false;}};
 $('join-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{remember(await api('join',{invite,name:$('name').value}));connect();}catch(ex){error(ex.message);button.disabled=false;}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='Copied';}catch{$('link').select();error('Select and copy the invite link.');}};
 $('role').onchange=()=>send('role',{role:$('role').value});
@@ -208,7 +210,7 @@ function renew(){
 }
 bindPointer($('helm'),'helm',updateHelm);bindPointer($('torpedo-steer'),'torpedo',updateTorpedo);bindPointer($('aim-pad'),'gunner',updateAim);
 setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});window.addEventListener('pagehide',()=>release(false));
-if(fragment==='solo'||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
+if(['solo','solo-battle'].includes(fragment)||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
 else if(hosted&&session)connect();
 else if(hosted&&invite){show('mode-options',false);show('join-form',true);}
 else {

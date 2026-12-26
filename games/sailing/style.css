@@ -40,3 +40,5 @@ body.local-playing #result{z-index:5}
 #torpedo-steer{width:100%;height:clamp(220px,53dvh,520px);margin:0 auto 8px}#torpedo-info{font-weight:700;color:var(--player);font-variant-numeric:tabular-nums}#weapon-extra{white-space:nowrap}.weapon-stats{flex-wrap:wrap}
 
 #torpedo-launch-panel{padding:22px 0}#torpedo-launch{width:min(100%,320px);min-height:64px;font-size:1.25rem;margin-bottom:10px}
+
+.enemy-health.boss-health{width:100px;height:8px;}

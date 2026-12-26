@@ -19,6 +19,11 @@ export const chaserDefaults=Object.freeze({
   ...cannonDefaults,type:'chaser',radius:.68,maxSpeed:4.8,acceleration:2,maxHp:40,
   standOff:8,resumeDistance:12,fireDistance:10,shotDamage:10,reload:3.5,
 });
+export const bossDefaults=Object.freeze({
+  ...cannonDefaults,type:'boss',radius:2.25,maxHp:600,armor:0,maxSpeed:1.3,acceleration:.8,turnSpeed:45,
+  activationRadius:24,standOff:11,resumeDistance:14,fireDistance:15,shotDamage:8,shotSpeed:4.95,shotRange:24,
+  salvoCount:5,salvoInterval:.25,reload:4.5,
+});
 export const towerDefaults=Object.freeze({...cannonDefaults,type:'tower',radius:.9,maxHp:65,armor:2,
   maxSpeed:0,activationRadius:26,fireDistance:26,shotRange:32,reload:4});
 export const specialWeapons=Object.freeze({
@@ -53,6 +58,11 @@ export const map = Object.freeze({
   ].map(([x,z],id)=>({id,x,z})),
   enemies:[...[[-8,-48],[-7,-111],[-9,-202],[-7,-299]].map(([x,z],id)=>({id,x,z,type:'explosive',heading:180})),
     ...[[-8,-83],[-9,-172],[-8,-270]].map(([x,z],id)=>({id:id+4,x,z,type:'cannon',heading:180}))],
+});
+export const battleMap=Object.freeze({
+  encounter:'battle',bossId:0,goalRadius:3,gunnerBots:true,
+  left:-30,right:30,start:35,end:-35,goal:null,reefs:[],mines:[],
+  enemies:[{id:0,type:'boss',x:0,z:-14,heading:180}],
 });
 export const clamp = (v,min,max) => Math.max(min, Math.min(max,v));
 export const normalize = a => ((a%360)+360)%360;
@@ -151,7 +161,7 @@ export function createEncounter(config=defaults,course=map) {
   const shots=[],lastFire=new Map(),contacts=new Set();
   const mines=(course.mines??[]).map(m=>({...m,r:m.r??config.mineRadius}));
   function spawnEnemy(f){
-    const attrs={...(f.type==='tower'?towerDefaults:f.type==='chaser'?chaserDefaults:f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
+    const attrs={...(f.type==='boss'?bossDefaults:f.type==='tower'?towerDefaults:f.type==='chaser'?chaserDefaults:f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
     return {id:f.id,type:f.type??'explosive',supportId:f.supportId,lane:f.lane,x:f.x,z:f.z,heading:f.heading??180,speed:0,
       hp:attrs.maxHp,maxHp:attrs.maxHp,r:attrs.radius,active:f.type==='chaser',circling:false,lastFire:-Infinity,attrs};
   }
@@ -167,7 +177,7 @@ export function createEncounter(config=defaults,course=map) {
   let nextDelayed=0;
   const crewEnemyContacts=new Set();
   const explosions=[],enemyTerrainContacts=new Map(),enemyPairContacts=new Set();
-  let time=0,phase='playing',nextShot=0;
+  let time=0,phase='playing',nextShot=0,goal=course.goal??null,goalCreatedAt=-Infinity;
   function resolveTerrain(body,attributes,oldContacts){
     const impact=body.speed,nextContacts=new Set(),radius=attributes.radius;
     function contact(id,nx,nz,depth){
@@ -201,7 +211,10 @@ export function createEncounter(config=defaults,course=map) {
       const {kind,target}=queue[i],collection=kind==='mine'?mines:enemies,index=collection.indexOf(target);
       if(index<0)continue;
       collection.splice(index,1);
-      if(kind==='enemy'&&target.type!=='explosive'){destructionEffect('enemy:'+target.id,target,2.2);continue;}
+      if(kind==='enemy'&&course.encounter==='battle'&&target.id===course.bossId&&target.type==='boss'&&!goal){
+        goal={x:target.x,z:target.z,r:course.goalRadius??3};goalCreatedAt=time;
+      }
+      if(kind==='enemy'&&target.type!=='explosive'){destructionEffect('enemy:'+target.id,target,target.type==='boss'?target.r*2:2.2);continue;}
       const radius=kind==='mine'?config.mineBlastRadius:target.attrs.blastRadius;
       const maxDamage=kind==='mine'?config.mineDamage:target.attrs.blastDamage;
       ship.hp=Math.max(0,ship.hp-blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor));
@@ -256,7 +269,7 @@ export function createEncounter(config=defaults,course=map) {
     return course.reefs.every(c=>(e.type==='tower'&&c.id===e.supportId)||!segmentHitsCircle(e.x,e.z,ship.x-e.x,ship.z-e.z,c));
   }
   function enemyInput(e){
-    if(e.type!=='cannon'&&e.type!=='chaser')return pursuitInput(e,ship,course,e.attrs);
+    if(e.type!=='cannon'&&e.type!=='chaser'&&e.type!=='boss')return pursuitInput(e,ship,course,e.attrs);
     const distance=Math.hypot(e.x-ship.x,e.z-ship.z),a=e.attrs;
     if(distance>a.resumeDistance)e.circling=false;
     else if(distance<=a.fireDistance)e.circling=true;
@@ -279,7 +292,27 @@ export function createEncounter(config=defaults,course=map) {
     const desired=normalize(bearing+(e.id%2===0?1:-1)*tangent);
     return pursuitInput(e,ship,course,a,desired);
   }
+  function surfaceShot(e,x,z,offset){
+    const a=e.attrs;
+    e.lastFire=time;
+    shots.push({id:++nextShot,owner:'enemy:'+e.id,faction:'enemy',sourceEnemyId:e.id,color:'#c74c40',
+      x:e.x+x*offset,z:e.z+z*offset,dx:x,dz:z,speed:a.shotSpeed,damage:a.shotDamage,remaining:a.shotRange});
+  }
+  function bossFire(e){
+    const a=e.attrs;
+    if(!e.active||shots.length>=100)return;
+    if(!e.salvo||e.salvo.left===0){
+      const dx=ship.x-e.x,dz=ship.z-e.z,d=Math.hypot(dx,dz);
+      if(d>a.fireDistance||d<=e.r+.1||!clearShot(e)||time-e.lastFire<a.reload-1e-8)return;
+      e.salvo={left:a.salvoCount,nextAt:time,dx:dx/d,dz:dz/d};
+    }
+    const salvo=e.salvo;
+    if(time+1e-8<salvo.nextAt)return;
+    surfaceShot(e,salvo.dx,salvo.dz,e.r+.1);
+    salvo.left--;salvo.nextAt+=a.salvoInterval;
+  }
   function enemyFire(e){
+    if(e.type==='boss'){bossFire(e);return;}
     const a=e.attrs,dx=ship.x-e.x,dz=ship.z-e.z,d=Math.hypot(dx,dz);
     if((e.type!=='cannon'&&e.type!=='chaser'&&e.type!=='tower')||!e.active||d>a.fireDistance||d===0||
       !clearShot(e)||time-e.lastFire<a.reload-1e-8||shots.length>=100)return;
@@ -294,9 +327,7 @@ export function createEncounter(config=defaults,course=map) {
       e.heading=normalize(Math.atan2(dx,-dz)*180/Math.PI);
     }
     if(offset>=d)return;
-    e.lastFire=time;
-    shots.push({id:++nextShot,owner:'enemy:'+e.id,faction:'enemy',sourceEnemyId:e.id,color:'#c74c40',
-      x:e.x+x*offset,z:e.z+z*offset,dx:x,dz:z,speed:a.shotSpeed,damage:a.shotDamage,remaining:a.shotRange});
+    surfaceShot(e,x,z,offset);
   }
   function step(input,dt=1/30) {
     if(phase!=='playing')return;
@@ -428,7 +459,7 @@ export function createEncounter(config=defaults,course=map) {
     if(ship.hp>0)for(const e of enemies)enemyFire(e);
     for(const e of enemyTerrainContacts.keys())if(!enemies.includes(e))enemyTerrainContacts.delete(e);
     if(ship.hp<=0){destructionEffect('crew',ship,2.6);phase='failed';}
-    else if(course.goal&&Math.hypot(ship.x-course.goal.x,ship.z-course.goal.z)<=course.goal.r)phase='won';
+    else if(goal&&time>goalCreatedAt+1e-8&&Math.hypot(ship.x-goal.x,ship.z-goal.z)<=goal.r)phase='won';
     if(phase==='playing')while(nextDelayed<delayed.length&&time+1e-8>=delayed[nextDelayed].at){
       enemies.push(spawnEnemy({...delayed[nextDelayed++].spawn,id:nextEnemy++}));
     }
@@ -465,5 +496,5 @@ export function createEncounter(config=defaults,course=map) {
     return status;
   }
   return {ship,shots,mines,enemies,explosions,step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
-    launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get time(){return time},get phase(){return phase},config};
+    launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get goal(){return goal},get objective(){return course.encounter==='battle'&&!goal?'defeat-boss':goal?'reach-goal':null},get time(){return time},get phase(){return phase},config};
 }

@@ -91,7 +91,7 @@ const server = createServer(async (req, res) => {
       const action = path.endsWith('/create') ? 'create' : 'join';
       limit(req.socket.remoteAddress, action);
       const body = await jsonBody(req);
-      return send(200, action === 'create' ? sailing.create(publicOrigin ?? 'http://' + req.headers.host) : sailing.join(body));
+      return send(200, action === 'create' ? sailing.create(publicOrigin ?? 'http://' + req.headers.host, body.encounter??'chase') : sailing.join(body));
     } catch (error) {
       return send(error instanceof RoomError ? error.status : 503, {error:error instanceof RoomError ? error.message : 'Room service unavailable.'});
     }

@@ -1,5 +1,5 @@
 import { createRoomCore } from './room-core.mjs';
-import { createEncounter, defaults, chaserWave } from './model.mjs';
+import { createEncounter, defaults, chaserWave, battleMap } from './model.mjs';
 
 export const scenarios=Object.freeze([
   Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and mortar fire.'}),
@@ -12,6 +12,7 @@ export const scenarios=Object.freeze([
   Object.freeze({id:'dev-torpedo',name:'Gunner — guided torpedo',title:'Torpedo test',role:'gunner-1',description:'Press Launch, then steer into clustered ships.'}),
   Object.freeze({id:'dev-rapid',name:'Gunner — rapid-fire gun',title:'Rapid-fire test',role:'gunner-1',description:'Point and hold to fire at ships without pulling back.'}),
   Object.freeze({id:'dev-mortar',name:'Gunner — mortar',title:'Mortar test',role:'gunner-1',description:'Lob shells over an island into a cluster of enemy ships.'}),
+  Object.freeze({id:'dev-battle',name:'Helm — Battle',title:'Battle',role:'helm',description:'Dodge boss salvos while three mortar bots attack, then sail to the wreck site.'}),
   Object.freeze({id:'dev-tower',name:'Gunner — island tower',title:'Island tower test',role:'gunner-1',description:'Destroy a long-range island cannon with your mortar.'}),
 ]);
 const gunnerCourse=Object.freeze({left:-50,right:50,start:50,end:-50,goal:null,reefs:[],mines:[]});
@@ -38,7 +39,7 @@ const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mor
   stationary(0,0,-14),stationary(1,2.7,-14),stationary(2,-2.7,-14),
 ]});
 const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-19,r:3,kind:'rock'}],towers:[{id:0,reefId:0,bearing:180}]});
-const scenarioCourses={'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
+const scenarioCourses={'dev-battle':battleMap,'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
@@ -47,14 +48,14 @@ class LocalRoomError extends Error {
 // the same player commands via an in-process link rather than a network socket.
 export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=>{},onError=()=>{}}={}) {
   const scenario=scenarios.find(s=>s.id===mode);
-  if(mode!=='solo'&&!scenario)throw Error('Unknown local scenario.');
+  if(!['solo','solo-battle'].includes(mode)&&!scenario)throw Error('Unknown local scenario.');
   let nextId=0,displayState,playerState,closed=false;
   const service=createRoomCore({
     clock,secret:()=>String(++nextId),makeInvite:()=>({}),RoomError:LocalRoomError,maxRooms:1,roomLifetimeMs:Infinity,
     countdownMs:scenario?0:5000,
-    encounterFactory:scenario?()=>createEncounter(defaults,scenarioCourses[scenario.id]):createEncounter,
+    ...(scenario?{encounterFactory:()=>createEncounter(defaults,scenarioCourses[scenario.id])}:{}),
   });
-  const room=service.create();
+  const room=service.create(undefined,mode==='solo-battle'||mode==='dev-battle'?'battle':'chase');
   const open=(member,receive)=>service.connect(member.key,{
     send:message=>{if(message.type==='state')receive(structuredClone(message));else if(message.type==='error')onError(message.message);},
     close(){},

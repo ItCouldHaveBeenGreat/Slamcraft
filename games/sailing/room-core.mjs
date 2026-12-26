@@ -1,4 +1,4 @@
-import { createEncounter, shotParameters, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
+import { createEncounter, defaults, map, battleMap, shotParameters, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
 
 export const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
 export const colors=['#ff5829','#ffe15a','#ff668e','#c39bff','#b8f35a'];
@@ -6,7 +6,7 @@ const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
 const safeName=v=>typeof v==='string'?v.trim().slice(0,24):'';
-export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory=createEncounter}={}) {
+export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory=mode=>createEncounter(defaults,mode==='battle'?battleMap:map)}={}) {
   const rooms=new Map(), sessions=new Map();
   const validCrew=r=>r.players.length>0&&r.players.some(p=>p.role==='helm'&&p.link)&&
     r.players.every(p=>p.role&&p.ready&&p.link);
@@ -17,11 +17,12 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   function prune() {const now=clock();for(const r of rooms.values()) {
     if(now-r.created>roomLifetimeMs || (now-r.created>60000 && ![r.display,...r.players].some(p=>p.link) && now-r.lastActive>60000)) destroy(r);
   }}
-  function create(origin) {
+  function create(origin,encounter='chase') {
+    if(!['chase','battle'].includes(encounter))throw new RoomError(400,'Unknown encounter.');
     prune();if(rooms.size>=maxRooms) throw new RoomError(429,'Room capacity reached.');
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
-    const room={invite,display,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[]};
+    const room={invite,display,encounter,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[]};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
   }
@@ -44,11 +45,11 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   function snapshot(room, member) {
     const g=room.game, now=clock();
     const players=room.players.map(({id,name,color,role,ready,link})=>({id,name,color,role,ready,connected:!!link}));
-    const state={type:'state',phase:room.phase,players,you:member.id,remaining:Math.max(0,room.deadline-now),
+    const state={type:'state',phase:room.phase,encounter:room.encounter,players,you:member.id,remaining:Math.max(0,room.deadline-now),
       bots:roles.filter(role=>!players.some(p=>p.role===role)&&role!=='helm')};
     if(member===room.display) state.invite=room.invite;
     if(g) {
-      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.course.goal;
+      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;
       if(member.role?.startsWith("gunner-"))state.weapon=g.weaponStatus(member.id,weaponType(room,member));
       if(member===room.display) {
         const visible=c=>Math.hypot(c.x-g.ship.x,c.z-g.ship.z)<=g.ship.sight+(c.r??0);
@@ -172,7 +173,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         }
         if(!validCrew(r)){r.phase='lobby';r.deadline=0;}
         else if(r.phase==='lobby'){r.phase='countdown';r.deadline=now+countdownMs;}
-        else if(now>=r.deadline){r.phase='playing';r.deadline=0;r.game=encounterFactory();r.input=neutral();startBots(r);}
+        else if(now>=r.deadline){r.phase='playing';r.deadline=0;r.game=encounterFactory(r.encounter);r.input=neutral();startBots(r);}
       } else if(r.phase==='paused'&&r.players.some(p=>p.role==='helm'&&p.link)) {
         r.phase='playing';r.input=neutral();r.aims.clear();
       } else if(r.phase==='playing') {

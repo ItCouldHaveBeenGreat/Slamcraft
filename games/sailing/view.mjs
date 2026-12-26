@@ -43,6 +43,13 @@ function makeCannonShip(){
     sail:new THREE.MeshStandardMaterial({color:0xc65b51,side:THREE.DoubleSide,roughness:1}),flag:mat(0xae3833)});
   ship.scale.setScalar(.84);return ship;
 }
+function makeBoss(p){
+  const ship=makeShip({wood:mat(0x734332),lightWood:mat(0xb17a49),darkWood:mat(0x432d29),
+    sail:new THREE.MeshStandardMaterial({color:0x913b43,side:THREE.DoubleSide,roughness:1}),flag:mat(0x63242f)});
+  // Collision radius is 2.5x the crew radius. The familiar sailboat silhouette
+  // becomes a noticeably larger flagship without requiring new assets.
+  ship.scale.setScalar(p.r/.9);return ship;
+}
 function makeTower(){
   const g=new THREE.Group(),stone=mat(0x96918b),trim=mat(0xc6baa2),gun=mat(0x353b42);
   cylinder(g,.59,.77,1.25,0,.72,0,stone,8);
@@ -258,8 +265,8 @@ export function createView(container){
       }
       box(boundary,right-left+8,1,2,0,.5,start+1,mat(0x827a68));
       box(boundary,right-left+8,1,2,0,.5,end-1,mat(0x827a68));
-      if(s.goal)goal.position.set(s.goal.x,.12,s.goal.z);
     }
+    if(s.goal){goal.position.set(s.goal.x,.12,s.goal.z);goal.scale.setScalar(s.goal.r/3);}
   }
   function synchronize(map,list,make,apply){
     const ids=new Set(list.map(p=>p.id));
@@ -281,7 +288,7 @@ export function createView(container){
     wake.visible=s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
     camera.position.set(current.x,30,current.z+24);camera.lookAt(current.x,0,current.z);camera.updateMatrixWorld();
     cloudUniforms.center.value.set(current.x,current.z);cloudUniforms.radius.value=s.sight;cloudUniforms.time.value=t/1000;
-    goal.visible=!!state.goal&&Math.hypot(s.x-state.goal.x,s.z-state.goal.z)<=s.sight+3;
+    goal.visible=!!state.goal&&Math.hypot(s.x-state.goal.x,s.z-state.goal.z)<=s.sight+(state.goal?.r??3);
     for(const {l,x,z} of ripples){const cell=4;
       l.position.set(Math.floor(current.x/cell)*cell+(x-4)*cell+Math.sin(x+z)*1.1,.035,Math.floor(current.z/cell)*cell+(z-4)*cell+Math.sin(x*z+1)*1.2);
       l.visible=Math.hypot(l.position.x-current.x,l.position.z-current.z)<s.sight;
@@ -292,14 +299,14 @@ export function createView(container){
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
     });
     synchronize(enemyShips,enemyMotion.sample(t),p=>{
-      const o=p.type==='tower'?makeTower():p.type==='chaser'?makeChaser():p.type==='cannon'?makeCannonShip():makeAttacker();
-      const bar=document.createElement('div');bar.className='enemy-health';bar.setAttribute('aria-hidden','true');
+      const o=p.type==='boss'?makeBoss(p):p.type==='tower'?makeTower():p.type==='chaser'?makeChaser():p.type==='cannon'?makeCannonShip():makeAttacker();
+      const bar=document.createElement('div');bar.className=p.type==='boss'?'enemy-health boss-health':'enemy-health';bar.setAttribute('aria-hidden','true');
       bar.append(document.createElement('div'));container.append(bar);o.userData.healthBar=bar;return o;
     },(o,p)=>{
       o.position.set(p.x,0,p.z);o.rotation.y=-p.heading*Math.PI/180;
       const bar=o.userData.healthBar,projected=new THREE.Vector3(p.x,0,p.z).project(camera);
       const w=container.clientWidth,h=container.clientHeight,pct=Math.max(0,Math.min(100,p.hp/p.maxHp*100));
-      const bx=(projected.x+1)*w/2,by=(1-projected.y)*h/2+Math.max(10,h*.025);
+      const bx=(projected.x+1)*w/2,by=(1-projected.y)*h/2+Math.max(10,h*.025)+(p.type==='boss'?12:0);
       bar.hidden=bx<0||bx>w||by<0||by>h;
       bar.style.left=bx+'px';bar.style.top=by+'px';
       bar.firstElementChild.style.width=pct+'%';

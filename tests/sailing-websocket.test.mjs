@@ -25,9 +25,15 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
     const auth=wait(ws,m=>m.type==='authenticated');ws.send(JSON.stringify({type:'auth',key:player.key}));await auth;return ws;}
   const room=await api('create',{}),helm=await api('join',{invite:room.invite,name:'Helm'}),gun=await api('join',{invite:room.invite,name:'Gunner'});
   const h=await connect(helm),g=await connect(gun),d=await connect(room);
+  const battle=await api('create',{encounter:'battle'}),battleHelm=await api('join',{invite:battle.invite,name:'Battle helm'});
+  const bh=await connect(battleHelm),bd=await connect(battle);
+  const battlePlaying=wait(bd,m=>m.phase==='playing');
+  bh.send(JSON.stringify({type:'ready',ready:true}));
   const send=(ws,type,data)=>ws.send(JSON.stringify({type,...data}));
   const countdown=wait(d,m=>m.phase==='countdown');send(h,'ready',{ready:true});send(g,'ready',{ready:true});await countdown;
-  const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);
+  const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);assert.equal(playing.encounter,'chase');
+  const bossStart=await battlePlaying;assert.equal(bossStart.encounter,'battle');assert.equal(bossStart.objective,'defeat-boss');
+  assert.equal(bossStart.goal,null);assert.deepEqual(bossStart.enemies.map(e=>[e.type,e.hp]),[['boss',600]]);
   assert.equal(playing.weapon,undefined);
   const gunReady=await wait(g,m=>m.phase==='playing'&&m.weapon?.remaining===0);assert.equal(gunReady.weapon.name,'Mortar');assert.equal(gunReady.weapon.damage,36);
   assert.ok(playing.mines.some(m=>m.id===0));assert.deepEqual(playing.explosions,[]);
