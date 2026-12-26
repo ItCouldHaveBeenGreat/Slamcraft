@@ -37,14 +37,14 @@ Enemy cannon projectiles and crew mortar shells should be slow enough that a mov
 
 ## Optional pickups
 
-Place optional collectibles along the course. Some can be collected by sailing through them; defeated enemies may drop collectibles that can also be collected by sailing through them. Each collectible grants an extra roll in the [upgrade draft](ship-game-upgrades.md) at the end of the encounter. They are not required to reach the goal. Each optional reward should present an understandable challenge or tradeoff: for example, defeat a reward-bearing enemy, navigate a mine-surrounded pickup, or enter and backtrack from a dead-end detour. Avoid placing rewards without an associated challenge. Their types, roll allocation, spawn frequency, and collection radii remain open.
+Place optional collectibles along the course. Some can be collected by sailing through them; defeated enemies may drop collectibles that can also be collected by sailing through them. Each collectible grants an extra roll in the [upgrade draft](ship-game-upgrades.md) at the end of the encounter. They are not required to reach the goal. Each optional reward should present an understandable challenge or tradeoff: for example, defeat a reward-bearing enemy, navigate a mine-surrounded pickup, or enter and backtrack from a dead-end detour. Avoid placing rewards without an associated challenge. For the current fixed map, use five floating gold reward boxes: three near the existing mine or enemy threats (5, −46; −12, −83; 5, −219), one on the far western side near the tower and island (−15, −236), and one in the far eastern coastal passage beyond the island (15.6, −334). All are optional; use the same swept pickup radius of 0.7 and extra-roll reward for each. The HUD shows collected / available boxes without revealing hidden locations; Treasure spotter still reveals directions. Enemy drops and additional reward types remain later decisions.
 
 ## Open decisions
 
 - Corridor dimensions, initial route layout, placement method, cliff contact response, obstacle collision damage and bounce equations.
 - Mine balance and future variants, enemy attack and spawn details, projectile and steering parameters, and armor applicability to other collision damage.
 - Camera zoom/framing and cloud rendering details remain tunable.
-- Pickup reward model, goal-circle radius and precise arrival geometry, run consequences of failure, and what carries over between encounters.
+- Additional pickup types and enemy drops; fine-tuning goal and arrival geometry.
 
 ## Acceptance checks
 
