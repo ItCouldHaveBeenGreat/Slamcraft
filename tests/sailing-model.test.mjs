@@ -68,7 +68,7 @@ test('rooms enforce five human seats, unique roles, invalid credentials and cros
 });
 
 test('the shorter Chase course has a collision-free navigation route around two minutes',()=>{
-  const g=createEncounter(defaults,{...map,delayedEnemies:[]}),waypoints=[[13,-13],[13,-365],[0,-390]];
+  const g=createEncounter(defaults,{...map,pursuit:null}),waypoints=[[13,-13],[13,-365],[0,-390]];
   let index=0;
   while(g.phase==='playing'&&g.time<140){
     const [x,z]=waypoints[index],dx=x-g.ship.x,dz=z-g.ship.z;

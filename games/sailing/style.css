@@ -44,3 +44,10 @@ body.local-playing #result{z-index:5}
 .enemy-health.boss-health{width:100px;height:8px;}
 
 #aim-cooldown-x{pointer-events:none;fill:none;stroke-linecap:round}.cooldown-x-outline{stroke:#20383e;stroke-width:7}.cooldown-x-mark{stroke:#f8e5c2;stroke-width:4}
+
+#pursuit-warning{position:absolute;top:64px;left:50%;transform:translateX(-50%);text-align:center;padding:8px 15px;border-radius:10px;background:#163c49e8;color:#fff1d2;pointer-events:none;white-space:nowrap}
+#pursuit-warning span{display:block;font-size:.85rem;font-weight:700}#pursuit-countdown{display:block;font-size:clamp(1.4rem,3vw,2.2rem);line-height:1.05;font-variant-numeric:tabular-nums;color:#ffcc65}
+#helm-speed{margin-left:auto;margin-right:12px;font-size:clamp(1rem,3.5vw,1.35rem);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;color:#f7f1de}
+body.local-playing #pursuit-warning{top:12px;padding:6px 12px}
+#display{container-type:inline-size}
+@container (max-width:560px){#display.pursuit-active .hud{top:138px}#display.pursuit-active #crew-cards{top:138px}body.local-playing #display.pursuit-active .hud{top:70px}}

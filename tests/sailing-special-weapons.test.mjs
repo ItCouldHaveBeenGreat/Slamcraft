@@ -43,8 +43,8 @@ test('torpedo swept contact splashes clustered hulls with flat armor, no direct 
   assert.ok(g.fire('gun','#fff',0,1,'torpedo'));
   for(let i=0;i<90&&g.shots.length;i++){g.steerTorpedo('gun',0,1);g.step(neutral);}
   const blast=g.explosions.find(e=>e.kind==='weapon');assert.ok(blast);assert.equal(blast.radius,4.5);
-  const e=g.enemies.find(e=>e.id===1);near(e.hp,60-blastDamage(Math.hypot(e.x-blast.x,e.z-blast.z),e.r,4.5,65,5));
-  assert.equal(g.enemies.some(e=>e.id===0),false);assert.equal(g.enemies.find(e=>e.id===2).hp,60);assert.equal(g.ship.hp,100);
+  const e=g.enemies.find(e=>e.id===1);near(e.hp,80-blastDamage(Math.hypot(e.x-blast.x,e.z-blast.z),e.r,4.5,65,5));
+  const hit=g.enemies.find(e=>e.id===0);near(hit.hp,80-blastDamage(Math.hypot(hit.x-blast.x,hit.z-blast.z),hit.r,4.5,65));assert.equal(g.enemies.find(e=>e.id===2).hp,80);assert.equal(g.ship.hp,100);
   const reef=createEncounter(defaults,course({reefs:[{id:0,x:0,z:-3,r:.8}],mines:[{id:0,x:1,z:-3.5}]}));
   reef.fire('gun','#fff',0,1,'torpedo');step(reef,30);
   assert.equal(reef.mines.length,0);assert.ok(reef.ship.hp<100);assert.ok(reef.explosions.some(e=>e.kind==='weapon'));
@@ -56,13 +56,13 @@ test('torpedo swept contact splashes clustered hulls with flat armor, no direct 
 test('mortar ignores overflown objects and applies landing-time splash only',()=>{
   const g=createEncounter(defaults,course({reefs:[{id:0,x:0,z:-7,r:2}],enemies:[enemy(0,0,-5),enemy(1,0,-14),enemy(2,2.5,-14),enemy(3,10,-14)]}));
   assert.ok(g.fire('gun','#fff',0,.45,'mortar'));
-  step(g,20);assert.ok(g.shots[0].height>2);assert.equal(g.enemies[0].hp,60);assert.equal(g.explosions.length,0);
-  step(g,17);assert.equal(g.enemies[1].hp,60);
+  step(g,20);assert.ok(g.shots[0].height>2);assert.equal(g.enemies[0].hp,80);assert.equal(g.explosions.length,0);
+  step(g,17);assert.equal(g.enemies[1].hp,80);
   // Move a target away before landing and another into the circle.
   g.enemies[2].x=10;g.enemies[3].x=2;
   step(g,20);assert.equal(g.shots.length,0);
   const b=g.explosions.find(e=>e.kind==='weapon');assert.ok(b);near(b.z,-14);
-  assert.equal(g.enemies[0].hp,60);assert.equal(g.enemies[1].hp,24);assert.equal(g.enemies[2].hp,60);assert.ok(g.enemies[3].hp<60);assert.equal(g.ship.hp,100);
+  assert.equal(g.enemies[0].hp,80);assert.equal(g.enemies[1].hp,44);assert.equal(g.enemies[2].hp,80);assert.ok(g.enemies[3].hp<80);assert.equal(g.ship.hp,100);
   assert.equal(g.fire('gun','#fff',0,1,'mortar'),false);
 });
 test('mortar has a half-radius splash and 5% slower travel, with precise landing falloff',()=>{
@@ -70,12 +70,12 @@ test('mortar has a half-radius splash and 5% slower travel, with precise landing
   assert.ok(g.fire('gun','#fff',0,.45));
   assert.equal(g.shots[0].speed,7.125);assert.equal(g.shots[0].blastRadius,1.9);
   const ticks=Math.ceil(13/7.125*30);
-  step(g,ticks-1);assert.ok(g.shots.length);assert.equal(g.enemies[0].hp,60);
+  step(g,ticks-1);assert.ok(g.shots.length);assert.equal(g.enemies[0].hp,80);
   step(g,1);assert.equal(g.shots.length,0);
   const b=g.explosions.find(e=>e.kind==='weapon');assert.equal(b.radius,1.9);near(b.z,-14);
-  assert.equal(g.enemies[0].hp,24);
-  near(g.enemies[1].hp,60-blastDamage(2,g.enemies[1].r,1.9,36));
-  assert.equal(g.enemies[2].hp,60);
+  assert.equal(g.enemies[0].hp,44);
+  near(g.enemies[1].hp,80-blastDamage(2,g.enemies[1].r,1.9,36));
+  assert.equal(g.enemies[2].hp,80);
 });
 test('rapid hold sends repeated rate-limited cannon rounds, release and input timeout stop emission',()=>{
   const l=local('dev-rapid');assert.equal(l.state.weapon.type,'rapid');
@@ -96,7 +96,7 @@ test('real developer fixtures equip each special controller, reset and authority
   t.step(10,{type:'torpedo',x:1,y:1});assert.ok(t.state.weapon.torpedo.heading>0);
   assert.ok(t.state.shots.every(s=>s.profile===undefined&&s.input===undefined));
   t.session.close();const fresh=local('dev-torpedo');assert.equal(fresh.state.weapon.torpedo,undefined);assert.equal(fresh.state.weapon.remaining,0);fresh.session.close();
-  const m=local('dev-mortar');assert.equal(m.state.weapon.type,'mortar');fire(m,0,.45);m.step(60);assert.ok(m.state.enemies.some(e=>e.hp<60));m.session.close();
+  const m=local('dev-mortar');assert.equal(m.state.weapon.type,'mortar');fire(m,0,.45);m.step(60);assert.ok(m.state.enemies.some(e=>e.hp<80));m.session.close();
   const tower=local('dev-tower');assert.equal(tower.state.enemies[0].type,'tower');assert.equal(tower.state.weapon.type,'mortar');tower.session.close();
 });
 test('tower stays on its supporting island, fires beyond ship range and can be destroyed from exposed side',()=>{
@@ -105,7 +105,7 @@ test('tower stays on its supporting island, fires beyond ship range and can be d
   assert.ok(Math.hypot(x,z)>12);assert.equal(g.shots[0].owner,'enemy:0');
   assert.ok(Math.hypot(g.shots[0].x-reef.x,g.shots[0].z-reef.z)>reef.r);
   step(g,150);assert.equal(t.x,x);assert.equal(t.z,z);assert.equal(t.speed,0);assert.ok(g.ship.hp<100);
-  for(const owner of ['a','b','c','d'])assert.ok(g.fire(owner,'#fff',0,1,'cannon'));
+  for(const owner of ['a','b','c','d','e','f','g','h'])assert.ok(g.fire(owner,'#fff',0,1,'cannon'));
   step(g,140);assert.equal(g.enemies.length,0);assert.equal(g.course.reefs[0],reef);
   const blocked=createEncounter(defaults,course({reefs:[reef,{id:1,x:0,z:-10,r:2}],towers:[{id:0,reefId:0,bearing:180}]}));
   step(blocked,30);assert.equal(blocked.shots.length,0);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEncounter, defaults, chaserDefaults, chaserWave, map, clamp, leadShot, leadMortar, direction, shotParameters } from '../games/sailing/model.mjs';
+import { createEncounter, defaults, chaserDefaults, cannonDefaults, explosiveDefaults, towerDefaults, bossDefaults, chaserWave, map, clamp, leadShot, leadMortar, direction, shotParameters } from '../games/sailing/model.mjs';
 import { createLocalSession } from '../games/sailing/local-session.mjs';
 import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
 const neutral={x:0,y:0};
@@ -27,7 +27,7 @@ function hosted(c,humanGunner=false){
     pause(){h.disconnect();},resume(){h=connectHelm();service.tick(0);},
     step(n){for(let i=0;i<n;i++){now+=1000/30;service.tick();}}};
 }
-test('Chase wave appears once at 30 simulation seconds at the original start, not at the current crew',()=>{
+test('One-off delayed fixture appears once at 30 simulation seconds at the original start, not at the current crew',()=>{
   const g=createEncounter(defaults,course({delayedEnemies:chaserWave(),enemies:[enemy(7,35,-50)]}));
   step(g,899,{x:0,y:1});assert.equal(g.enemies.filter(e=>e.type==='chaser').length,0);
   g.step({x:0,y:1});
@@ -38,11 +38,35 @@ test('Chase wave appears once at 30 simulation seconds at the original start, no
   const terminal=createEncounter(defaults,course({goal:{x:0,z:0,r:1},delayedEnemies:chaserWave(.1)}));
   step(terminal,10);assert.equal(terminal.phase,'won');assert.equal(terminal.enemies.length,0);
 });
+test('standard Chase repeats waves from original start, escalates at 90s, and countdown is authoritative',()=>{
+  const g=createEncounter({...defaults,maxHp:1000},course({pursuit:map.pursuit,enemies:[enemy(7,35,-50)]}));
+  assert.deepEqual(g.pursuit,{remaining:30,count:2});g.ship.z=-200;
+  let elapsed=0,id=8;
+  for(const [at,count] of [[30,2],[50,2],[70,2],[90,3],[110,3],[130,3]]){
+    step(g,Math.round((at-elapsed)*30)-1);near(g.pursuit.remaining,1/30);assert.equal(g.pursuit.count,count);
+    assert.equal(g.enemies.filter(e=>e.type==='chaser').length,0);
+    g.step(neutral);
+    const wave=g.enemies.filter(e=>e.type==='chaser');
+    assert.equal(wave.length,count);assert.deepEqual(wave.map(e=>e.id),Array.from({length:count},()=>id++));
+    assert.deepEqual(wave.map(e=>[e.x,e.z,e.speed]),count===2?[[-1.8,0,0],[1.8,0,0]]:[[-1.8,0,0],[1.8,0,0],[0,0,0]]);
+    assert.ok(wave.every(e=>e.hp===52&&e.active));
+    if(count===3)assert.equal(wave[2].lane,((at-30)/20)%2);
+    near(g.pursuit.remaining,20);
+    // Destroy prior wave without advancing the schedule: future waves are independent.
+    for(const e of wave)e.hp=0;g.step(neutral);elapsed=at+1/30;
+  }
+});
+test('pursuit stops when encounter resolves and other scenarios have no countdown',()=>{
+  const terminal=createEncounter(defaults,course({goal:{x:0,z:0,r:1},pursuit:{firstAt:.1,interval:20,tripleAt:90}}));
+  step(terminal,20);assert.equal(terminal.phase,'won');assert.equal(terminal.enemies.length,0);assert.equal(terminal.pursuit,null);
+  assert.equal(createEncounter(defaults,course()).pursuit,null);
+  assert.deepEqual([explosiveDefaults.maxHp,cannonDefaults.maxHp,chaserDefaults.maxHp,towerDefaults.maxHp,bossDefaults.maxHp],[25,80,52,130,1200]);
+});
 test('chaser delay freezes during helm disconnect; reset creates a fresh schedule',()=>{
-  const c=course({delayedEnemies:chaserWave(1)});
-  const h=hosted(c);h.step(29);assert.equal(h.state.enemies.length,0);
-  h.pause();h.step(90);assert.equal(h.state.phase,'paused');assert.equal(h.game.enemies.length,0);near(h.game.time,29/30);
-  h.resume();h.step(1);assert.equal(h.game.enemies.length,2);assert.equal(h.state.enemies.length,2);
+  const c=course({pursuit:{firstAt:1,interval:20,tripleAt:41}});
+  const h=hosted(c);h.step(29);assert.equal(h.state.enemies.length,0);near(h.state.pursuit.remaining,1/30);
+  h.pause();h.step(90);assert.equal(h.state.phase,'paused');assert.equal(h.game.enemies.length,0);near(h.game.time,29/30);near(h.state.pursuit.remaining,1/30);
+  h.resume();h.step(1);assert.equal(h.game.enemies.length,2);assert.equal(h.state.enemies.length,2);near(h.state.pursuit.remaining,20);
   const fresh=hosted(c);assert.equal(fresh.game.enemies.length,0);fresh.step(30);assert.equal(fresh.state.enemies.length,2);
 });
 test('fast chasers close on a moving crew and fire normal cannonballs',()=>{
@@ -105,18 +129,20 @@ test('developer chaser and bot scenarios start with the proper roles, timing and
   const isolated=local('dev-cannon');isolated.step(120);assert.ok(isolated.state.shots.every(s=>s.faction==='enemy'));isolated.session.close();
 });
 test('full Chase: chasers catch up along the approach lanes and bots defend a roughly two-minute solo route',()=>{
-  assert.equal(map.delayedEnemies.length,2);
+  assert.deepEqual(map.pursuit,{firstAt:30,interval:20,tripleAt:90});
   const h=local('solo');h.session.send({type:'ready',ready:true});h.step(153);
   const waypoints=[[13,-13],[13,-365],[0,-390]];
-  let index=0,chaserSeen=false,botShot=false;
+  let index=0,chaserSeen=false,botShot=false,waves=0,previousCountdown=h.state.pursuit.remaining;
   for(let i=0;i<4200&&h.state.phase==='playing';i++){
     let [x,z]=waypoints[index];let dx=x-h.state.ship.x,dz=z-h.state.ship.z;
     if(Math.hypot(dx,dz)<1.5&&index<waypoints.length-1){[x,z]=waypoints[++index];dx=x-h.state.ship.x;dz=z-h.state.ship.z;}
     const error=((Math.atan2(dx,-dz)*180/Math.PI-h.state.ship.heading+540)%360)-180;
     h.step(1,{type:'helm',x:clamp(error/8,-1,1),y:Math.abs(error)>30?0:1});
+    if(h.state.pursuit&&h.state.pursuit.remaining>previousCountdown+1)waves++;
+    previousCountdown=h.state.pursuit?.remaining??0;
     chaserSeen||=h.state.enemies.some(e=>e.type==='chaser');
     botShot||=h.state.shots.some(s=>s.owner.startsWith('bot:'));
   }
   assert.equal(h.state.phase,'won');assert.ok(h.state.elapsed>=100&&h.state.elapsed<=130);
-  assert.ok(chaserSeen&&botShot);assert.ok(h.state.ship.hp>0);h.session.close();
+  assert.ok(chaserSeen&&botShot);assert.equal(waves,1+Math.floor((h.state.elapsed-30)/20));assert.equal(h.state.pursuit,null);assert.ok(h.state.ship.hp>0);h.session.close();
 });

@@ -49,7 +49,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       bots:roles.filter(role=>!players.some(p=>p.role===role)&&role!=='helm')};
     if(member===room.display) state.invite=room.invite;
     if(g) {
-      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;
+      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;
       if(member.role?.startsWith("gunner-"))state.weapon=g.weaponStatus(member.id,weaponType(room,member));
       if(member===room.display) {
         const visible=c=>Math.hypot(c.x-g.ship.x,c.z-g.ship.z)<=g.ship.sight+(c.r??0);

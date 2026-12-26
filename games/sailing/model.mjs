@@ -7,16 +7,16 @@ export const defaults = Object.freeze({
 export const explosiveDefaults=Object.freeze({
   type:'explosive',radius:.65,maxSpeed:2.6,acceleration:1.5,turnSpeed:100,
   neutralBrake:defaults.neutralBrake,activeBrake:defaults.activeBrake,
-  maxHp:20,armor:0,activationRadius:18,blastDamage:45,blastRadius:5,
+  maxHp:25,armor:0,activationRadius:18,blastDamage:45,blastRadius:5,
 });
 export const cannonDefaults=Object.freeze({
   type:'cannon',radius:.76,maxSpeed:2.7,acceleration:1.5,turnSpeed:100,
   neutralBrake:defaults.neutralBrake,activeBrake:defaults.activeBrake,
-  maxHp:60,armor:0,activationRadius:18,standOff:10,resumeDistance:12.5,
+  maxHp:80,armor:0,activationRadius:18,standOff:10,resumeDistance:12.5,
   fireDistance:12,shotDamage:12,shotSpeed:4.95,shotRange:20,reload:3,
 });
 export const chaserDefaults=Object.freeze({
-  ...cannonDefaults,type:'chaser',radius:.68,maxSpeed:4.8,acceleration:2,maxHp:40,
+  ...cannonDefaults,type:'chaser',radius:.68,maxSpeed:4.8,acceleration:2,maxHp:52,
   standOff:8,resumeDistance:12,fireDistance:10,shotDamage:10,reload:3.5,
 });
 export const bossDefaults=Object.freeze({
@@ -24,7 +24,7 @@ export const bossDefaults=Object.freeze({
   activationRadius:24,standOff:11,resumeDistance:14,fireDistance:15,shotDamage:8,shotSpeed:4.95,shotRange:24,
   salvoCount:5,salvoInterval:.25,reload:4.5,
 });
-export const towerDefaults=Object.freeze({...cannonDefaults,type:'tower',radius:.9,maxHp:65,armor:2,
+export const towerDefaults=Object.freeze({...cannonDefaults,type:'tower',radius:.9,maxHp:130,armor:2,
   maxSpeed:0,activationRadius:26,fireDistance:26,shotRange:32,reload:4});
 export const specialWeapons=Object.freeze({
   torpedo:Object.freeze({name:'Guided torpedo',minRange:6,maxRange:6,minShotSpeed:2.8,maxShotSpeed:3,shotDamage:65,reload:10,
@@ -41,7 +41,7 @@ export function weaponProfile(type,config=defaults){
 }
 export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
 export const map = Object.freeze({
-  gunnerBots:true,delayedEnemies:chaserWave(),chaserLanes:[-13,13],
+  gunnerBots:true,pursuit:{firstAt:30,interval:20,tripleAt:90},chaserLanes:[-13,13],
   towers:[{id:7,reefId:1,bearing:90},{id:8,reefId:9,bearing:90}],
   left: -18, right: 18, start: 4, end: -400,
   goal: { x: 0, z: -390, r: 3 },
@@ -175,6 +175,10 @@ export function createEncounter(config=defaults,course=map) {
   const repeats=(course.repeatEnemies??[]).filter(f=>f.interval>0).map(f=>({...f,nextAt:f.interval}));
   const delayed=(course.delayedEnemies??[]).filter(f=>Number.isFinite(f.at)&&f.at>=0).slice().sort((a,b)=>a.at-b.at);
   let nextDelayed=0;
+  const pursuit=course.pursuit;
+  let nextPursuitAt=Number.isFinite(pursuit?.firstAt)&&pursuit.firstAt>=0&&Number.isFinite(pursuit.interval)&&pursuit.interval>0?pursuit.firstAt:Infinity;
+  let pursuitWaves=0;
+  const pursuitCount=()=>nextPursuitAt>=(pursuit?.tripleAt??Infinity)?3:2;
   const crewEnemyContacts=new Set();
   const explosions=[],enemyTerrainContacts=new Map(),enemyPairContacts=new Set();
   let time=0,phase='playing',nextShot=0,goal=course.goal??null,goalCreatedAt=-Infinity;
@@ -460,8 +464,16 @@ export function createEncounter(config=defaults,course=map) {
     for(const e of enemyTerrainContacts.keys())if(!enemies.includes(e))enemyTerrainContacts.delete(e);
     if(ship.hp<=0){destructionEffect('crew',ship,2.6);phase='failed';}
     else if(goal&&time>goalCreatedAt+1e-8&&Math.hypot(ship.x-goal.x,ship.z-goal.z)<=goal.r)phase='won';
-    if(phase==='playing')while(nextDelayed<delayed.length&&time+1e-8>=delayed[nextDelayed].at){
-      enemies.push(spawnEnemy({...delayed[nextDelayed++].spawn,id:nextEnemy++}));
+    if(phase==='playing'){
+      while(nextDelayed<delayed.length&&time+1e-8>=delayed[nextDelayed].at){
+        enemies.push(spawnEnemy({...delayed[nextDelayed++].spawn,id:nextEnemy++}));
+      }
+      while(time+1e-8>=nextPursuitAt){
+        const formation=chaserWave(nextPursuitAt).map(f=>f.spawn);
+        if(pursuitCount()===3)formation.push({type:'chaser',x:0,z:0,heading:0,lane:pursuitWaves%2});
+        for(const spawn of formation)enemies.push(spawnEnemy({...spawn,id:nextEnemy++}));
+        pursuitWaves++;nextPursuitAt+=pursuit.interval;
+      }
     }
   }
   function activeTorpedo(owner){return shots.find(s=>s.owner===owner&&s.kind==='torpedo');}
@@ -496,5 +508,5 @@ export function createEncounter(config=defaults,course=map) {
     return status;
   }
   return {ship,shots,mines,enemies,explosions,step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
-    launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get goal(){return goal},get objective(){return course.encounter==='battle'&&!goal?'defeat-boss':goal?'reach-goal':null},get time(){return time},get phase(){return phase},config};
+    launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get pursuit(){return phase==='playing'&&Number.isFinite(nextPursuitAt)?{remaining:Math.max(0,nextPursuitAt-time),count:pursuitCount()}:null},get goal(){return goal},get objective(){return course.encounter==='battle'&&!goal?'defeat-boss':goal?'reach-goal':null},get time(){return time},get phase(){return phase},config};
 }

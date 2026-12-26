@@ -41,20 +41,20 @@ test('enemy uses shared steering and goes around a reef without crossing its col
   assert.equal(g.enemies.length,0);assert.ok(g.ship.hp<100);
 });
 
-test('one moving-target cannon hit destroys an unarmored explosive attacker safely; terrain blocks shots',()=>{
+test('two moving-target surface hits destroy an unarmored explosive attacker safely; terrain blocks shots',()=>{
   const target={...enemy(0,-10,-16,{activationRadius:22}),heading:120};
-  const g=createEncounter(defaults,course([target]));fire(g,Math.atan2(-10,16)*180/Math.PI);
+  const g=createEncounter(defaults,course([target]));fire(g,Math.atan2(-10,16)*180/Math.PI);fire(g,Math.atan2(-10,16)*180/Math.PI,'second');
   let moved=false;
   for(let i=0;i<160&&g.enemies.length;i++){g.step(neutral);moved||=g.enemies[0]?.speed>0;}
   assert.equal(moved,true);assert.equal(g.enemies.length,0);assert.equal(g.ship.hp,100);
   assert.equal(g.explosions[0].id,'enemy:0');assert.equal(g.shots.length,0);
   const shield=createEncounter(defaults,course([enemy(0,0,-12,{activationRadius:0})],[{id:0,x:0,z:-6,r:1}]));
-  fire(shield,0);step(shield,120);assert.equal(shield.enemies[0].hp,20);assert.equal(shield.shots.length,0);
+  fire(shield,0);step(shield,120);assert.equal(shield.enemies[0].hp,25);assert.equal(shield.shots.length,0);
 });
 
 test('cannon damage respects enemy armor and no double detonation on concurrent hits',()=>{
   const g=createEncounter(defaults,course([enemy(0,0,-9,{activationRadius:0,armor:5})]));
-  fire(g,0);step(g,60);assert.equal(g.enemies[0].hp,5);assert.equal(g.shots.length,0);
+  fire(g,0);step(g,60);assert.equal(g.enemies[0].hp,10);assert.equal(g.shots.length,0);
   fire(g,0,'other');fire(g,0,'third');step(g,60);
   assert.equal(g.enemies.length,0);
   assert.equal(g.explosions.filter(b=>b.id==='enemy:0').length,1);assert.equal(g.ship.hp,100);

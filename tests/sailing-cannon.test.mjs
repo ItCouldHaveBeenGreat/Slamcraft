@@ -122,9 +122,9 @@ test('circling attacker respects nearby reef and cliff boundaries',()=>{
 });
 test('enemy cannon hits use armor, can hit other enemies, never hit launching hull and respect terrain',()=>{
   const g=createEncounter({...defaults,armor:5},course([cannon(0,0,-10)]));
-  step(g,85);assert.equal(g.ship.hp,93);assert.equal(g.enemies[0].hp,60);
+  step(g,85);assert.equal(g.ship.hp,93);assert.equal(g.enemies[0].hp,80);
   const friendly=createEncounter(defaults,course([cannon(0,0,-10),cannon(1,0,-5,{activationRadius:0})]));
-  step(friendly,40);assert.equal(friendly.enemies[1].hp,48);assert.equal(friendly.ship.hp,100);
+  step(friendly,40);assert.equal(friendly.enemies[1].hp,68);assert.equal(friendly.ship.hp,100);
   const blocked=createEncounter(defaults,course([cannon(0,0,-10)],[{id:0,x:0,z:-5,r:2}]));
   step(blocked,1);assert.equal(blocked.shots.length,0);
   const mined=createEncounter(defaults,course([cannon(0,0,-10)],[],[{id:0,x:0,z:-5}]));
@@ -132,13 +132,13 @@ test('enemy cannon hits use armor, can hit other enemies, never hit launching hu
 });
 test('ordinary cannon ships produce only a cosmetic burst, and fresh hull collision damages both',()=>{
   const g=createEncounter(defaults,course([cannon(0,0,-8,{activationRadius:0})]));
-  for(const owner of ['a','b','c'])assert.equal(g.fire(owner,'#fff',0,1,'cannon'),true);
+  for(const owner of ['a','b','c','d'])assert.equal(g.fire(owner,'#fff',0,1,'cannon'),true);
   for(let i=0;i<60&&g.enemies.length;i++)g.step(neutral);
   assert.equal(g.enemies.length,0);assert.equal(g.explosions.length,1);assert.equal(g.explosions[0].kind,'ship');assert.equal(g.explosions[0].id,'enemy:0');assert.equal(g.ship.hp,100);
   step(g,30);assert.equal(g.explosions.length,0);assert.equal(g.ship.hp,100);
   const ram=createEncounter(defaults,course([cannon(0,0,-2,{activationRadius:0})]));
   ram.ship.speed=3;step(ram,10,{x:0,y:1});
-  assert.ok(ram.ship.hp<100&&ram.enemies[0].hp<60);assert.equal(ram.explosions.length,0);
+  assert.ok(ram.ship.hp<100&&ram.enemies[0].hp<80);assert.equal(ram.explosions.length,0);
   assert.ok(Math.hypot(ram.ship.x-ram.enemies[0].x,ram.ship.z-ram.enemies[0].z)>=defaults.radius+cannonDefaults.radius-1e-8);
 });
 test('both cannon developer scenarios start directly in their respective role',()=>{
@@ -151,9 +151,9 @@ test('both cannon developer scenarios start directly in their respective role',(
 
 test('ordinary ship destruction cannot trigger nearby mines or hurt other ships; crew destruction is cosmetic',()=>{
   const g=createEncounter(defaults,course([cannon(0,0,-8,{activationRadius:0}),cannon(1,2,-8,{activationRadius:0})],[],[{id:0,x:0,z:-10}]));
-  for(const owner of ['a','b','c'])g.fire(owner,'#fff',0,1,'cannon');
+  for(const owner of ['a','b','c','d'])g.fire(owner,'#fff',0,1,'cannon');
   for(let i=0;i<60&&g.enemies.length===2;i++)g.step(neutral);
-  assert.deepEqual(g.enemies.map(e=>[e.id,e.hp]),[[1,60]]);
+  assert.deepEqual(g.enemies.map(e=>[e.id,e.hp]),[[1,80]]);
   assert.equal(g.mines.length,1);assert.equal(g.explosions[0].kind,'ship');
   const dead=createEncounter({...defaults,maxHp:5},course([cannon(0,0,-10)]));
   step(dead,100);assert.equal(dead.phase,'failed');

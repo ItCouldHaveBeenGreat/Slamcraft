@@ -94,6 +94,8 @@ function render(){
   }
   if(!s.ship)return;
   if(shared){
+    show('pursuit-warning',!!s.pursuit&&!finished);$('display').classList.toggle('pursuit-active',!!s.pursuit&&!finished);
+    if(s.pursuit)$('pursuit-countdown').textContent=Math.ceil(Math.max(0,s.pursuit.remaining-1e-8));
     show('crew-cards',!local);if(!local)cards(s.players);
     health($('hp'),s.ship);$('health-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp;
     if(!local)$('encounter-title').textContent=s.encounter==='battle'?'Battle':'Chase';
@@ -108,6 +110,7 @@ function render(){
   if(me){
     document.documentElement.style.setProperty('--player',me.color);
     $('controller-role').textContent=roleLabel(me.role);
+    show('helm-speed',me.role==='helm');if(me.role==='helm')$('helm-speed').textContent=(s.ship.speed*3600/1852).toFixed(1)+' knots';
     show('helm',me.role==='helm');show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
     if(s.weapon){
       const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
@@ -140,7 +143,7 @@ function render(){
     }
     $('ship-outline').setAttribute('transform','translate(150 150) rotate('+s.ship.heading+')');
     health($('carpenter-hp'),s.ship);$('carpenter-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp+' HP';
-    $('controller-status').textContent=s.phase==='paused'?'Paused — waiting for helmsperson.':me.role==='helm'?s.ship.speed.toFixed(1)+' m/s':'';
+    $('controller-status').textContent=s.phase==='paused'?'Paused — waiting for helmsperson.':'';
   }
   if(finished||s.phase==='paused'){
     $('result-title').textContent=s.phase==='won'?'Destination reached':s.phase==='failed'?'Ship lost':'Paused';
