@@ -50,6 +50,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         state.reefs=g.course.reefs.filter(visible);
         state.shots=g.shots.filter(visible);
         state.mines=g.mines.filter(visible);
+        state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active})=>({id,type,x,z,heading,speed,hp,maxHp,r,active}));
         state.explosions=g.explosions.filter(visible);
         state.aims=[...room.aims].map(([id,a])=>({id,color:room.players.find(p=>p.id===id)?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,g.config).range}));
       }

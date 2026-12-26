@@ -26,3 +26,10 @@ test('first visibility, pause, terminal state and long snapshot gaps do not pred
   p.update([shot(6)],2.1,2100,false);assert.deepEqual(p.sample(2100),[shot(6)]);
   p.update([],2.1,2101,false);assert.deepEqual(p.sample(2101),[]);
 });
+
+test('enemy heading interpolates over the shortest arc without rotating the long way',()=>{
+  const p=createShotInterpolator(),enemy=(heading)=>({id:1,x:0,z:0,heading});
+  p.update([enemy(350)],0,0);p.update([enemy(10)],.1,100);
+  assert.equal(p.sample(150)[0].heading,0);
+  assert.equal(p.sample(200)[0].heading,10);
+});

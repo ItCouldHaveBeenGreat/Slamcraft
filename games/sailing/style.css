@@ -34,3 +34,5 @@ body.local-playing #result{z-index:5}
 }
 
 #role-choice select{width:100%}
+
+#helm-hint{font-size:.78rem;color:#cfe5dc;margin:0;text-align:center}

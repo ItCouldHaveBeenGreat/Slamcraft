@@ -16,7 +16,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const get=path=>fetch(origin+path);
   assert.match(await (await get('/')).text(),/games\/sailing\//);
   assert.match(await (await get('/games/sailing/')).text(),/data-hosted="true"/);
-  for(const module of ['view','model','room-core','local-session','presentation'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
+  for(const module of ['view','model','room-core','local-session','presentation','helm-input'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
   assert.equal((await fetch(origin+'/api/sailing/dev-gunner',{method:'POST'})).status,404);
   assert.equal((await get('/games/sailing/vendor/three.module.js')).status,200);
   assert.equal((await get('/games/sailing/secret.mjs')).status,404);

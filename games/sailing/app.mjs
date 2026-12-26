@@ -1,4 +1,5 @@
 import { createLocalSession, scenarios } from './local-session.mjs';
+import { createHelmLever } from './helm-input.mjs';
 const $=id=>document.getElementById(id);
 const hosted=document.body.dataset.hosted==='true';
 const fragment=location.hash.slice(1);
@@ -7,7 +8,8 @@ let localMode=null,localSession=null,localTimer=null;
 const storageKey='sailing:'+ (invite||'display');
 const saved=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{return null}};
 let session=saved(),ws,state,view,viewLoading=false,retry=0,stopped=false,activePointer=null,activeMode=null;
-let helm={x:0,y:0},aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
+const helmLever=createHelmLever();
+let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','carpenter':'Carpenter'})[r]||r;
 const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
 const show=(id,on)=>{$(id).hidden=!on;};
@@ -16,7 +18,7 @@ function error(message){$('error').textContent=message;show('error',true);clearT
 function send(type,data={}){if(localSession)localSession.send({type,...data});else if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}));}
 async function api(action,data){const reply=await fetch('/api/sailing/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await reply.json();if(!reply.ok)throw Error(result.error||'Unable to connect');return result;}
 function remember(s){session=s;sessionStorage.setItem(storageKey,JSON.stringify(s));}
-function reset(){stopped=true;clearTimeout(retry);ws?.close();sessionStorage.removeItem(storageKey);location.reload();}
+function reset(){release(false);stopped=true;clearTimeout(retry);ws?.close();sessionStorage.removeItem(storageKey);location.reload();}
 function localMenu(){release(false);localSession?.close();clearInterval(localTimer);sessionStorage.removeItem(storageKey);history.replaceState(null,'',location.pathname+location.search);location.reload();}
 function startLocal(mode){
   const scenario=scenarios.find(s=>s.id===mode);
@@ -103,7 +105,7 @@ function render(){
   if(me){
     document.documentElement.style.setProperty('--player',me.color);
     $('controller-role').textContent=roleLabel(me.role);
-    show('helm',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
+    show('helm',me.role==='helm');show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
     $('ship-outline').setAttribute('transform','translate(150 150) rotate('+s.ship.heading+')');
     health($('carpenter-hp'),s.ship);$('carpenter-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp+' HP';
     $('controller-status').textContent=s.phase==='paused'?'Paused — waiting for helmsperson.':me.role==='helm'?s.ship.speed.toFixed(1)+' m/s':'';
@@ -113,7 +115,7 @@ function render(){
     $('result-copy').textContent=s.phase==='paused'?'Waiting for the helmsperson to reconnect.':s.phase==='won'?'Chase completed.':'The crew ship has sunk.';
     $('result').querySelector('a').hidden=s.phase==='paused'||local;show('result-menu',local&&finished);
   }
-  if(s.phase!=='playing'&&activePointer!==null)release(false);
+  if(s.phase!=='playing'&&(activePointer!==null||helmLever.command()))release(false);
 }
 $('create').onclick=async()=>{try{$('create').disabled=true;remember(await api('create',{}));connect();}catch(e){error(e.message);$('create').disabled=false;}};
 $('join-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{remember(await api('join',{invite,name:$('name').value}));connect();}catch(ex){error(ex.message);button.disabled=false;}};
@@ -123,8 +125,10 @@ $('ready').onclick=()=>{const me=state?.players.find(p=>p.id===state.you);if(me)
 
 function updateHelm(e){
   const r=$('helm').getBoundingClientRect();
-  helm={x:clamp((e.clientX-r.left-r.width/2)/(r.width*.45),-1,1),y:clamp((r.top+r.height/2-e.clientY)/(r.height*.45),-1,1)};
-  $('helm-dot').style.left=(50+helm.x*45)+'%';$('helm-dot').style.top=(50-helm.y*45)+'%';
+  paintHelm(helmLever.set((e.clientX-r.left-r.width/2)/(r.width*.45),(r.top+r.height/2-e.clientY)/(r.height*.45)));
+}
+function paintHelm(value){
+  $('helm-dot').style.left=(50+value.x*45)+'%';$('helm-dot').style.top=(50-value.y*45)+'%';
 }
 function aimCoords(e){const svg=$('aim-pad');const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse());}
 function updateAim(e){
@@ -136,9 +140,10 @@ function updateAim(e){
   $('aim-line').setAttribute('x2',150-aim.dx);$('aim-line').setAttribute('y2',150-aim.dy);
 }
 function release(fire){
-  if(activePointer===null)return;const mode=activeMode;activePointer=null;activeMode=null;
-  if(mode==='helm'){helm={x:0,y:0};$('helm-dot').style.left='50%';$('helm-dot').style.top='50%';send('helm',helm);}
-  else if(mode==='gunner'){if(fire&&aim.power>.02)send('fire',{angle:aim.angle,power:aim.power});else send('cancel');aim={angle:0,power:0,dx:0,dy:0};
+  const mode=activeMode;activePointer=null;activeMode=null;
+  if(mode==='helm'&&fire){const value=helmLever.release();paintHelm(value);send('helm',value);}
+  else if(!fire&&(mode==='helm'||helmLever.command())){const value=helmLever.cancel();paintHelm(value);send('helm',value);}
+  if(mode==='gunner'){if(fire&&aim.power>.02)send('fire',{angle:aim.angle,power:aim.power});else send('cancel');aim={angle:0,power:0,dx:0,dy:0};
     $('power').textContent='0% power';for(const [id,axes] of [['aim-dot',['cx','cy']],['pull',['x2','y2']],['aim-line',['x2','y2']]])for(const axis of axes)$(id).setAttribute(axis,'150');
   }
 }
@@ -150,9 +155,9 @@ function bindPointer(el,mode,update){
   el.addEventListener('pointerup',e=>{if(e.pointerId===activePointer){update(e);release(true)}});
   for(const type of ['pointercancel','lostpointercapture'])el.addEventListener(type,e=>{if(e.pointerId===activePointer)release(false)});
 }
-function renew(){if(activeMode==='helm')send('helm',helm);else if(activeMode==='gunner')send('aim',{angle:aim.angle,power:aim.power});}
+function renew(){if(state?.phase!=='playing'||document.hidden)return;const command=helmLever.command();if(command)send('helm',command);else if(activeMode==='gunner')send('aim',{angle:aim.angle,power:aim.power});}
 bindPointer($('helm'),'helm',updateHelm);bindPointer($('aim-pad'),'gunner',updateAim);
-setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});
+setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});window.addEventListener('pagehide',()=>release(false));
 if(fragment==='solo'||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
 else if(hosted&&session)connect();
 else if(hosted&&invite){show('mode-options',false);show('join-form',true);}

@@ -5,8 +5,12 @@ export function createShotInterpolator(){
   let tracks=new Map(), elapsed;
   function position(track,now){
     const alpha=track.duration?Math.max(0,Math.min(1,(now-track.start)/track.duration)):1;
-    return {x:track.from.x+(track.to.x-track.from.x)*alpha,
+    const position={x:track.from.x+(track.to.x-track.from.x)*alpha,
       z:track.from.z+(track.to.z-track.from.z)*alpha};
+    if(Number.isFinite(track.from.heading)&&Number.isFinite(track.to.heading)){
+      position.heading=((track.from.heading+((((track.to.heading-track.from.heading+540)%360)-180)*alpha))%360+360)%360;
+    }
+    return position;
   }
   function update(shots,simulationTime,now,playing=true){
     const duration=playing&&elapsed!==undefined?Math.min(100,Math.max(0,(simulationTime-elapsed)*1000)):0;

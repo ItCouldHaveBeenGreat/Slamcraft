@@ -17,7 +17,8 @@ function hull(parent,width,length,height,y,material) {
   geometry.rotateX(-Math.PI/2);
   const mesh=new THREE.Mesh(geometry,material);mesh.position.y=y;parent.add(mesh);
 }
-function makeShip() {
+function makeShip(materials={wood,lightWood,darkWood,sail,flag}) {
+  const {wood,lightWood,darkWood,sail,flag}=materials;
   const group=new THREE.Group();
   hull(group,1.05,1.75,.22,.01,darkWood);hull(group,1.28,1.95,.28,.22,wood);hull(group,1.31,1.99,.07,.50,lightWood);
   box(group,1.17,.22,.34,0,.66,.67,wood);
@@ -36,6 +37,25 @@ function makeShip() {
   const f=box(group,.32,.16,.045,.13,1.95,-.34,flag);f.rotation.z=.05;
   for(let i=0;i<3;i++)box(group,.13,.13,.025,-.31+i*.31,.67,.85,sail);
   return group;
+}
+function makeAttacker(){
+  const ship=makeShip({wood:mat(0x8b5737),lightWood:mat(0xc68d59),darkWood:mat(0x56382b),
+    sail:new THREE.MeshStandardMaterial({color:0xe0af87,side:THREE.DoubleSide,roughness:1}),flag:mat(0xc84b3b)});
+  // Exaggerated cartoon cargo, visible above the deck even at a small scale.
+  cylinder(ship,.34,.31,.53,0,.80,.08,mat(0x996035),8);
+  cylinder(ship,.35,.35,.08,0,.63,.08,mat(0x3e3b39),8);
+  cylinder(ship,.35,.35,.08,0,1.0,.08,mat(0x3e3b39),8);
+  for(const [x,z,h] of [[-.15,.02,.35],[.09,.04,.48],[.04,.23,.32]]){
+    const stick=cylinder(ship,.065,.065,h,x,1.05+h/2,z,mat(0xc84135),6);
+    stick.rotation.z=x<0?.24:-.18;
+  }
+  const smoke=[];
+  for(let i=0;i<3;i++){
+    const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(.17,0),new THREE.MeshBasicMaterial({color:0x4a4544,transparent:true,depthWrite:false,opacity:.5}));
+    ship.add(puff);smoke.push(puff);
+  }
+  ship.userData.smoke=smoke;ship.scale.setScalar(.72);
+  return ship;
 }
 function cylinder(parent,rTop,rBottom,h,x,y,z,material,segments=12){
   const o=new THREE.Mesh(new THREE.CylinderGeometry(rTop,rBottom,h,segments),material);o.position.set(x,y,z);parent.add(o);return o;
@@ -129,12 +149,13 @@ export function createView(container){
     const l=line(0xa8d7d8,false);points(l,[[-.32,.03,0],[0,.03,-.045],[.32,.03,0]]);scene.add(l);ripples.push({l,x,z});
   }
   const reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map();
-  const shotMotion=createShotInterpolator();
+  const shotMotion=createShotInterpolator(),enemyMotion=createShotInterpolator(),enemyShips=new Map();
   let state,current=null,mapBuilt=false;
   function resize(){const w=container.clientWidth||1,h=container.clientHeight||1,aspect=w/h,v=27;camera.left=-v*aspect/2;camera.right=v*aspect/2;camera.top=v/2;camera.bottom=-v/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
   new ResizeObserver(resize).observe(container);resize();
   function update(s){if(!s.ship)return;
-    shotMotion.update(s.shots||[],s.elapsed,performance.now(),s.phase==='playing');state=s;
+    const now=performance.now();shotMotion.update(s.shots||[],s.elapsed,now,s.phase==='playing');
+    enemyMotion.update(s.enemies||[],s.elapsed,now,s.phase==='playing');state=s;
     if(!mapBuilt&&s.bounds){
       mapBuilt=true;
       const {left,right,start,end}=s.bounds,length=start-end;
@@ -175,6 +196,14 @@ export function createView(container){
     synchronize(reefs,state.reefs||[],p=>makeReef(p.r,p.kind),(o,p)=>{o.position.set(p.x,0,p.z);});
     synchronize(mines,state.mines||[],p=>makeMine(p.r),(o,p)=>{
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
+    });
+    synchronize(enemyShips,enemyMotion.sample(t),()=>makeAttacker(),(o,p)=>{
+      o.position.set(p.x,0,p.z);o.rotation.y=-p.heading*Math.PI/180;
+      for(const [i,puff] of o.userData.smoke.entries()){
+        const progress=((t/1200+i/3)%1+1)%1;
+        puff.position.set(.1+progress*.28*Math.sin(p.id+1),1.35+progress*1.25,.08+progress*.30);
+        puff.scale.setScalar(.6+progress*1.5);puff.material.opacity=(1-progress)*.55;
+      }
     });
     synchronize(blasts,state.explosions||[],()=>makeBlast(),(o,p)=>{
       if(o.userData.started===undefined)o.userData.started=t-Math.max(0,state.elapsed-p.startedAt)*1000;

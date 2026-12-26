@@ -1,8 +1,13 @@
 export const defaults = Object.freeze({
   maxSpeed: 3.5, acceleration: 1.2, neutralBrake: .65, activeBrake: 2, turnSpeed: 70,
   radius: .9, maxHp: 100, armor: 0, sight: 22,
-  minRange: 4, maxRange: 30, minShotSpeed: 4, maxShotSpeed: 5.5, reload: 2,
+  minRange: 4, maxRange: 30, minShotSpeed: 4, maxShotSpeed: 5.5, reload: 2, shotDamage: 20,
   mineRadius: .65, mineDamage: 30, mineBlastRadius: 4.5, mineChainRadius: 3, blastDuration: .75,
+});
+export const explosiveDefaults=Object.freeze({
+  type:'explosive',radius:.65,maxSpeed:2.6,acceleration:1.5,turnSpeed:100,
+  neutralBrake:defaults.neutralBrake,activeBrake:defaults.activeBrake,
+  maxHp:20,armor:0,activationRadius:18,blastDamage:45,blastRadius:5,
 });
 export const map = Object.freeze({
   left: -18, right: 18, start: 4, end: -400,
@@ -18,6 +23,7 @@ export const map = Object.freeze({
     [1,-145],[4,-172],[-4,-195],[2,-219],[5,-244],[-4,-268],
     [0,-293],[3,-318],[-4,-344],[5,-368],
   ].map(([x,z],id)=>({id,x,z})),
+  enemies:[[-8,-48],[-7,-111],[-9,-202],[-7,-299]].map(([x,z],id)=>({id,x,z,type:'explosive',heading:180})),
 });
 export const clamp = (v,min,max) => Math.max(min, Math.min(max,v));
 export const normalize = a => ((a%360)+360)%360;
@@ -58,72 +64,145 @@ export function blastDamage(distance,hullRadius,radius,maxDamage,armor=0) {
   const edgeDistance=Math.max(0,distance-hullRadius);
   return damage(maxDamage*clamp(1-edgeDistance/radius,0,1),armor);
 }
+// Local clearance steering uses the same throttle and turn axes as a human helm.
+export function pursuitInput(enemy,ship,course,attributes=explosiveDefaults){
+  const dx=ship.x-enemy.x,dz=ship.z-enemy.z;
+  const desired=normalize(Math.atan2(dx,-dz)*180/Math.PI);
+  const radius=attributes.radius,look=Math.max(2.8,enemy.speed**2/(2*attributes.activeBrake)+1.5);
+  function clear(heading,distance){
+    const d=direction(heading),x=d.x*distance,z=d.z*distance;
+    if(enemy.x+x<course.left+radius||enemy.x+x>course.right-radius||
+       enemy.z+z<course.end+radius||enemy.z+z>course.start-radius)return false;
+    return course.reefs.every(c=>{
+      const r=c.r+radius+.25,px=enemy.x-c.x,pz=enemy.z-c.z;
+      // Permit movement away from an obstacle whose clearance margin already overlaps.
+      if(px*px+pz*pz<=r*r&&px*x+pz*z>=0)return true;
+      return segmentCircleEntry(enemy.x,enemy.z,x,z,{...c,r})===null;
+    });
+  }
+  const bearing=[0,30,-30,60,-60,90,-90,120,-120,180].map(a=>normalize(desired+a)).find(a=>clear(a,look));
+  const target=bearing??normalize(enemy.heading+100),error=((target-enemy.heading+540)%360)-180;
+  const forwardClear=clear(enemy.heading,Math.max(1.0,enemy.speed**2/(2*attributes.activeBrake)+.4));
+  return {x:clamp(error/12,-1,1),y:bearing===undefined||!forwardClear||Math.abs(error)>60?-1:Math.abs(error)>30 ? .55 : 1};
+}
 export function createEncounter(config=defaults,course=map) {
   const ship={x:0,z:0,heading:0,speed:0,hp:config.maxHp,maxHp:config.maxHp,sight:config.sight};
-  const shots=[], lastFire=new Map(), contacts=new Set();
-  // Course fixtures are immutable definitions; each encounter owns its live mines.
+  const shots=[],lastFire=new Map(),contacts=new Set();
   const mines=(course.mines??[]).map(m=>({...m,r:m.r??config.mineRadius}));
-  const explosions=[];
+  const enemies=(course.enemies??[]).map(f=>{
+    const attrs={...explosiveDefaults,...f.attributes};
+    return {id:f.id,type:f.type??'explosive',x:f.x,z:f.z,heading:f.heading??180,speed:0,
+      hp:attrs.maxHp,maxHp:attrs.maxHp,r:attrs.radius,active:false,attrs};
+  });
+  const explosions=[],enemyTerrainContacts=new Map(),enemyPairContacts=new Set();
   let time=0,phase='playing',nextShot=0;
-  function handleContact(id,nx,nz,depth,impact,nextContacts) {
-    nextContacts.add(id);
-    // Separate solid bodies, with a small visible recoil on a fresh impact.
-    const fresh=!contacts.has(id);
-    ship.x+=nx*(depth+(fresh ? .16 : 0));
-    ship.z+=nz*(depth+(fresh ? .16 : 0));
-    ship.speed=0;
-    if(fresh && impact>0) ship.hp=Math.max(0,ship.hp-damage(5+3*impact,config.armor));
+  function resolveTerrain(body,attributes,oldContacts){
+    const impact=body.speed,nextContacts=new Set(),radius=attributes.radius;
+    function contact(id,nx,nz,depth){
+      nextContacts.add(id);
+      const fresh=!oldContacts.has(id);
+      body.x+=nx*(depth+(fresh ? .16 : 0));body.z+=nz*(depth+(fresh ? .16 : 0));body.speed=0;
+      if(fresh&&impact>0)body.hp=Math.max(0,body.hp-damage(5+3*impact,attributes.armor));
+    }
+    for(const c of course.reefs){
+      let dx=body.x-c.x,dz=body.z-c.z,d=Math.hypot(dx,dz),r=c.r+radius;
+      if(d<r){
+        if(d<1e-8){const h=direction(body.heading);contact(c.id,-h.x,-h.z,r);}
+        else contact(c.id,dx/d,dz/d,r-d);
+      }else if(d<r+.4&&oldContacts.has(c.id))nextContacts.add(c.id);
+    }
+    const bounds=[['left',1,0,course.left+radius-body.x],['right',-1,0,body.x-(course.right-radius)],
+      ['start',0,-1,body.z-(course.start-radius)],['end',0,1,course.end+radius-body.z]];
+    for(const [id,nx,nz,depth] of bounds){
+      if(depth>0)contact(id,nx,nz,depth);
+      else if(depth>-.4&&oldContacts.has(id))nextContacts.add(id);
+    }
+    oldContacts.clear();for(const id of nextContacts)oldContacts.add(id);
   }
-  function detonate(mine,hullX=ship.x,hullZ=ship.z) {
-    const queue=[mine],queued=new Set(queue);
-    // Traverse a connected cluster once. Remove each mine before queuing its
-    // neighbors so overlapping blast areas cannot detonate an object twice.
+  function detonate(kind,source,hullX=ship.x,hullZ=ship.z){
+    const queue=[{kind,target:source}],queued=new Set([source]);
+    const enqueue=(kind,target)=>{if(!queued.has(target)){queued.add(target);queue.push({kind,target});}};
     for(let i=0;i<queue.length;i++){
-      const target=queue[i],index=mines.indexOf(target);
+      const {kind,target}=queue[i],collection=kind==='mine'?mines:enemies,index=collection.indexOf(target);
       if(index<0)continue;
-      mines.splice(index,1);
-      const radius=config.mineBlastRadius;
-      const amount=blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,config.mineDamage,config.armor);
-      ship.hp=Math.max(0,ship.hp-amount);
-      explosions.push({id:target.id,x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
+      collection.splice(index,1);
+      const radius=kind==='mine'?config.mineBlastRadius:target.attrs.blastRadius;
+      const maxDamage=kind==='mine'?config.mineDamage:target.attrs.blastDamage;
+      ship.hp=Math.max(0,ship.hp-blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor));
+      explosions.push({id:kind==='mine'?target.id:'enemy:'+target.id,x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
+      for(const enemy of enemies){
+        if(queued.has(enemy))continue;
+        enemy.hp=Math.max(0,enemy.hp-blastDamage(Math.hypot(enemy.x-target.x,enemy.z-target.z),enemy.r,radius,maxDamage,enemy.attrs.armor));
+        if(enemy.hp<=0)enqueue('enemy',enemy);
+      }
       if(config.mineChainRadius>0)for(const other of mines){
-        if(!queued.has(other)&&Math.hypot(other.x-target.x,other.z-target.z)<=config.mineChainRadius){
-          queued.add(other);queue.push(other);
-        }
+        if(Math.hypot(other.x-target.x,other.z-target.z)<=config.mineChainRadius)enqueue('mine',other);
       }
     }
   }
+  function point(body){return {x:body.x,z:body.z};}
+  function at(start,body,t){return {x:start.x+(body.x-start.x)*t,z:start.z+(body.z-start.z)*t};}
+  function relativeEntry(a0,a,b0,b,r){
+    return segmentCircleEntry(a0.x-b0.x,a0.z-b0.z,(a.x-a0.x)-(b.x-b0.x),(a.z-a0.z)-(b.z-b0.z),{x:0,z:0,r});
+  }
+  function separateEnemies(){
+    const next=new Set();
+    for(let i=0;i<enemies.length;i++)for(let j=i+1;j<enemies.length;j++){
+      const a=enemies[i],b=enemies[j],key=a.id+':'+b.id,dx=b.x-a.x,dz=b.z-a.z,d=Math.hypot(dx,dz),r=a.r+b.r;
+      if(d<r){
+        next.add(key);
+        const nx=d>1e-8?dx/d:1,nz=d>1e-8?dz/d:0,depth=(r-d)/2;
+        const av=direction(a.heading),bv=direction(b.heading);
+        const impact=Math.hypot(av.x*a.speed-bv.x*b.speed,av.z*a.speed-bv.z*b.speed);
+        a.x-=nx*depth;a.z-=nz*depth;b.x+=nx*depth;b.z+=nz*depth;a.speed=b.speed=0;
+        if(!enemyPairContacts.has(key)&&impact>0){
+          a.hp=Math.max(0,a.hp-damage(5+3*impact,a.attrs.armor));
+          b.hp=Math.max(0,b.hp-damage(5+3*impact,b.attrs.armor));
+        }
+      }else if(d<r+.25&&enemyPairContacts.has(key))next.add(key);
+    }
+    enemyPairContacts.clear();for(const key of next)enemyPairContacts.add(key);
+  }
   function step(input,dt=1/30) {
-    if(phase!=='playing') return;
+    if(phase!=='playing')return;
     time+=dt;
     for(let i=explosions.length-1;i>=0;i--)if(time-explosions[i].startedAt>=explosions[i].duration)explosions.splice(i,1);
-    const previousX=ship.x,previousZ=ship.z;
-    moveShip(ship,input,dt,config);
-    const impact=ship.speed, nextContacts=new Set();
-    // Keep recent contacts until the ship actually moves clear of them.
-    for(const c of course.reefs) {
-      let dx=ship.x-c.x,dz=ship.z-c.z,d=Math.hypot(dx,dz),r=c.r+config.radius;
-      if(d<r) {
-        if(d<1e-8) { const heading=direction(ship.heading); dx=-heading.x;dz=-heading.z;d=1; handleContact(c.id,dx,dz,r,impact,nextContacts); }
-        else handleContact(c.id,dx/d,dz/d,r-d,impact,nextContacts);
-      } else if(d<r+.4&&contacts.has(c.id)) nextContacts.add(c.id);
+    const previous=point(ship),enemyPrevious=new Map(enemies.map(e=>[e,point(e)]));
+    moveShip(ship,input,dt,config);resolveTerrain(ship,config,contacts);
+    for(const e of enemies){
+      if(Math.hypot(e.x-ship.x,e.z-ship.z)<=e.attrs.activationRadius)e.active=true;
+      if(!e.active)continue;
+      moveShip(e,pursuitInput(e,ship,course,e.attrs),dt,e.attrs);
+      if(!enemyTerrainContacts.has(e))enemyTerrainContacts.set(e,new Set());
+      resolveTerrain(e,e.attrs,enemyTerrainContacts.get(e));
     }
-    const bounds=[
-      ['left',1,0,course.left+config.radius-ship.x],
-      ['right',-1,0,ship.x-(course.right-config.radius)],
-      ['start',0,-1,ship.z-(course.start-config.radius)],
-      ['end',0,1,course.end+config.radius-ship.z],
-    ];
-    for(const [id,nx,nz,depth] of bounds) {
-      if(depth>0) handleContact(id,nx,nz,depth,impact,nextContacts);
-      else if(depth>-.4&&contacts.has(id)) nextContacts.add(id);
+    separateEnemies();
+    // Pair separation must not push an enemy inside solid terrain or the walls.
+    for(const e of enemies){
+      if(!enemyTerrainContacts.has(e))enemyTerrainContacts.set(e,new Set());
+      resolveTerrain(e,e.attrs,enemyTerrainContacts.get(e));
     }
-    contacts.clear();for(const id of nextContacts) contacts.add(id);
-    const hullDx=ship.x-previousX,hullDz=ship.z-previousZ;
-    const mineContacts=mines.map(mine=>({mine,t:segmentCircleEntry(previousX,previousZ,hullDx,hullDz,{...mine,r:mine.r+config.radius})}))
+    for(const e of [...enemies])if(e.hp<=0)detonate('enemy',e);
+    const hullDx=ship.x-previous.x,hullDz=ship.z-previous.z;
+    const mineContacts=mines.map(mine=>({mine,t:segmentCircleEntry(previous.x,previous.z,hullDx,hullDz,{...mine,r:mine.r+config.radius})}))
       .filter(contact=>contact.t!==null).sort((a,b)=>a.t-b.t);
-    for(const {mine,t} of mineContacts)detonate(mine,previousX+hullDx*t,previousZ+hullDz*t);
-    for(let i=shots.length-1;i>=0;i--) {
+    for(const {mine,t} of mineContacts)detonate('mine',mine,previous.x+hullDx*t,previous.z+hullDz*t);
+    for(const e of [...enemies]){
+      if(!enemies.includes(e))continue;
+      const start=enemyPrevious.get(e),dx=e.x-start.x,dz=e.z-start.z;
+      const hits=mines.map(mine=>({mine,t:segmentCircleEntry(start.x,start.z,dx,dz,{...mine,r:mine.r+e.r})}))
+        .filter(contact=>contact.t!==null).sort((a,b)=>a.t-b.t);
+      const first=hits[0];
+      if(first){Object.assign(e,at(start,e,first.t));detonate('mine',first.mine);}
+    }
+    // Relative hull motion catches a ram even if neither endpoint overlaps.
+    const rams=enemies.map(e=>({e,t:relativeEntry(previous,ship,enemyPrevious.get(e),e,config.radius+e.r)}))
+      .filter(h=>h.t!==null).sort((a,b)=>a.t-b.t);
+    for(const {e,t} of rams){
+      if(!enemies.includes(e))continue;
+      Object.assign(e,at(enemyPrevious.get(e),e,t));const hull=at(previous,ship,t);detonate('enemy',e,hull.x,hull.z);
+    }
+    for(let i=shots.length-1;i>=0;i--){
       const s=shots[i],distance=Math.min(s.remaining,s.speed*dt),dx=s.dx*distance,dz=s.dz*distance;
       let hit=null;
       for(const reef of course.reefs){
@@ -134,13 +213,24 @@ export function createEncounter(config=defaults,course=map) {
         const t=segmentCircleEntry(s.x,s.z,dx,dz,mine);
         if(t!==null&&(!hit||t<hit.t))hit={t,mine};
       }
+      const travelFraction=dt>0?Math.min(1,distance/(s.speed*dt)):0;
+      for(const enemy of enemies){
+        const start=enemyPrevious.get(enemy),end=at(start,enemy,travelFraction);
+        const t=relativeEntry(s,{x:s.x+dx,z:s.z+dz},start,end,enemy.r);
+        if(t!==null&&(!hit||t<hit.t))hit={t,enemy,enemyTime:t*travelFraction};
+      }
       const fraction=hit?.t??1;
       s.x+=dx*fraction;s.z+=dz*fraction;s.remaining-=distance*fraction;
-      if(hit?.mine)detonate(hit.mine);
+      if(hit?.mine)detonate('mine',hit.mine);
+      if(hit?.enemy){
+        const e=hit.enemy;e.hp=Math.max(0,e.hp-damage(s.damage,e.attrs.armor));
+        if(e.hp<=0){Object.assign(e,at(enemyPrevious.get(e),e,hit.enemyTime));detonate('enemy',e);}
+      }
       if(hit||s.remaining<=1e-8||s.x<course.left||s.x>course.right||s.z<course.end||s.z>course.start)shots.splice(i,1);
     }
-    if(ship.hp<=0) phase='failed';
-    else if(course.goal&&Math.hypot(ship.x-course.goal.x,ship.z-course.goal.z)<=course.goal.r) phase='won';
+    for(const e of enemyTerrainContacts.keys())if(!enemies.includes(e))enemyTerrainContacts.delete(e);
+    if(ship.hp<=0)phase='failed';
+    else if(course.goal&&Math.hypot(ship.x-course.goal.x,ship.z-course.goal.z)<=course.goal.r)phase='won';
   }
   function fire(owner,color,angle,power) {
     if(phase!=='playing'||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||
@@ -148,8 +238,8 @@ export function createEncounter(config=defaults,course=map) {
     lastFire.set(owner,time);
     const d=direction(angle), {speed,range}=shotParameters(power,config);
     const offset=config.radius+.1;
-    shots.push({id:++nextShot,owner,color,x:ship.x+d.x*offset,z:ship.z+d.z*offset,dx:d.x,dz:d.z,speed,remaining:range});
+    shots.push({id:++nextShot,owner,color,x:ship.x+d.x*offset,z:ship.z+d.z*offset,dx:d.x,dz:d.z,speed,damage:config.shotDamage,remaining:range});
     return true;
   }
-  return {ship,shots,mines,explosions,step,fire,course,get time(){return time},get phase(){return phase},config};
+  return {ship,shots,mines,enemies,explosions,step,fire,course,get time(){return time},get phase(){return phase},config};
 }

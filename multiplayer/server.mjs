@@ -8,7 +8,7 @@ import { createSailingRooms } from './sailing-rooms.mjs';
 import { createSiteAccess } from './site-access.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const staticFiles = /^(?:index\.html|style\.css|[a-z-]+\.mjs|spaceship\/index\.html|solar\/[a-z-]+\.(?:mjs|css)|games\/sailing\/(?:index\.html|app\.mjs|view\.mjs|style\.css|model\.mjs|room-core\.mjs|local-session\.mjs|presentation\.mjs))$/;
+const staticFiles = /^(?:index\.html|style\.css|[a-z-]+\.mjs|spaceship\/index\.html|solar\/[a-z-]+\.(?:mjs|css)|games\/sailing\/(?:index\.html|app\.mjs|view\.mjs|style\.css|model\.mjs|room-core\.mjs|local-session\.mjs|presentation\.mjs|helm-input\.mjs))$/;
 const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css' };
 const bind = process.env.HOST ?? '127.0.0.1';
 const publicOrigin = process.env.SLAMCRAFT_ORIGIN || undefined;
