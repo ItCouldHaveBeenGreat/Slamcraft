@@ -1,4 +1,7 @@
-import * as THREE from './vendor/three.module.js';
+// Hosted edition serves a pinned local module. GitHub Pages has no Node asset route.
+const THREE=await import(document.body.dataset.hosted==='true'
+  ? './vendor/three.module.js'
+  : 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js');
 
 const mat=color=>new THREE.MeshStandardMaterial({color,roughness:1,flatShading:true});
 const wood=mat(0x986136),lightWood=mat(0xd5a066),darkWood=mat(0x65442d),sail=new THREE.MeshStandardMaterial({color:0xffedc3,side:THREE.DoubleSide,roughness:1}),flag=mat(0x5899c3);
@@ -80,7 +83,7 @@ export function createView(container){
       }
       box(boundary,right-left+8,1,2,0,.5,start+1,mat(0x827a68));
       box(boundary,right-left+8,1,2,0,.5,end-1,mat(0x827a68));
-      goal.position.set(s.goal.x,.12,s.goal.z);
+      if(s.goal)goal.position.set(s.goal.x,.12,s.goal.z);
     }
   }
   function synchronize(map,list,make,apply){
@@ -101,7 +104,7 @@ export function createView(container){
     wake.visible=s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
     camera.position.set(current.x,30,current.z+24);camera.lookAt(current.x,0,current.z);
     cloudUniforms.center.value.set(current.x,current.z);cloudUniforms.radius.value=s.sight;cloudUniforms.time.value=t/1000;
-    goal.visible=Math.hypot(s.x-state.goal.x,s.z-state.goal.z)<=s.sight+3;
+    goal.visible=!!state.goal&&Math.hypot(s.x-state.goal.x,s.z-state.goal.z)<=s.sight+3;
     for(const {l,x,z} of ripples){const cell=4;
       l.position.set(Math.floor(current.x/cell)*cell+(x-4)*cell+Math.sin(x+z)*1.1,.035,Math.floor(current.z/cell)*cell+(z-4)*cell+Math.sin(x*z+1)*1.2);
       l.visible=Math.hypot(l.position.x-current.x,l.position.z-current.z)<s.sight;

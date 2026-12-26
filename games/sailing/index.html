@@ -6,24 +6,32 @@
 <link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script>
 </head>
 <body data-hosted="false">
-<header><a href="../../" class="back">← Back to games</a><span id="connection" role="status"></span></header>
+<header><a href="../../" class="back">← Back to games</a><span id="connection" role="status"></span><div id="local-actions" hidden><button id="scenario-reset" hidden>Reset scenario</button><button id="local-menu">Sailing menu</button></div></header>
 <main>
   <section id="start" class="panel">
     <h1>Sailing</h1><p>One ship. One crew.</p>
-    <p id="static-notice" hidden>Play requires the hosted Slamcraft server. This static edition cannot create a room.</p>
-    <button id="create" disabled>Host on this display</button>
+    <div id="mode-options">
+      <button id="solo" disabled>Single player</button>
+      <button id="create" disabled>Host on this display</button>
+      <p id="static-notice" hidden>Multiplayer hosting requires the Slamcraft server.</p>
+      <button id="dev" disabled hidden>Developer mode</button>
+    </div>
     <form id="join-form" hidden><label for="name">Your name</label><input id="name" maxlength="24" required autocomplete="nickname"><button>Join crew</button></form>
+  </section>
+  <section id="dev-picker" class="panel" hidden>
+    <h1>Developer mode</h1><p>Choose a fixed scenario to test a specific role.</p>
+    <div id="scenarios"></div><button id="dev-back">Back</button>
   </section>
   <section id="lobby" class="panel" hidden>
     <h1>Assemble your crew</h1>
     <div id="invite" hidden><img id="qr" alt="Scan this QR code with your phone to join the crew"><label for="link">Invite link</label><div class="invite-row"><input id="link" readonly><button id="copy">Copy</button></div></div>
     <p id="lobby-status" role="status"></p>
     <ul id="roster" aria-label="Crew roles"></ul>
-    <div id="player-lobby" hidden><label for="role">Your role</label><select id="role"></select><button id="ready" aria-pressed="false">Ready</button></div>
+    <div id="player-lobby" hidden><div id="role-choice"><label for="role">Your role</label><select id="role"></select></div><button id="ready" aria-pressed="false">Ready</button></div>
   </section>
   <section id="display" hidden>
     <div id="world"></div>
-    <div class="hud"><h2>Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div></div>
+    <div class="hud"><h2 id="encounter-title">Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div></div>
     <div id="crew-cards" aria-label="Human crew"></div>
     <div class="health"><label for="hp">Hull <span id="health-number"></span></label><div class="health-track"><div id="hp" role="progressbar" aria-label="Hull health" aria-valuemin="0" aria-valuemax="100"></div></div></div>
   </section>
@@ -44,7 +52,7 @@
     <div id="carpenter" hidden><h3>Hull condition</h3><div class="health-track"><div id="carpenter-hp"></div></div><p id="carpenter-number"></p><p>Repair controls will arrive in a later prototype.</p></div>
     <p id="controller-status"></p>
   </section>
-  <section id="result" class="panel overlay" hidden><h1 id="result-title"></h1><p id="result-copy"></p><a href="../../">Back to games</a></section>
+  <section id="result" class="panel overlay" hidden><h1 id="result-title"></h1><p id="result-copy"></p><button id="result-menu" hidden>Back to Sailing menu</button><a href="../../">Back to games</a></section>
   <p id="error" role="alert" hidden></p>
   <button id="reset" hidden>Return to lobby menu</button>
 </main>

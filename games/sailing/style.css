@@ -13,3 +13,24 @@ h1{font-size:clamp(2rem,6vw,3.8rem);margin:0 0 12px;letter-spacing:-.045em}h2,h3
 @media(max-width:500px){.panel{margin:16px auto;padding:16px}.hud{font-size:13px}.control-label{font-size:10px}#connection{font-size:12px}}
 
 #crew-cards{position:absolute;z-index:2;top:74px;right:16px;display:grid;gap:7px;width:min(190px,32vw)}.crew-card{background:#163c49df;border-left:4px solid var(--crew-color);border-radius:8px;padding:9px 12px;display:grid;gap:2px;overflow:hidden}.crew-card strong{color:var(--crew-color);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.crew-card small{color:#d0e5de}
+
+#mode-options,#scenarios{display:grid;gap:12px}#mode-options p{margin:0;font-size:.9rem;color:#c8dfd9}#scenarios button{text-align:left;display:grid;gap:6px}#scenarios small{font-weight:400}#dev-back{margin-top:16px}
+#local-actions{display:flex;gap:8px;align-items:center;margin-left:auto}#local-actions button{min-height:40px;padding:7px 12px;font-size:.9rem}body[data-local] header .back{display:none}
+body.local-playing main{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);min-height:0;height:calc(100dvh - 64px);overflow:hidden}
+body.local-playing #display{position:relative;inset:auto;min-height:0;height:100%;width:100%}
+body.local-playing #controller{min-height:0;height:100%;overflow:auto;justify-content:center;padding:16px;gap:12px;background:#183f49}
+body.local-playing .hud{top:12px;left:12px;padding:10px;font-size:.85rem;max-width:calc(100% - 24px)}
+body.local-playing .hud h2{font-size:1.1rem}body.local-playing .health{bottom:12px;padding:9px;width:min(400px,90%)}body.local-playing .health-track{height:12px}
+body.local-playing #helm{width:100%;max-width:450px;height:clamp(220px,66dvh,650px)}
+body.local-playing #gunner{width:min(100%,440px);padding-top:42px}body.local-playing #aim-pad{max-height:58dvh}
+body.local-playing #controller-status{margin:0}
+body.local-playing #result{z-index:5}
+@media(max-width:720px){
+  body.local-playing main{grid-template-columns:1fr;grid-template-rows:minmax(200px,43dvh) minmax(290px,1fr);height:auto;min-height:calc(100dvh - 64px);overflow:visible}
+  body.local-playing #controller{padding:8px 14px;gap:6px;overflow:visible}
+  body.local-playing #helm{height:clamp(210px,35dvh,400px);max-width:100%}
+  body.local-playing #gunner{padding-top:24px}body.local-playing #aim-pad{max-height:34dvh}body.local-playing #gunner p{font-size:.8rem;margin:0}
+  body.local-playing .controller-title h2{font-size:1.1rem}body[data-local] #connection{font-size:.72rem}
+}
+
+#role-choice select{width:100%}

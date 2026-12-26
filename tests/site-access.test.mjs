@@ -51,6 +51,7 @@ test('the hosted site requires a passphrase and preserves room authorization', {
   assert.equal((await game('/solar/app.mjs')).status, 401);
   assert.match(await (await game('/games/sailing/')).text(), /Unlock site/);
   assert.equal((await game('/games/sailing/vendor/three.module.js')).status, 401);
+  assert.equal((await game('/games/sailing/local-session.mjs')).status,401);
   assert.equal((await fetch(url+'/api/sailing/create', {method:'POST', headers:{Origin:publicOrigin}})).status, 401);
   const sailingLocked = new WebSocket(url.replace('http:', 'ws:') + '/api/sailing/socket',{origin:publicOrigin});
   assert.match((await once(sailingLocked, 'error'))[0].message,/401/);
