@@ -14,6 +14,8 @@
 - The control should occupy a large portion of the usable phone screen, initially approximately 80% as a layout target, with the thumb reaching near the edges for maximum acceleration or turn rate. Do not demand precise taps or keyboard keys.
 - With zero vertical displacement, gradually brake toward zero speed. On normal thumb release, retain both axes exactly where set and keep the visible indicator there; continue renewing this command while the page is focused and the role is active. The next touch/drag sets the lever to the new thumb position. Return it to center deliberately to request neutral braking. On pointer cancellation, unexpected capture loss, focus/visibility loss, connection loss, pause or encounter end, clear both axes and reset the indicator to center. Reconnect starts neutral; the existing authoritative input expiry remains the backup for lost updates. Downward displacement actively brakes; braking never reverses the ship in the first prototype. Allow turning while stationary, including left/right input while stopped. The center must not cause a stationary ship to accelerate or turn. Tune center deceleration and active braking response separately so downward input is a meaningful braking action; neither stops the ship instantaneously.
 
+- Show actual authoritative ship speed prominently beside the helm role heading, in knots to one decimal place (1 world m/s = 3600/1852 knots). This is presentation-only; do not alter simulation speed or steering.
+
 ## Camera
 
 - Begin with a ship-centered, fixed-world-orientation isometric display: the world does not rotate with the ship. Support a selectable rotating/follow-heading view in a later iteration rather than constraining the simulation or controls to one camera orientation.
