@@ -19,7 +19,7 @@
 - Use scalar hit points and scalar incoming damage. Armor is a flat damage reduction, not a percentage: damage applied is max(0, incoming damage - armor). Armor cannot turn a hit into healing. A high-damage hit can overcome flat armor without a separate armor-piercing damage type.
 - When a ship reaches zero hit points, it sinks. If the crew ship sinks, the encounter fails.
 - Ships can collide with one another. Collision damage depends on impact speed, with higher-speed impacts causing greater damage; precise speed definition, damage equation, armor interaction for collisions, damage to each participant and bounce response remain open. Island/reef contact damages the crew ship and bounces it away as specified in Chase.
-- Crew weapons can hit sea mines. The exact mine hit, destruction and detonation rules remain open.
+- Crew weapons can hit sea mines. A single cannonball detonates a mine under the [mine rules](ship-game-mines.md). A nearby mine explosion can damage the crew even when triggered by their own weapon.
 - Friendly fire between enemy ships is enabled: enemy-fired projectiles can collide with and damage other enemy vessels. The crew's own weapons cannot damage the crew ship itself. Other source-ownership and explosion rules remain open.
 - Keep authoritative hit and damage calculations on the server. A phone sends a firing intention, not a hit result or damage amount.
 
@@ -35,4 +35,4 @@
 
 ## Open decisions
 
-Detailed aim gesture geometry, exact press/release timing, preview range and refresh tuning; default shot speed, charge and range tuning, weapon position, cooldowns, multi-weapon UI, collision and mine equations, armor applicability to non-projectile damage, and the details of sinking presentation.
+Detailed aim gesture geometry, exact press/release timing, preview range and refresh tuning; default shot speed, charge and range tuning, weapon position, cooldowns, multi-weapon UI, ship collision equations, armor applicability to other non-projectile damage, and the details of sinking presentation.

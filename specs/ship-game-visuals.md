@@ -10,6 +10,10 @@ Define simple, readable visual effects and ship silhouettes for the [cooperative
 - The player ship is the largest ordinary vessel. Ordinary cannon attackers (the red variant in the concept art), explosive attackers and chasers are visibly smaller than it. Deliberately oversized vessels, such as boss encounters, may be larger than the player ship.
 - Exact relative size ratios, geometry and color values remain tuning decisions. Visual scale does not by itself establish collision bounds, health or speed; specify those mechanics separately.
 
+## Island variety
+
+- Use the fixed rock, sandy palm island and colorful low coral variants described in [sea mines and island variety](ship-game-mines.md). Their decorations do not extend the collision footprint.
+
 ## Water effects
 
 - **Shoreline waves:** near beaches, islands and shores, animate simple white or pale foam lines moving toward the shore and dissipating on arrival. No complex wave meshing or fluid simulation is required.

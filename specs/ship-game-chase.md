@@ -9,7 +9,7 @@ Chase is the first encounter type in the [cooperative sailing game](ship-game.md
 - The map is a long, wide, generally linear corridor of navigable water. Obvious, impassable cliffs bound both sides. The crew can maneuver laterally within the corridor rather than being forced along a single track.
 - Design the fastest route to have the greatest concentration of hazards, with safer but longer alternatives. Avoid an unobstructed central shortcut that is both the fastest and safest choice. Exact routing and hazard density are tuning decisions.
 - Place small islands and reefs along the route so the helmsperson needs to steer around them. Contact with an island or reef damages the ship and causes it to bounce away from the obstacle rather than pass through.
-- Include recognizable sea mines, visually represented as simple spiked floating balls, as additional hazards. Crew weapons can hit mines; their precise trigger, damage and destruction rules remain open.
+- Include recognizable sea mines, visually represented as simple spiked floating balls, as additional hazards. Crew weapons and ship contact detonate mines as specified in [sea mines and island variety](ship-game-mines.md).
 - Show a clear indication of the destination direction even before the circle is visible. The goal circle itself is clearly identifiable when in view.
 
 ## Enemies and pursuit
@@ -41,7 +41,7 @@ Place optional collectibles along the course. Some can be collected by sailing t
 ## Open decisions
 
 - Corridor dimensions, initial route layout, placement method, cliff contact response, obstacle collision damage and bounce equations.
-- Mine rules, enemy attack and spawn details, projectile and steering parameters, and armor applicability to collision and mine damage.
+- Mine balance and future variants, enemy attack and spawn details, projectile and steering parameters, and armor applicability to other collision damage.
 - Sight radius, camera zoom/framing, cloud rendering details, and sight-upgrade ownership.
 - Pickup reward model, goal-circle radius and precise arrival geometry, run consequences of failure, and what carries over between encounters.
 

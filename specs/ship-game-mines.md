@@ -1,0 +1,24 @@
+# Sailing sea mines and island variety
+
+## Mine mechanics (first playtest)
+
+- A sea mine is a stationary destructible hazard on the 2D water plane. Its dark floating sphere with short radial spikes and a warm accent makes it distinct from islands and coral. Use a configurable collision radius, initially 0.65 world units. Mines are not solid terrain; they detonate and are removed instead of bouncing ships.
+- Contact with the crew hull or a single cannonball detonates the mine. Check swept circle intersections for both hull and projectile motion. A projectile stops at the first intersected mine or solid reef, including when several are crossed in one tick; terrain wins an exact tie. Process hull contact before projectile damage in each tick. Mines are consumed once, even if several shots hit simultaneously.
+- Each detonation applies a single area-of-effect hit to the crew ship. Initial tuning: raw maximum damage 30 HP, blast radius 4.5 world units, linearly decreasing to zero with distance from blast center to the nearest point of the crew hull (center distance minus hull radius, clamped to zero). Apply flat armor after falloff, and clamp HP at zero. A distant shot can clear a mine without risking damage; shooting a mine too close can hurt the ship. Mine blasts are hazards, not direct crew-weapon self-damage.
+- No mine-to-mine chain reactions, drifting mines or respawns in this slice. Preserve the existing cannon range, speed, cooldown and ammo. Sinking still takes priority over reaching the destination. Expose per-encounter mine fixtures and configurable damage/radii for later tuning.
+- Explosions are short-lived authoritative events (0.75 seconds initially). Render a brief, stylized orange flash and an expanding pale water ring that fades. Visual effects never apply damage. Only send mines visible within the ship's normal sight radius (including their footprint); send explosion events only when the blast center is within sight. Keep events long enough to appear in the existing 15 Hz snapshots; no effect for hidden mines.
+
+## Chase and testing
+
+- Scatter a hand-authored set of mines primarily along the center of the initial 390-unit Chase corridor, in navigable spaces between the existing reefs. Leave a viable, approximately two-minute route for the solo human helm (unoccupied bots still idle). Gunners can clear mines as a shortcut/cooperative task; clearing every mine is not required.
+- Add a static-GitHub-Pages developer scenario **Gunner — sea mines** with a stationary ship, a few visible fixed mines at varying bearings/distances (including one close enough to demonstrate blast damage), the actual gunner UI, normal cooldown and shared view. Retain the existing open-water gunner fixture. Reset restores all targets and health. No enemy AI or repair mechanic yet.
+- Verify hull contact detonation, exact falloff/armor/zero damage, projectile detonation at the nearest hit before an obstruction, no duplicate detonation or chain reaction, expiry, visible-only snapshots, independent reset/room state, and a collision-free Chase route. Verify developer scenario and both local and hosted multiplayer tests.
+
+## Island variety
+
+- Preserve existing map positions and collision radii. Assign fixed visual variants: rocky islets, simple sandy islands with chunky palm trees, and low colorful coral reefs. Keep the visible solid footprint legible and roughly the same as its collision circle. Palms and coral are simple decorative Three.js geometry, not separate obstacles or new gameplay types. Use a limited, readable palette and stable placement across visits and resets.
+- Verify visually that the variants are distinguishable and that collision mechanics, visibility and the existing course route remain unchanged.
+
+## Open decisions
+
+Final mine density, damage and blast tuning; chain reactions, moving mines, enemy blast damage, and future explosion effects. Enemy ships, carpenter repair, functional bots and progression remain separate iterations.
