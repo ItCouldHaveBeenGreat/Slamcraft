@@ -1,4 +1,4 @@
-# Sailing Battle encounter (design foundation)
+# Sailing Battle encounter
 
 ## Objective and flow
 
@@ -12,4 +12,13 @@
 - A deliberately oversized wooden Age of Sail ship, visibly bigger than the crew vessel, with substantially more HP and low movement speed. Use the ordinary hull, armor, collision, movement, damage, visibility, and health bar systems where applicable. Exact size, health, armor, speed, movement behavior and possible attack phases are open.
 - First attack is a salvo of five straight surface-travel cannon projectiles. Shoot them sequentially in rapid succession (one, two, three, four, five), not simultaneously or in a spread, and not as ballistic mortar shells. Start with a common firing bearing locked at the beginning of each salvo, producing a line of incoming projectiles that the crew can dodge. After the fifth shot, wait for a longer cooldown before the next salvo.
 - Salvo spacing, cooldown, shot damage, speed, range, aiming/telegraph behavior, firing distance and boss movement pattern are balance decisions for a later implementation spec. Reuse ordinary enemy cannon projectile collision, armor and friendly-fire rules; do not introduce new damage types. Stop scheduling future salvo shots when the boss is destroyed; existing projectiles continue until encounter resolution.
-- Provide a developer Battle fixture when implementing the encounter. Verify the ordered five-shot sequence, cadence, straight trajectories, cooldown, death canceling future shots, objective transition, dynamically placed goal, survival priority and local/hosted authority. No implementation is committed by this foundation.
+- Provide a developer Battle fixture when implementing the encounter. Verify the ordered five-shot sequence, cadence, straight trajectories, cooldown, death canceling future shots, objective transition, dynamically placed goal, survival priority and local/hosted authority. 
+
+## First playable configuration
+
+- Open rectangular arena, x from -30 to 30 and z from -35 to 35; crew starts at (0, 0), boss at (0, -14), heading south. No reefs, mines, additional enemies, or time limit in this first fixture. Goal radius 3.
+- Boss defaults: radius 2.25 (2.5 times the crew collision radius), 600 HP, zero armor, max speed 1.3, acceleration 0.8, turn speed 45 degrees/second. It uses the existing approach/orbit behavior with stand-off 11, resume distance 14, activation radius 24 and firing distance 15. Distinct dark-red sails and a large hull/health bar make it obvious which ship is the boss.
+- Five shots per salvo, 0.25 seconds between shots (rounded up to simulation ticks without accumulating an extra tick per shot), 4.5 seconds of cooldown measured from the last shot to the next salvo. The first shot locks the bearing toward the crew at the time; the boss may continue moving and subsequent shots depart its current hull edge along that same bearing. No tracking during a salvo and no spread. All five shots travel on the water at 4.95 m/s, range 24, damage 8 each. Start only when in range with clear line of sight; once started, finish the salvo even if the crew leaves range or moves behind terrain. Terrain still blocks individual projectiles. The first shot is the initial warning; extra telegraph effects are deferred.
+- The live destination belongs to the encounter instance, not the shared immutable course definition. All clients receive the current objective and goal from the authority. The goal becomes eligible on the tick after boss death (never on the death tick); surviving crew must enter it or already be within it. Use the actual death position for the ring and directional HUD. 
+- Normal solo and hosted room creation offer a Chase/Battle selection; Chase remains the default, and the choice is fixed for the room. Solo Battle uses a human helm and normal mortar bots, readiness/countdown; Developer mode adds an immediate-reset Helm — Battle fixture with the same arena and crew bots. No additional weapons, repair, upgrades, or progression in this iteration.
+- These values are provisional playtest defaults, not final balance.

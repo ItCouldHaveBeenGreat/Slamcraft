@@ -15,7 +15,7 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 
 ## Lobby and lifecycle
 
-- Reuse or adapt the existing lobby, room/session credentials, and WebSocket infrastructure. Open a room from the shared display, show a scannable QR invite, and let phone players join with a name and role selection. The shared display and phone controllers join the same session; keep their capabilities distinct.
+- Reuse or adapt the existing lobby, room/session credentials, and WebSocket infrastructure. Open a room from the shared display, selecting Chase (default) or Battle for that room, show a scannable QR invite, and let phone players join with a name and role selection. The shared display and phone controllers join the same session; keep their capabilities distinct.
 - Admit one to five human controllers, require a human on the helm to start, allow humans to choose roles when there is more than one player, and fill remaining non-helm roles with simple bots.
 - Any human in the lobby can choose the helm, provided exactly one human occupies it before starting. All human players must mark themselves Ready. When all humans are ready and the crew is valid, the server automatically starts a five-second countdown, then starts the encounter if those conditions still hold. Bots do not require a human ready action. If readiness or valid crew composition is lost during countdown, cancel it and require the start conditions again.
 - Players are locked to their assigned roles throughout each encounter; initially, roles are also fixed between encounters. No human may take over a bot during an active encounter. Do not hard-code away future role changes between encounters.
