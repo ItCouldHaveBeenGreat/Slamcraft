@@ -2,7 +2,7 @@
 
 ## Agreed foundation
 
-- A successful encounter awards one upgrade roll by default. Each optional collectible picked up during the encounter grants one additional roll at the end. A roll means three randomly selected upgrade options from a deck appropriate to the player's role, not an automatic random upgrade: the player chooses one of the three.
+- A successful nonfinal encounter awards one upgrade roll by default. Each optional collectible picked up during the encounter grants one additional roll at the end. A roll means three randomly selected upgrade options from a deck appropriate to the player's role, not an automatic random upgrade: the player chooses one of the three.
 - Upgrades are permanent within the current run and affect future encounters. Role assignments remain fixed for now. Do not require a shop or currency for the initial version; money and shops may supplement or replace parts of this system later. No real-money purchase or monetization.
 - Gunners can be offered weapons that change how they play, e.g. a guided torpedo instead of a mortar, and effects that augment their attacks, e.g. a burning debuff dealing one damage per second for ten seconds. Helm upgrades affect ship handling and navigation; carpenter upgrades affect hull durability and repair. Repair minigame effects remain deferred.
 - Optional pickups should cost time, navigation risk, or combat effort. They are not required for victory. See [Chase](ship-game-chase.md) for challenge placement ideas. Increasing rewards for detours should interact with increasing pursuit pressure rather than make the reward free.
@@ -11,7 +11,7 @@
 
 1. On victory, freeze encounter simulation. Award the base roll plus one roll per distinct collected pickup. Each implemented crew role earns the same number of rolls, because the crew controls one ship. Show the reward breakdown, e.g. 1 completion + 2 pickups = 3 rolls.
 2. Each player receives three distinct eligible choices for the current roll on their own phone. Choose exactly one; resolve it, then draw the next roll if any remain. Each roll is independent, so repeatable cards may appear again across different rolls. Show selected card history and rolls remaining. Draw once on the authority, not on each refresh; allow reconnect to the same offer. No free rerolls.
-3. The shared display shows crew progress and chosen upgrades, not private selections. When everybody finishes, begin a five-second countdown and move to the next encounter with the same role assignments and upgraded ship. Alternate Chase and Battle for a minimal repeatable run; the initial lobby choice selects the starting encounter. Keep all selections across the run, not across a new room/reset. Restore hull to upgraded maximum at the start of the next encounter as a provisional simplification; failure ends the run without a draft.
+3. The shared display shows crew progress and chosen upgrades, not private selections. When everybody finishes, begin a five-second countdown and move to the next encounter with the same role assignments and upgraded ship. Alternate Chase and Battle for a finite voyage; the initial lobby choice selects the starting encounter. See [voyage transitions](ship-game-transitions.md) for the debrief and final victory. Keep all selections across the run, not across a new room/reset. Restore hull to upgraded maximum at the start of the next encounter as a provisional simplification; failure ends the run without a draft.
 4. Bot seats automatically select from cards their current mechanics can use, avoiding human-only control upgrades (guided torpedo/rapid-fire until bot controllers exist). This lets solo and multiplayer explore the same role-based progression. Bot choices should be deterministic for a seeded draft and visible in the shared summary. A disconnected human seat keeps its choices; pause progression until reconnect, with a timeout/fallback decision deferred.
 5. Keep the authority in the shared room core for hosted and local play. Offers are assigned to role/seat and roll ID; validate one selection from that exact offer, ignoring spoofed, duplicate, late or cross-seat commands. Derive upgraded attributes and weapons from persistent run state when starting the next encounter; reset transient encounter state (shots, cooldowns, aim, effects, enemies and pickup IDs).
 6. First pickup fixture: fixed visible pickup tokens, collected by sailing close enough to touch; award exactly once per token, including a swept crossing. Use a simple distinct icon and a collected counter on the shared display. Start with a small number of handcrafted optional locations. Enemy drops and procedural placement follow later.
@@ -69,7 +69,7 @@ For initial repeatable percentage cards, multiply the existing stat by the state
 ## Open decisions for later
 
 - Define disconnected human draft timeout if needed.
-- Later: rarity/weighting, currency/shop, card caps, repair minigame cards, more roles, encounter generation, run termination and meta progression.
+- Later: rarity/weighting, currency/shop, card caps, repair minigame cards, more roles, encounter generation, meta progression.
 
 ## Acceptance checks
 

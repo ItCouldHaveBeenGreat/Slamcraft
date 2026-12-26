@@ -29,3 +29,5 @@ See [AGENTS.md](../AGENTS.md) for the workflow and [mistakes.md](../mistakes.md)
 - [Sailing island defenses](ship-game-island-defenses.md)
 - [Sailing Battle encounter](ship-game-battle.md)
 - [Sailing encounter rewards and upgrades](ship-game-upgrades.md)
+
+- [Sailing voyage transitions and statistics](ship-game-transitions.md)
