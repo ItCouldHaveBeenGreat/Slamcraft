@@ -19,7 +19,7 @@ Enemy ships are bot-controlled. The encounter may contain a configurable mix and
 | Enemy | Behavior |
 |---|---|
 | Explosive attacker | Approaches the crew ship with the intent of ramming and exploding, using the [explosive attacker rules](ship-game-explosive-ships.md). Use a recognizable sailing ship with an exaggerated deck barrel, cartoon sticks of dynamite visibly protruding from the top, and a visible smoke plume or trail so its danger is obvious. |
-| Cannon attacker | Pursues the crew ship until reaching a configured firing distance, then continuously attempts to fire its cannon subject to its weapon's rate-of-fire limit, using the [cannon attacker rules](ship-game-cannon-ships.md). Use a variant of the player's sailing ship; a visible gun model is not required. |
+| Cannon attacker | Pursues the crew ship until reaching a configured firing distance, then circles while attempting to fire its cannon subject to its weapon's rate-of-fire limit, using the [cannon attacker rules](ship-game-cannon-ships.md). Use a variant of the player's sailing ship; a visible gun model is not required. |
 | Chaser | Arrives behind the crew, spawning at the player's original starting location after a configurable delay, initially 30 seconds from encounter start. Pursues the crew with a high movement speed, using the same underlying ship mechanics as other enemies. Use a sailing-ship variant of the player's ship, not a modern motorboat or speedboat. |
 
 Spawn a configurable number of chasers. Whether there are repeated waves after the first delayed spawn and which weapons or attack behaviors a chaser uses remain open. Enemy activation ranges, exact pursuit behavior, speed, durability, damage, spawn counts and difficulty scaling are also open.
