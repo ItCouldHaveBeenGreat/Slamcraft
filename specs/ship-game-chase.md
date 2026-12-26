@@ -25,7 +25,7 @@ Enemy ships are bot-controlled. The encounter may contain a configurable mix and
 
 Use the initial [delayed chaser](ship-game-chasers.md) wave of two cannon-armed sailing ships after 30 simulation seconds. Additional waves and difficulty scaling remain open. Unoccupied gunner roles use the [gunner bot](ship-game-gunner-bots.md) behavior.
 
-Default cannon projectiles for both enemy and crew ships should be slow enough that a moving ship can steer out of their way. The purpose is to make dodging meaningful and to reward gunners for tracking and leading moving targets rather than simply pointing at the target's current position. Set a repeatable dodge/lead benchmark when movement and projectile parameters are specified. See [ship and weapon attributes](ship-game-attributes.md).
+Enemy cannon projectiles and crew mortar shells should be slow enough that a moving ship can steer out of their way. The purpose is to make dodging meaningful and to reward gunners for tracking and leading moving targets rather than simply pointing at the target's current position. Set a repeatable dodge/lead benchmark when movement and projectile parameters are specified. See [ship and weapon attributes](ship-game-attributes.md).
 
 ## Camera and fog of war
 
@@ -51,7 +51,7 @@ Place optional collectibles along the course. Some can be collected by sailing t
 - From the start, show an intelligible direction toward the goal. Navigate a route through the bounded corridor; verify ships cannot cross its cliff walls and hitting an island or reef damages the ship and bounces it away.
 - Check that the fastest route presents more hazards than safer, longer alternatives, and that optional pickups have an identifiable challenge or detour.
 - Verify visible hazards and different enemy types are distinguishable when within sight. Check the explosive attacker's smoking barrel silhouette and the sailing-ship silhouettes of cannon attackers and chasers. Verify the explosive attacker approaches to ram, the cannon attacker pursues into firing range and fires subject to its weapon limit, and the configured chasers do not spawn before the delay but spawn at the original starting location when it elapses.
-- Verify both crew and enemy default cannon projectiles satisfy the agreed dodge/lead benchmark once specified.
+- Verify crew mortar and enemy cannon projectiles satisfy the agreed dodge/lead benchmark once specified.
 - Move the crew ship and confirm the camera follows it, sight range remains centered on it, and increasing sight radius reveals a larger area without changing the objective. Verify a cloudy, soft-edged fog treatment rather than a hard visual cutoff.
 - Sail through a placed collectible and an enemy-dropped collectible. Verify each affects the upgrade phase according to the eventual reward rules; skipping them does not prevent victory.
 - Reach the goal alive and verify the encounter ends successfully and enters the upgrade phase. A destroyed crew ship cannot win by reaching the circle.
