@@ -15,7 +15,7 @@ function local(mode){
 }
 function hosted(c,humanGunner=false){
   let now=0,state,game,gunnerState;
-  const service=createSailingRooms({clock:()=>now,countdownMs:0,encounterFactory:()=>game=createEncounter(defaults,c)});
+  const service=createSailingRooms({clock:()=>now,countdownMs:0,encounterFactory:()=>game=createEncounter(c.pursuit===map.pursuit?{...defaults,sight:14}:defaults,c)});
   const room=service.create('https://example.test'),helm=service.join({invite:room.invite,name:'Helm'});
   service.connect(room.key,{send:s=>state=s,close(){}});
   const connectHelm=()=>service.connect(helm.key,{send(){},close(){}});
@@ -38,11 +38,11 @@ test('One-off delayed fixture appears once at 30 simulation seconds at the origi
   const terminal=createEncounter(defaults,course({goal:{x:0,z:0,r:1},delayedEnemies:chaserWave(.1)}));
   step(terminal,10);assert.equal(terminal.phase,'won');assert.equal(terminal.enemies.length,0);
 });
-test('standard Chase repeats waves from original start, escalates at 90s, and countdown is authoritative',()=>{
+test('standard Chase repeats waves from original start, escalates at 70s, and countdown is authoritative',()=>{
   const g=createEncounter({...defaults,maxHp:1000},course({pursuit:map.pursuit,enemies:[enemy(7,35,-50)]}));
   assert.deepEqual(g.pursuit,{remaining:30,count:2});g.ship.z=-200;
   let elapsed=0,id=8;
-  for(const [at,count] of [[30,2],[50,2],[70,2],[90,3],[110,3],[130,3]]){
+  for(const [at,count] of [[30,2],[50,2],[70,3],[90,3],[110,3],[130,3]]){
     step(g,Math.round((at-elapsed)*30)-1);near(g.pursuit.remaining,1/30);assert.equal(g.pursuit.count,count);
     assert.equal(g.enemies.filter(e=>e.type==='chaser').length,0);
     g.step(neutral);
@@ -58,7 +58,7 @@ test('standard Chase repeats waves from original start, escalates at 90s, and co
   }
 });
 test('pursuit stops when encounter resolves and other scenarios have no countdown',()=>{
-  const terminal=createEncounter(defaults,course({goal:{x:0,z:0,r:1},pursuit:{firstAt:.1,interval:20,tripleAt:90}}));
+  const terminal=createEncounter(defaults,course({goal:{x:0,z:0,r:1},pursuit:{firstAt:.1,interval:20,tripleAt:70}}));
   step(terminal,20);assert.equal(terminal.phase,'won');assert.equal(terminal.enemies.length,0);assert.equal(terminal.pursuit,null);
   assert.equal(createEncounter(defaults,course()).pursuit,null);
   assert.deepEqual([explosiveDefaults.maxHp,cannonDefaults.maxHp,chaserDefaults.maxHp,towerDefaults.maxHp,bossDefaults.maxHp],[25,80,52,130,1200]);
@@ -162,7 +162,7 @@ function runChase(cruise,course=map,waypoints=[[13,-13],[13,-365],[0,-390]]){
   return {time:h.state.elapsed,engaged:[...engaged].sort((a,b)=>a-b)};
 }
 test('full Chase: fast route engages at least three waves, slower cruising engages more waves',()=>{
-  assert.deepEqual(map.pursuit,{firstAt:30,interval:20,tripleAt:90});
+  assert.deepEqual(map.pursuit,{firstAt:30,interval:20,tripleAt:70});
   const fast=runChase(3.5),medium=runChase(2.7),slow=runChase(2.3);
   assert.ok(fast.time>=100&&fast.time<=130);
   assert.ok(fast.engaged.length>=3,JSON.stringify(fast));

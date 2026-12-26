@@ -241,20 +241,26 @@ export function createView(container){
   const cloud=new THREE.Mesh(new THREE.PlaneGeometry(2200,2200),new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:cloudUniforms,
     vertexShader:'varying vec2 ground; void main(){vec4 p=modelMatrix*vec4(position,1.0);ground=p.xz;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader:'varying vec2 ground;uniform vec2 center;uniform float radius;uniform float time;void main(){vec2 p=ground-center;float n=sin(ground.x*.40+sin(ground.y*.26+time*.12))*sin(ground.y*.32-time*.17);float d=length(p);float a=smoothstep(radius-3.0+n*1.2,radius+4.0+n*1.2,d);gl_FragColor=vec4(mix(vec3(.57,.73,.74),vec3(.74,.83,.82),n*.25+.5),a*.90);}'
+    fragmentShader:'varying vec2 ground;uniform vec2 center;uniform float radius;uniform float time;void main(){vec2 p=ground-center;float n=sin(ground.x*.40+sin(ground.y*.26+time*.12))*sin(ground.y*.32-time*.17);float d=length(p);float a=smoothstep(radius-2.0+n*1.2,radius+2.0+n*1.2,d);gl_FragColor=vec4(mix(vec3(.57,.73,.74),vec3(.74,.83,.82),n*.25+.5),a*.96);}'
   }));cloud.rotation.x=-Math.PI/2;cloud.position.set(0,.08,-480);scene.add(cloud);
   // A few inexpensive repeating ripples, moving in world space with time.
   const ripples=[];
   for(let z=0;z<9;z++)for(let x=0;x<9;x++){
     const l=line(0xa8d7d8,false);points(l,[[-.32,.03,0],[0,.03,-.045],[.32,.03,0]]);scene.add(l);ripples.push({l,x,z});
   }
-  const reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map();
+  const pickups=new Map(),reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map();
   const shotMotion=createShotInterpolator(),enemyMotion=createShotInterpolator(),enemyShips=new Map();
   let state,current=null,mapBuilt=false;
   function resize(){const w=container.clientWidth||1,h=container.clientHeight||1,aspect=w/h,v=27;camera.left=-v*aspect/2;camera.right=v*aspect/2;camera.top=v/2;camera.bottom=-v/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
   new ResizeObserver(resize).observe(container);resize();
   function update(s){if(!s.ship)return;
-    const now=performance.now();shotMotion.update(s.shots||[],s.elapsed,now,s.phase==='playing');
+    const now=performance.now();
+    if(state&&s.round!==state.round){
+      for(const m of [pickups,reefs,shots,aims,mines,blasts,enemyShips])synchronize(m,[],()=>{},()=>{});
+      for(const child of [...boundary.children]){boundary.remove(child);child.geometry?.dispose();child.material?.dispose();}
+      current=null;mapBuilt=false;shotMotion.update([],0,now,false);enemyMotion.update([],0,now,false);
+    }
+    shotMotion.update(s.shots||[],s.elapsed,now,s.phase==='playing');
     enemyMotion.update(s.enemies||[],s.elapsed,now,s.phase==='playing');state=s;
     if(!mapBuilt&&s.bounds){
       mapBuilt=true;
@@ -295,6 +301,7 @@ export function createView(container){
       l.material.opacity=.21+.14*Math.sin(t/800+x+z);
     }
     synchronize(reefs,state.reefs||[],p=>makeReef(p.r,p.kind),(o,p)=>{o.position.set(p.x,0,p.z);});
+    synchronize(pickups,state.pickups||[],()=>{const g=new THREE.Group();box(g,.8,.55,.55,0,.3,0,mat(0xd59c35));box(g,.86,.12,.6,0,.56,0,mat(0xffdb72));return g;},(o,p)=>{o.position.set(p.x,.1+.12*Math.sin(t/400+p.id),p.z);o.rotation.y=t/1000;});
     synchronize(mines,state.mines||[],p=>makeMine(p.r),(o,p)=>{
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
     });

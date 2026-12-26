@@ -25,7 +25,7 @@ test('local solo starts with one fixed helm, a ready lobby, and identical Chase 
   h.step(149);assert.equal(h.state.phase,'countdown');
   h.step(2);assert.equal(h.state.phase,'playing');
   assert.equal(h.state.goal.z,-390);
-  const reference=createEncounter();
+  const reference=createEncounter({...defaults,sight:14});
   h.step(60,{type:'helm',x:0,y:1});
   for(let i=0;i<60;i++)reference.step({x:0,y:1});
   assert.deepEqual(h.state.ship,reference.ship);
@@ -37,7 +37,7 @@ test('local solo starts with one fixed helm, a ready lobby, and identical Chase 
 });
 
 test('stationary dev fixture uses the actual aim, fire, expiry and cooldown paths',()=>{
-  assert.equal(scenarios[0].role,'gunner-1');
+  assert.equal(scenarios.find(s=>s.id==='dev-gunner').role,'gunner-1');
   const h=harness('dev-gunner');
   assert.equal(h.state.phase,'playing');assert.equal(h.me.role,'gunner-1');
   assert.equal(h.state.goal,null);assert.equal(h.state.ship.heading,0);assert.equal(h.state.ship.hp,100);

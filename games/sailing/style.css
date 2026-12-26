@@ -51,3 +51,5 @@ body.local-playing #result{z-index:5}
 body.local-playing #pursuit-warning{top:12px;padding:6px 12px}
 #display{container-type:inline-size}
 @container (max-width:560px){#display.pursuit-active .hud{top:138px}#display.pursuit-active #crew-cards{top:138px}body.local-playing #display.pursuit-active .hud{top:70px}}
+
+#upgrade-choices{display:grid;gap:10px;margin:16px 0 24px}#upgrade-choices button{text-align:left;display:grid;gap:5px;padding:16px;min-height:76px}#upgrade-choices button small{font-weight:normal;font-size:.92rem}#upgrade-crew{display:grid;gap:8px}#upgrade-crew>div{background:#193b43;padding:10px;border-radius:8px;overflow-wrap:anywhere}#treasure-markers{color:#ffe15a;max-width:18em;font-weight:700}#treasure-count{color:#ffe15a}

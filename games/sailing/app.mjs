@@ -10,6 +10,7 @@ const saved=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null
 let session=saved(),ws,state,view,viewLoading=false,retry=0,stopped=false,activePointer=null,activeMode=null;
 const helmLever=createHelmLever(),torpedoLever=createHelmLever();
 let activeTorpedoId=null;
+let lastDraft='',lastRound;
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','carpenter':'Carpenter'})[r]||r;
 const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
@@ -80,7 +81,25 @@ function cards(players){
 function health(element,ship){const pct=clamp(ship.hp/ship.maxHp*100,0,100);element.style.width=pct+'%';element.style.background=pct>65?'#78d791':pct>25?'#ffcc65':'#ed6667';element.setAttribute('aria-valuenow',String(Math.round(pct)));element.setAttribute('aria-valuetext',Math.ceil(ship.hp)+' of '+ship.maxHp+' hull HP');}
 function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=['lobby','countdown'].includes(s.phase),finished=['won','failed'].includes(s.phase);
-  show('start',false);show('lobby',lobby);show('display',shared&&!lobby);show('controller',!display&&!lobby&&!finished);show('result',finished||(s.phase==='paused'&&shared));document.body.classList.toggle('local-playing',local&&!lobby);
+  const drafting=s.phase==='upgrading'||s.phase==='next';
+  show('start',false);show('lobby',lobby);show('display',shared&&!lobby&&!drafting);show('controller',!display&&!lobby&&!finished&&!drafting);show('result',finished||(s.phase==='paused'&&shared));show('upgrade-panel',drafting);document.body.classList.toggle('local-playing',local&&!lobby&&!drafting);
+  if(drafting){
+    if(activePointer!==null||helmLever.command()||torpedoLever.command())release(false);
+    $('upgrade-title').textContent=s.phase==='next'?'Next encounter: '+(s.encounter==='battle'?'Chase':'Battle'):'Encounter '+s.round+' complete';
+    $('upgrade-reward').textContent=s.reward.base+' completion + '+s.reward.pickups+' treasure = '+s.reward.total+' rolls per active role';
+    $('upgrade-status').textContent=s.phase==='next'?'Starting in '+Math.ceil(s.remaining/1000)+'…':s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':me?.role==='carpenter'?'Carpenter upgrades coming later':'Waiting for crew';
+    const key=JSON.stringify([s.phase,s.draft,s.upgrades]);
+    if(key!==lastDraft){
+      lastDraft=key;
+      $('upgrade-choices').replaceChildren(...(s.phase==='upgrading'?s.draft?.options??[]:[]).map(c=>{
+        const b=document.createElement('button'),title=document.createElement('strong'),desc=document.createElement('small');title.textContent=c.name;desc.textContent=c.description;b.append(title,desc);b.onclick=()=>{send('upgrade',{cardId:c.id,rollId:s.draft.rollId});for(const choice of $('upgrade-choices').children)choice.disabled=true;};return b;
+      }));
+      $('upgrade-crew').replaceChildren(...s.upgrades.map(u=>{const line=document.createElement('div');line.textContent=roleLabel(u.role)+(u.bot?' (bot)':'')+' · '+u.remaining+' left — '+(u.history.join(', ')||'No upgrades yet');return line;}));
+    }
+    return;
+  }
+  if(s.round!==lastRound){lastRound=s.round;release(false);lastDraft='';}
+
   if(lobby){
     roster(s);$('lobby-encounter').textContent=s.encounter==='battle'?'Battle · Defeat the boss':'Chase · Reach the destination';show('invite',display);show('player-lobby',!display);show('role-choice',!local);
     $('lobby-status').textContent=s.phase==='countdown'?'Starting in '+Math.ceil(s.remaining/1000)+'…':local?'You steer; the other seats are bots. Ready when you are.':'Choose roles. All human players must be ready.';
@@ -98,7 +117,9 @@ function render(){
     if(s.pursuit)$('pursuit-countdown').textContent=Math.ceil(Math.max(0,s.pursuit.remaining-1e-8));
     show('crew-cards',!local);if(!local)cards(s.players);
     health($('hp'),s.ship);$('health-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp;
-    if(!local)$('encounter-title').textContent=s.encounter==='battle'?'Battle':'Chase';
+    if(!local||s.round)$('encounter-title').textContent=(s.encounter==='battle'?'Battle':'Chase')+(s.round?' · Round '+s.round:'');
+    show('treasure-count',!!s.round);$('treasure-count').textContent='Treasure: '+s.collected;
+    show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const dx=t.x-s.ship.x,dz=t.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;return '◆ '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+' '+Math.round(Math.hypot(dx,dz))+' m';}).join(' · ');
     show('goal',!!s.goal||s.objective==='defeat-boss');
     if(s.objective==='defeat-boss')$('goal').textContent='Defeat the boss';
     if(s.goal){const dx=s.goal.x-s.ship.x,dz=s.goal.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;
@@ -119,7 +140,7 @@ function render(){
       $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
       $('weapon-meter').setAttribute('aria-valuetext',ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');
       $('weapon-fill').style.width=pct+'%';$('weapon-fill').style.background=ready?'#78d791':'#ffcc65';
-      $('weapon-damage').textContent=w.damage;
+      $('weapon-damage').textContent=Number(w.damage.toFixed(1));
       $('weapon-speed').textContent=(w.minSpeed===w.maxSpeed?w.maxSpeed:w.minSpeed+'–'+w.maxSpeed)+' m/s';
       show('weapon-meter',kind!=='rapid');show('weapon-extra',kind!=='cannon');
       $('weapon-extra').textContent=kind==='rapid'?(1/w.reload).toFixed(1)+'/s':w.blastRadius?'Splash '+w.blastRadius+' m':'';

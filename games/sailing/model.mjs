@@ -31,21 +31,25 @@ export const specialWeapons=Object.freeze({
   torpedo:Object.freeze({name:'Guided torpedo',minRange:6,maxRange:6,minShotSpeed:2.8,maxShotSpeed:3,shotDamage:65,reload:10,
     radius:.25,maxSpeed:3,acceleration:18,turnSpeed:125,neutralBrake:1,activeBrake:5,lifetime:10,blastRadius:4.5}),
   rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:8,maxShotSpeed:8,shotDamage:6,reload:.3}),
+  'heavy-mortar':Object.freeze({name:'Heavy mortar',minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,shotDamage:48,reload:3.5,blastRadius:2.6,peak:3.5}),
   mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,shotDamage:36,reload:3.5,blastRadius:1.9,peak:3.5}),
 });
-export function weaponProfile(type,config=defaults){
+export function weaponProfile(type,config=defaults,owner){
   // The surface-cannon profile remains for low-level collision regression tests;
   // no room loadout exposes it to crew players.
   if(type==='cannon')return {...config,name:'Cannon'};
   const key=Object.hasOwn(specialWeapons,type)?type:'mortar';
-  return {...specialWeapons[key],...config.weaponOverrides?.[key]};
+  const w={...specialWeapons[key],...config.weaponOverrides?.[key]};
+  for(const [stat,factor] of Object.entries(config.weaponModifiers?.[owner]??{})){if(stat==='burn')w.burn=factor;else if(typeof w[stat]==='number')w[stat]*=factor;}
+  return w;
 }
 export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
 export const map = Object.freeze({
-  gunnerBots:true,pursuit:{firstAt:30,interval:20,tripleAt:90},chaserLanes:[-13,13,-16,16],
+  gunnerBots:true,pursuit:{firstAt:30,interval:20,tripleAt:70},chaserLanes:[-13,13,-16,16],
   towers:[{id:7,reefId:1,bearing:90},{id:8,reefId:9,bearing:90}],
   left: -18, right: 18, start: 4, end: -400,
   goal: { x: 0, z: -390, r: 3 },
+  pickups:[{id:0,x:5,z:-46,r:.7},{id:1,x:-12,z:-83,r:.7},{id:2,x:5,z:-219,r:.7}],
   reefs: [
     [0,-18,2.6],[-8,-37,3.1],[5,-57,3.4],[0,-81,3.8],[-5,-105,2.7],
     [4,-134,4.7],[-3,-158,3.8],[0,-184,4.1],[8,-207,3.5],[-6,-232,3.8],
@@ -63,6 +67,7 @@ export const map = Object.freeze({
 export const battleMap=Object.freeze({
   encounter:'battle',bossId:0,goalRadius:3,gunnerBots:true,
   left:-30,right:30,start:35,end:-35,goal:null,reefs:[],mines:[],
+  pickups:[{id:0,x:22,z:-18,r:.7}],
   enemies:[{id:0,type:'boss',x:0,z:-14,heading:180}],
 });
 export const clamp = (v,min,max) => Math.max(min, Math.min(max,v));
@@ -112,8 +117,8 @@ export function leadShot(ship,target,config=defaults){
   const dx=x+vx*t,dz=z+vz*t,angle=normalize(Math.atan2(dx,-dz)*180/Math.PI);
   return {angle,power:1,time:t,x:ship.x+dx,z:ship.z+dz};
 }
-export function leadMortar(ship,target,config=defaults){
-  const w=weaponProfile('mortar',config),offset=config.radius+.1,powerFloor=.021;
+export function leadMortar(ship,target,config=defaults,owner,type='mortar'){
+  const w=weaponProfile(type,config,owner),offset=config.radius+.1,powerFloor=.021;
   const aim=leadShot(ship,target,{...w,radius:config.radius});
   // Minimum-charge landing still hits a nearby hull if it lies in the splash circle.
   const min=shotParameters(powerFloor,w),minTime=min.range/min.speed;
@@ -170,6 +175,7 @@ export function chaserMovementAttributes(attributes,distance,laneOffset){
 }
 export function createEncounter(config=defaults,course=map) {
   const ship={x:0,z:0,heading:0,speed:0,hp:config.maxHp,maxHp:config.maxHp,sight:config.sight};
+  const pickups=(course.pickups??[]).map(p=>({...p,r:p.r??.7}));let collected=0;
   const shots=[],lastFire=new Map(),contacts=new Set();
   const mines=(course.mines??[]).map(m=>({...m,r:m.r??config.mineRadius}));
   function spawnEnemy(f){
@@ -245,13 +251,19 @@ export function createEncounter(config=defaults,course=map) {
       }
     }
   }
+  function hitEnemy(e,amount,shot){
+    e.hp=Math.max(0,e.hp-amount);
+    if(amount>0&&shot.burn&&e.hp>0){
+      const b=e.burn??{stacks:0,next:time+1};b.stacks=Math.min(20,b.stacks+1);b.expires=time+10;e.burn=b;
+    }
+  }
   // Direct crew splash cannot hurt the crew, but secondary mine/ship blasts can.
   function weaponSplash(s,previous,fraction){
     explosions.push({id:'weapon:'+s.id,kind:'weapon',x:s.x,z:s.z,radius:s.blastRadius,startedAt:time,duration:config.blastDuration});
     const dead=[],nearbyMines=mines.filter(m=>Math.hypot(m.x-s.x,m.z-s.z)<=s.blastRadius+m.r);
     for(const e of enemies){
       const pos=at(previous.get(e)??e,e,fraction);
-      e.hp=Math.max(0,e.hp-blastDamage(Math.hypot(pos.x-s.x,pos.z-s.z),e.r,s.blastRadius,s.damage,e.attrs.armor));
+      hitEnemy(e,blastDamage(Math.hypot(pos.x-s.x,pos.z-s.z),e.r,s.blastRadius,s.damage,e.attrs.armor),s);
       if(e.hp<=0){Object.assign(e,pos);dead.push(e);}
     }
     for(const e of dead)detonate('enemy',e);
@@ -353,6 +365,10 @@ export function createEncounter(config=defaults,course=map) {
   function step(input,dt=1/30) {
     if(phase!=='playing')return;
     time+=dt;
+    for(const e of [...enemies])if(e.burn){
+      const b=e.burn;while(b.next<=Math.min(time,b.expires)+1e-8&&e.hp>0){e.hp=Math.max(0,e.hp-b.stacks);b.next+=1;}
+      if(e.hp<=0)detonate('enemy',e);else if(time>=b.expires-1e-8)delete e.burn;
+    }
     for(const f of repeats)while(time+1e-8>=f.nextAt){
       enemies.push(spawnEnemy({...f.spawn,id:nextEnemy++}));f.nextAt+=f.interval;
     }
@@ -472,12 +488,15 @@ export function createEncounter(config=defaults,course=map) {
       if(hit?.crew)ship.hp=Math.max(0,ship.hp-damage(s.damage,config.armor));
       if(hit?.mine)detonate('mine',hit.mine);
       if(hit?.enemy){
-        const e=hit.enemy;e.hp=Math.max(0,e.hp-damage(s.damage,e.attrs.armor));
+        const e=hit.enemy;hitEnemy(e,damage(s.damage,e.attrs.armor),s);
         if(e.hp<=0){Object.assign(e,at(enemyPrevious.get(e),e,hit.enemyTime));detonate('enemy',e);}
       }
       if(hit||s.remaining<=1e-8||s.x<course.left||s.x>course.right||s.z<course.end||s.z>course.start)shots.splice(i,1);
     }
-    if(ship.hp>0)for(const e of enemies)enemyFire(e);
+    if(ship.hp>0){
+      for(let i=pickups.length-1;i>=0;i--){const p=pickups[i];if(segmentCircleEntry(previous.x,previous.z,ship.x-previous.x,ship.z-previous.z,{...p,r:p.r+config.radius})!==null){pickups.splice(i,1);collected++;}}
+      for(const e of enemies)enemyFire(e);
+    }
     for(const e of enemyTerrainContacts.keys())if(!enemies.includes(e))enemyTerrainContacts.delete(e);
     if(ship.hp<=0){destructionEffect('crew',ship,2.6);phase='failed';}
     else if(goal&&time>goalCreatedAt+1e-8&&Math.hypot(ship.x-goal.x,ship.z-goal.z)<=goal.r)phase='won';
@@ -504,26 +523,26 @@ export function createEncounter(config=defaults,course=map) {
   }
   function fire(owner,color,angle,power,type='mortar') {
     if(type!=='cannon'&&!Object.hasOwn(specialWeapons,type))type='mortar';
-    const w=weaponProfile(type,config);
+    const w=weaponProfile(type,config,owner);
     if(phase!=='playing'||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||
         time-(lastFire.get(owner)??-Infinity)<w.reload-1e-8||shots.length>=100||activeTorpedo(owner)) return false;
     lastFire.set(owner,time);
     const d=direction(angle),{speed,range}=shotParameters(power,w),offset=config.radius+.1;
-    const shot={id:++nextShot,owner,color,faction:'crew',x:ship.x+d.x*offset,z:ship.z+d.z*offset,dx:d.x,dz:d.z,speed,damage:w.shotDamage,remaining:range};
+    const shot={id:++nextShot,owner,color,faction:'crew',x:ship.x+d.x*offset,z:ship.z+d.z*offset,dx:d.x,dz:d.z,speed,damage:w.shotDamage,burn:!!w.burn,remaining:range};
     if(type==='torpedo')Object.assign(shot,{kind:type,heading:normalize(angle),speed:w.minShotSpeed,ttl:w.lifetime,blastRadius:w.blastRadius,
       input:{x:0,y:1},controlUntil:time+.5,profile:w,r:w.radius});
-    if(type==='mortar')Object.assign(shot,{kind:type,range,peak:w.peak,height:0,blastRadius:w.blastRadius});
+    if(type==='mortar'||type==='heavy-mortar')Object.assign(shot,{kind:'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
     if(type==='rapid')shot.kind=type;
     shots.push(shot);return true;
   }
   function weaponStatus(owner,type='mortar'){
-    const w=weaponProfile(type,config),remaining=Math.max(0,w.reload-(time-(lastFire.get(owner)??-Infinity)));
+    const w=weaponProfile(type,config,owner),remaining=Math.max(0,w.reload-(time-(lastFire.get(owner)??-Infinity)));
     const status={name:w.name,damage:w.shotDamage,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,reload:w.reload,remaining:remaining<1e-8?0:remaining};
-    if(type!=='cannon'){status.type=type;if(w.blastRadius)status.blastRadius=w.blastRadius;}
+    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;}
     const torpedo=activeTorpedo(owner);
     if(torpedo)status.torpedo={id:torpedo.id,heading:torpedo.heading,speed:torpedo.speed,remaining:torpedo.ttl,input:torpedo.controlUntil>time?{...torpedo.input}:{x:0,y:0}};
     return status;
   }
-  return {ship,shots,mines,enemies,explosions,step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
+  return {ship,shots,mines,enemies,explosions,pickups,get collected(){return collected},step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
     launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get pursuit(){return phase==='playing'&&Number.isFinite(nextPursuitAt)?{remaining:Math.max(0,nextPursuitAt-time),count:pursuitCount()}:null},get goal(){return goal},get objective(){return course.encounter==='battle'&&!goal?'defeat-boss':goal?'reach-goal':null},get time(){return time},get phase(){return phase},config};
 }

@@ -16,7 +16,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const get=path=>fetch(origin+path);
   assert.match(await (await get('/')).text(),/games\/sailing\//);
   assert.match(await (await get('/games/sailing/')).text(),/data-hosted="true"/);
-  for(const module of ['view','model','room-core','local-session','presentation','helm-input'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
+  for(const module of ['view','model','room-core','local-session','presentation','helm-input','upgrades'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
   assert.equal((await fetch(origin+'/api/sailing/dev-gunner',{method:'POST'})).status,404);
   assert.equal((await get('/games/sailing/vendor/three.module.js')).status,200);
   assert.equal((await get('/games/sailing/secret.mjs')).status,404);
@@ -37,7 +37,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   assert.equal(playing.weapon,undefined);
   const gunReady=await wait(g,m=>m.phase==='playing'&&m.weapon?.remaining===0);assert.equal(gunReady.weapon.name,'Mortar');assert.equal(gunReady.weapon.damage,36);
   assert.ok(playing.mines.some(m=>m.id===0));assert.deepEqual(playing.explosions,[]);
-  assert.ok(playing.reefs.some(r=>r.kind==='rock'));
+  assert.equal(playing.ship.sight,14);assert.ok(playing.reefs.every(r=>Math.hypot(r.x-playing.ship.x,r.z-playing.ship.z)<=14+r.r));
   const aiming=wait(d,m=>m.aims?.length===1&&m.ship.speed>0);
   send(h,'helm',{x:0,y:1});send(g,'aim',{angle:90,power:1});const active=await aiming;
   assert.equal(active.aims[0].angle,90);

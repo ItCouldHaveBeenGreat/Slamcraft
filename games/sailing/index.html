@@ -32,7 +32,7 @@
   </section>
   <section id="display" hidden>
     <div id="world"></div>
-    <div class="hud"><h2 id="encounter-title">Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div></div>
+    <div class="hud"><h2 id="encounter-title">Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div><div id="treasure-count" hidden></div><div id="treasure-markers" hidden></div></div>
     <div id="pursuit-warning" hidden><span>Pursuers incoming</span><strong id="pursuit-countdown">30</strong></div>
     <div id="crew-cards" aria-label="Human crew"></div>
     <div class="health"><label for="hp">Hull <span id="health-number"></span></label><div class="health-track"><div id="hp" role="progressbar" aria-label="Hull health" aria-valuemin="0" aria-valuemax="100"></div></div></div>
@@ -70,6 +70,7 @@
     <div id="carpenter" hidden><h3>Hull condition</h3><div class="health-track"><div id="carpenter-hp"></div></div><p id="carpenter-number"></p><p>Repair controls will arrive in a later prototype.</p></div>
     <p id="controller-status"></p>
   </section>
+  <section id="upgrade-panel" class="panel" hidden><h1 id="upgrade-title">Encounter complete</h1><p id="upgrade-reward"></p><h2 id="upgrade-status"></h2><div id="upgrade-choices"></div><h3>Crew upgrades</h3><div id="upgrade-crew"></div></section>
   <section id="result" class="panel overlay" hidden><h1 id="result-title"></h1><p id="result-copy"></p><button id="result-menu" hidden>Back to Sailing menu</button><a href="../../">Back to games</a></section>
   <p id="error" role="alert" hidden></p>
   <button id="reset" hidden>Return to lobby menu</button>

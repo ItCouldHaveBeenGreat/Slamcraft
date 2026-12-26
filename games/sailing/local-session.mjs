@@ -1,7 +1,9 @@
 import { createRoomCore } from './room-core.mjs';
-import { createEncounter, defaults, battleMap } from './model.mjs';
+import { createEncounter, defaults, battleMap, map as normalMap } from './model.mjs';
 
 export const scenarios=Object.freeze([
+  Object.freeze({id:'dev-upgrades',name:'Helm — upgrade draft',title:'Upgrade draft',role:'helm',description:'Collect two tokens and immediately draft three upgrades; continue into Battle.'}),
+  Object.freeze({id:'dev-upgrades-gunner',name:'Gunner — upgrade draft',title:'Gunner upgrade draft',role:'gunner-1',description:'Draft three upgrades, then try the upgraded weapon in Battle.'}),
   Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and mortar fire.'}),
   Object.freeze({id:'dev-mines',name:'Gunner — sea mines',title:'Sea mine test',role:'gunner-1',description:'Lob mortar shells at mines at different ranges, including a three-mine cluster. A nearby blast can damage your ship.'}),
   Object.freeze({id:'dev-attacker',name:'Gunner — explosive attacker',title:'Attacker test',role:'gunner-1',description:'Destroy incoming explosive ships. A new one arrives every 20 seconds.'}),
@@ -22,7 +24,7 @@ const mineCourse=Object.freeze({...gunnerCourse,mines:[
 const attacker={id:0,type:'explosive',x:-10,z:-16,heading:120,attributes:{activationRadius:22}};
 const attackerCourse=Object.freeze({...gunnerCourse,enemies:[attacker],repeatEnemies:[{interval:20,spawn:attacker}]});
 const cannonCourse=Object.freeze({...gunnerCourse,enemies:[{id:0,type:'cannon',x:-10,z:-14,heading:120}]});
-const chaserCourse=Object.freeze({...gunnerCourse,left:-18,right:18,start:4,end:-160,goal:{x:0,z:-150,r:3},pursuit:{firstAt:5,interval:20,tripleAt:65}});
+const chaserCourse=Object.freeze({...gunnerCourse,left:-18,right:18,start:4,end:-160,goal:{x:0,z:-150,r:3},pursuit:{firstAt:5,interval:20,tripleAt:45}});
 const botsCourse=Object.freeze({...gunnerCourse,gunnerBots:true,enemies:[
   {id:0,type:'cannon',x:-10,z:-14,heading:120},
   {id:1,type:'explosive',x:9,z:-12,heading:220},
@@ -39,7 +41,7 @@ const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mor
   stationary(0,0,-14),stationary(1,2.7,-14),stationary(2,-2.7,-14),
 ]});
 const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-19,r:3,kind:'rock'}],towers:[{id:0,reefId:0,bearing:180}]});
-const scenarioCourses={'dev-battle':battleMap,'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
+const scenarioCourses={'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
@@ -53,7 +55,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   const service=createRoomCore({
     clock,secret:()=>String(++nextId),makeInvite:()=>({}),RoomError:LocalRoomError,maxRooms:1,roomLifetimeMs:Infinity,
     countdownMs:scenario?0:5000,
-    ...(scenario?{encounterFactory:()=>createEncounter(defaults,scenarioCourses[scenario.id])}:{}),
+    ...(scenario?.id.startsWith('dev-upgrades')?{progression:true,encounterFactory:(mode,config,round)=>createEncounter(config,round===1?{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:mode==='battle'?battleMap:normalMap)}:scenario?{encounterFactory:()=>createEncounter(defaults,scenarioCourses[scenario.id])}:{}),
   });
   const room=service.create(undefined,mode==='solo-battle'||mode==='dev-battle'?'battle':'chase');
   const open=(member,receive)=>service.connect(member.key,{
@@ -63,7 +65,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   const display=open(room,s=>displayState=s);
   let fixture;
   if(scenario&&scenario.role!=='helm'){
-    fixture=open(service.join({invite:room.invite,name:'Stationary fixture'}),()=>{});
+    fixture=open(service.join({invite:room.invite,name:'Stationary fixture'}),s=>{if(scenario.id==='dev-upgrades-gunner'&&s.phase==='upgrading'&&s.draft?.remaining){fixture.receive({type:'upgrade',rollId:s.draft.rollId,cardId:s.draft.options[0].id});}});
     fixture.receive({type:'ready',ready:true});
   }
   const member=service.join({invite:room.invite,name:'You'});
@@ -72,7 +74,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   function tick(dt=1/30,broadcast=true){
     if(closed)return;
     service.tick(dt,broadcast);
-    if(broadcast&&displayState&&playerState)onState({...displayState,you:playerState.you,weapon:playerState.weapon});
+    if(broadcast&&displayState&&playerState)onState({...displayState,you:playerState.you,weapon:playerState.weapon,draft:playerState.draft});
   }
   // A neutral connected fixture occupies the helm only in the private test room.
   // Two ticks advance the zero-duration readiness countdown before the first frame.

@@ -1,12 +1,15 @@
 import { createEncounter, defaults, map, battleMap, shotParameters, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
 
+import {makeSeat,draw,apply,runConfig} from './upgrades.mjs';
+
 export const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
 export const colors=['#ff5829','#ffe15a','#ff668e','#c39bff','#b8f35a'];
 const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
 const safeName=v=>typeof v==='string'?v.trim().slice(0,24):'';
-export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory=mode=>createEncounter(defaults,mode==='battle'?battleMap:map)}={}) {
+export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random}={}) {
+  const factory=encounterFactory??((mode,config)=>createEncounter(config,mode==='battle'?battleMap:map));
   const rooms=new Map(), sessions=new Map();
   const validCrew=r=>r.players.length>0&&r.players.some(p=>p.role==='helm'&&p.link)&&
     r.players.every(p=>p.role&&p.ready&&p.link);
@@ -22,7 +25,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     prune();if(rooms.size>=maxRooms) throw new RoomError(429,'Room capacity reached.');
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
-    const room={invite,display,encounter,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[]};
+    const room={invite,display,encounter,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],round:1,seats:null,drafts:null,rollSerial:0};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
   }
@@ -39,6 +42,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     sessions.set(key,{room,member});return {key,id};
   }
   function weaponType(room,member){
+    if(room.seats?.[member.role])return room.seats[member.role].weapon;
     const type=room.game?.course.weaponsByRole?.[member.role];
     return !member.bot&&Object.hasOwn(specialWeapons,type)?type:'mortar';
   }
@@ -48,21 +52,24 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const state={type:'state',phase:room.phase,encounter:room.encounter,players,you:member.id,remaining:Math.max(0,room.deadline-now),
       bots:roles.filter(role=>!players.some(p=>p.role===role)&&role!=='helm')};
     if(member===room.display) state.invite=room.invite;
+    if(room.seats){state.round=room.round;state.upgrades=Object.values(room.seats).map(({role,history,bot})=>({role,history,bot,remaining:room.drafts?.[role]?.remaining??0}));}
+    if(room.drafts){state.reward=room.reward;if(member!==room.display)state.draft=room.drafts[member.role];}
     if(g) {
-      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;
+      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;
+      if(g.config.treasureSpotter)state.treasures=g.pickups.map(({id,x,z})=>({id,x,z}));
       if(member.role?.startsWith("gunner-"))state.weapon=g.weaponStatus(member.id,weaponType(room,member));
       if(member===room.display) {
         const visible=c=>Math.hypot(c.x-g.ship.x,c.z-g.ship.z)<=g.ship.sight+(c.r??0);
         state.bounds={left:g.course.left,right:g.course.right,start:g.course.start,end:g.course.end};
-        state.reefs=g.course.reefs.filter(visible);
+        state.reefs=g.course.reefs.filter(visible);state.pickups=g.pickups.filter(visible);
         state.shots=g.shots.filter(visible).map(({profile,input,controlUntil,...shot})=>shot);
         state.mines=g.mines.filter(visible);
-        state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active})=>({id,type,x,z,heading,speed,hp,maxHp,r,active}));
+        state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active,burn})=>({id,type,x,z,heading,speed,hp,maxHp,r,active,burnStacks:burn?.stacks??0}));
         state.explosions=g.explosions.filter(visible);
         state.aims=[...room.aims].map(([id,a])=>{
-          const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id),w=weaponProfile(a.weapon,g.config);
+          const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id),w=weaponProfile(a.weapon,g.config,id);
           return {id,color:actor?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,w).range,
-            launchOffset:g.config.radius+.1,weapon:a.weapon,...(a.weapon==='mortar'?{blastRadius:w.blastRadius,coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
+            launchOffset:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(['mortar','heavy-mortar'].includes(a.weapon)?{blastRadius:w.blastRadius,coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
         });
       }
     }
@@ -100,17 +107,17 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const visible=c=>Math.hypot(c.x-ship.x,c.z-ship.z)<=ship.sight+(c.r??0);
     if(!target||!visible(target))return null;
     let reserved=0;
-    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.targetId===target.id)reserved+=damage(weaponProfile('mortar',g.config).shotDamage,target.attrs.armor);
+    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.targetId===target.id)reserved+=damage(weaponProfile(weaponType(room,other),g.config,other.id).shotDamage,target.attrs.armor);
     for(const shot of g.shots)if(shot.botTargetId===target.id)reserved+=damage(shot.damage,target.attrs.armor);
     if(reserved>=target.hp)return null;
-    const aim=leadMortar(ship,target,g.config);
+    const aim=leadMortar(ship,target,g.config,bot.id,weaponType(room,bot));
     if(!aim||aim.x<g.course.left||aim.x>g.course.right||aim.z<g.course.end||aim.z>g.course.start)return null;
     return aim;
   }
   function updateBots(room,now){
     const g=room.game;
     for(const bot of room.gunnerBots){
-      if(g.weaponStatus(bot.id).remaining>0)continue;
+      if(g.weaponStatus(bot.id,weaponType(room,bot)).remaining>0)continue;
       let target=g.enemies.find(e=>e.id===bot.pending?.targetId),aim=botAim(room,bot,target);
       if(!aim){
         if(bot.pending)gunnerCommand(room,bot,{type:'cancel'},now);
@@ -126,6 +133,26 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         if(gunnerCommand(room,bot,{type:'fire',...aim},now))g.shots.at(-1).botTargetId=target.id;
         bot.pending=null;
       }
+    }
+  }
+  function startEncounter(r){
+    if(progression&&!r.seats)r.seats=Object.fromEntries(roles.filter(role=>role!=='carpenter').map(role=>[role,makeSeat(role,!r.players.some(p=>p.role===role))]));
+    r.game=factory(r.encounter,r.seats?runConfig(r.seats,r.players):defaults,r.round);
+    r.phase='playing';r.deadline=0;r.input=neutral();r.aims.clear();r.drafts=null;startBots(r);
+  }
+  function nextRoll(r,role,d){
+    d.options=d.remaining?draw(r.seats[role],rng):[];d.rollId=++r.rollSerial;
+  }
+  function resolveDraft(r,role,id,rollId){
+    const d=r.drafts?.[role];if(r.phase!=='upgrading'||!d?.remaining||d.rollId!==rollId||!d.options.some(c=>c.id===id))return false;
+    if(!apply(r.seats[role],id))return false;
+    d.remaining--;nextRoll(r,role,d);return true;
+  }
+  function beginDraft(r){
+    r.phase='upgrading';r.reward={base:1,pickups:r.game.collected,total:1+r.game.collected};r.drafts={};
+    for(const [role,seat] of Object.entries(r.seats)){
+      const d=r.drafts[role]={remaining:r.reward.total,options:[],rollId:0};nextRoll(r,role,d);
+      while(seat.bot&&d.remaining){const c=d.options[Math.min(d.options.length-1,Math.floor(rng()*d.options.length))];resolveDraft(r,role,c.id,d.rollId);}
     }
   }
   function connect(key,link) {
@@ -147,6 +174,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         if(!roles.includes(packet.role)||room.players.some(p=>p!==member&&p.role===packet.role))return error('Role unavailable.');
         member.role=packet.role;member.ready=false;
       } else if(packet.type==='ready'&&lobby&&typeof packet.ready==='boolean') member.ready=packet.ready;
+      else if(packet.type==='upgrade'&&room.phase==='upgrading')resolveDraft(room,member.role,packet.cardId,packet.rollId);
       else if(room.phase==='playing') {
         if(packet.type==='helm'&&member.role==='helm'&&validNumber(packet.x)&&validNumber(packet.y)) {
           room.input={x:clamp(packet.x,-1,1),y:clamp(packet.y,-1,1),until:now+500};
@@ -173,14 +201,19 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         }
         if(!validCrew(r)){r.phase='lobby';r.deadline=0;}
         else if(r.phase==='lobby'){r.phase='countdown';r.deadline=now+countdownMs;}
-        else if(now>=r.deadline){r.phase='playing';r.deadline=0;r.game=encounterFactory(r.encounter);r.input=neutral();startBots(r);}
+        else if(now>=r.deadline)startEncounter(r);
+      } else if(r.phase==='upgrading'&&Object.values(r.drafts).every(d=>!d.remaining)){
+        r.phase='next';r.deadline=now+countdownMs;
+      } else if(r.phase==='next'){
+        if(!r.players.some(p=>p.role==='helm'&&p.link))r.deadline=now+countdownMs;
+        else if(now>=r.deadline){r.encounter=r.encounter==='battle'?'chase':'battle';r.round++;startEncounter(r);}
       } else if(r.phase==='paused'&&r.players.some(p=>p.role==='helm'&&p.link)) {
         r.phase='playing';r.input=neutral();r.aims.clear();
       } else if(r.phase==='playing') {
         if(r.input.until<=now)r.input=neutral();
         for(const [id,a] of r.aims)if(a.until<=now)r.aims.delete(id);
         r.game.step(r.input,dt);
-        if(r.game.phase!=='playing'){r.phase=r.game.phase;r.aims.clear();cancelBots(r);r.input=neutral();}
+        if(r.game.phase!=='playing'){r.phase=r.game.phase;r.aims.clear();cancelBots(r);r.input=neutral();if(progression&&r.phase==='won')beginDraft(r);}
         else {
           for(const [id,a] of r.aims)if(a.auto){
             const member=r.players.find(p=>p.id===id&&p.link);
