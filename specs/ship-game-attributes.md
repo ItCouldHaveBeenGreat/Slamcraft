@@ -1,0 +1,46 @@
+# Sailing game ship and weapon attributes
+
+## Scope
+
+Establish the initial attribute vocabulary for the [cooperative sailing game](ship-game.md), including the helm, gunners and carpenter. This is a design foundation, not final balancing or a complete physics, combat or repair specification. Values and equations will be refined in feature specs before implementing the corresponding behavior.
+
+## Ship movement
+
+The helmsperson controls the ship's direction and speed. The ship has independently tunable movement attributes:
+
+| Attribute | Meaning |
+|---|---|
+| Maximum speed | Upper limit on ship travel speed. |
+| Acceleration | Rate at which the ship gains speed. |
+| Turning speed | Rate at which the ship changes heading, measured in degrees per second. |
+| Braking rate | Rate at which the ship slows down when braking. |
+
+Braking should be deliberately difficult: slowing down should require time and anticipation rather than an instantaneous stop. Braking and acceleration can be tuned independently. Exact units for linear motion, speed and steering controls, response curves, numerical defaults and environmental effects are open.
+
+## Ship durability and carpenter
+
+The ship has the following attributes:
+
+| Attribute | Meaning |
+|---|---|
+| Hit points | The ship's remaining durability and maximum durability capacity. |
+| Armor | Defensive attribute; its effect on incoming damage is not yet specified. |
+| Passive regeneration | Automatic restoration of durability over time. Initial value is zero. |
+
+The carpenter repairs damage sustained during an active encounter. The role is intended to be more cerebral than steering or firing. A dedicated repair minigame is a candidate; its mechanics, constraints, and interaction with damage and repair rates require their own iteration. Carpenter upgrades cover repair capabilities and hull or durability improvements. The exact mapping from upgrades to attributes is open. As with other non-helm roles, an unoccupied carpenter role is filled by a simple bot using the same gameplay command interface and rules as a human.
+
+## Weapons
+
+Each weapon has a maximum rate of fire, limiting how frequently it can fire, and a weapon-specific firing behavior. A simple cannon can launch a single cannonball that deals a scalar amount of damage on impact. A weapon can also launch multiple projectiles per firing action; grapeshot is an example, with each projectile dealing damage on its own impact. Keep the weapon module flexible enough to represent different projectile types and firing behaviors rather than hard-coding all weapons as single-ball cannons. Rockets and torpedoes are possible future examples, not required initial weapon types.
+
+The gunner's existing pullback-and-release control remains the intended initial firing gesture. Rate-of-fire limits apply to the weapon, not to each individual projectile in a multi-projectile shot. How aim, charge, and weapon type affect projectile speed, direction, damage, reloads and special behavior remains open. No multiple damage types or armor formula are established.
+
+## Acceptance checks
+
+These checks apply as the corresponding features are implemented and further specified:
+
+- Verify maximum speed, acceleration, turning speed and braking can be tuned independently. The ship cannot stop instantaneously by braking. Establish quantitative movement and stopping checks when initial parameters are agreed.
+- Verify damage affects ship hit points and passive regeneration begins at zero. Test armor, repair, maximum hit points and regeneration against their eventual explicit rules.
+- Verify the carpenter can repair during an encounter and receives repair and hull/durability-related upgrade options when available; validate the role's commands through the same authorization and simulation paths as other roles.
+- Verify that a weapon cannot exceed its configured maximum rate of fire. Verify a single-projectile impact applies its specified damage, and when multi-projectile weapons are introduced, that each projectile can contribute damage without counting as a separate firing action.
+- Test that role-specific upgrades modify their specified attributes or capabilities and persist between encounters.

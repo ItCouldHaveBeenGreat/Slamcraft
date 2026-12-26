@@ -2,7 +2,7 @@
 
 ## Scope
 
-An unnamed cooperative naval roguelite for one to five human players. The crew collectively operates one sailing ship. Each player uses a phone to control the capabilities of an assigned role, while a separate shared display (such as a TV) presents the ship and game world. See [multiplayer](ship-game-multiplayer.md) and [repository integration](second-browser-game.md).
+An unnamed cooperative naval roguelite for one to five human players. The crew collectively operates one sailing ship. Each player uses a phone to control the capabilities of an assigned role, while a separate shared display (such as a TV) presents the ship and game world. See [multiplayer](ship-game-multiplayer.md), [ship and weapon attributes](ship-game-attributes.md), and [repository integration](second-browser-game.md).
 
 ## Crew and controls
 
@@ -10,6 +10,7 @@ An unnamed cooperative naval roguelite for one to five human players. The crew c
 - With multiple humans, players choose their roles, subject to the mandatory human helm. More than one gunner role may be available. The complete roster and number of each role remain open.
 - Simple bots fill unoccupied non-helm roles. Bots operate through the same gameplay commands and mechanical rules as humans.
 - A gunner uses a touch-based slingshot gesture: press and drag to aim and charge, then release to fire. Aiming geometry, charge limits, reloads, projectile behavior and other weapon mechanics will be specified separately.
+- The carpenter repairs damage to the ship during encounters and receives upgrades related to repair and hull/durability. The role is intended to be more cerebral; the repair interaction (potentially a minigame) remains to be designed.
 
 ## Encounters and progression
 
@@ -25,7 +26,7 @@ Use a cute, minimalist, voxel-inspired sailing ship (such as a small galleon) in
 ## Open decisions
 
 - Title and URL slug; full crew roster, role selection details and role changes.
-- Movement and sailing physics, weapon mechanics, health, hazards, enemies, and the exact destination arrival condition.
+- Movement and sailing physics, detailed weapon and durability rules, carpenter repair mechanics, hazards, enemies, and the exact destination arrival condition.
 - Failure consequences, run termination, difficulty progression, encounter generation and any progression between runs.
 - Upgrade economy, effects, choice presentation and bot upgrade selection.
 - Detailed camera, controls and renderer technology.
@@ -33,7 +34,7 @@ Use a cute, minimalist, voxel-inspired sailing ship (such as a small galleon) in
 ## Acceptance checks
 
 - Start a session with one human on the helm and bots in all remaining roles. With additional players, verify role choice never leaves the helm controlled by a bot.
-- From phone controllers, steer and fire through the appropriate roles and observe the effects on the shared display.
+- From phone controllers, steer, fire and (once specified) repair through the appropriate roles and observe the effects on the shared display.
 - In the initial encounter, verify that reaching the destination alive satisfies the objective and that a destroyed ship cannot meet it.
 - Complete an encounter, select an offered role upgrade, and verify its specified effect carries into the next encounter. Once rewards and effects are specified, test the corresponding eligibility and selection rules.
 - Check the shared display for an isometric, readable sailing ship and the individual phone controls on a narrow touch viewport.
