@@ -115,12 +115,26 @@ function makeMine(r){
   }
   return g;
 }
-function makeBlast(){
+function makeBlast(event){
   const group=new THREE.Group();
   const ring=new THREE.Mesh(new THREE.RingGeometry(.90,1,40),new THREE.MeshBasicMaterial({color:0xffefd2,side:THREE.DoubleSide,transparent:true,depthWrite:false}));
   ring.rotation.x=-Math.PI/2;ring.position.y=.12;group.add(ring);
   const flash=new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffab5c,transparent:true,depthWrite:false}));
   flash.position.y=.6;group.add(flash);
+  if(event.kind==='ship'||event.kind==='explosive'){
+    flash.material.color.set(0xfff3aa);
+    const splash=[],fire=[];
+    // Compact low-poly jets and droplets climb then fall outward into the water.
+    for(let i=0;i<8;i++){
+      const droplet=new THREE.Mesh(new THREE.IcosahedronGeometry(.32,0),new THREE.MeshBasicMaterial({color:i%2===0?0xf6ffff:0xa9e0eb,transparent:true,depthWrite:false}));
+      group.add(droplet);splash.push(droplet);
+    }
+    for(let i=0;i<5;i++){
+      const flame=new THREE.Mesh(new THREE.IcosahedronGeometry(.48,0),new THREE.MeshBasicMaterial({color:i%2===0?0xf05b32:0xffa33d,transparent:true,depthWrite:false}));
+      group.add(flame);fire.push(flame);
+    }
+    group.userData.splash=splash;group.userData.fire=fire;
+  }
   return group;
 }
 function line(color,dashed) {
@@ -187,6 +201,7 @@ export function createView(container){
     current.x+=(s.x-current.x)*alpha;current.z+=(s.z-current.z)*alpha;
     current.heading+=(((s.heading-current.heading+540)%360)-180)*alpha;
     ship.position.set(current.x,0,current.z);ship.rotation.y=-current.heading*Math.PI/180;
+    ship.visible=shadow.visible=ownershipRing.visible=s.hp>0;
     shadow.position.set(current.x,.025,current.z);
     ownershipRing.position.set(current.x,.10,current.z);
     wake.visible=s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
@@ -221,13 +236,30 @@ export function createView(container){
         puff.scale.setScalar(.6+progress*1.5);puff.material.opacity=(1-progress)*.55;
       }
     });
-    synchronize(blasts,state.explosions||[],()=>makeBlast(),(o,p)=>{
+    synchronize(blasts,state.explosions||[],makeBlast,(o,p)=>{
       if(o.userData.started===undefined)o.userData.started=t-Math.max(0,state.elapsed-p.startedAt)*1000;
       const progress=Math.max(0,Math.min(1,Math.max((t-o.userData.started)/1000,state.elapsed-p.startedAt)/p.duration));
       const [ring,flash]=o.children;
       o.position.set(p.x,0,p.z);o.visible=progress<1;
-      ring.scale.setScalar(Math.max(.12,p.radius*progress));ring.material.opacity=(1-progress)*.9;
+      const shipBurst=!!o.userData.splash;
+      const ringRadius=shipBurst?Math.min(2.8,p.radius*.72):p.radius;
+      ring.scale.setScalar(Math.max(.12,ringRadius*progress));ring.material.opacity=(1-progress)*.9;
       flash.scale.setScalar(.32+Math.min(progress,.4)*1.5);flash.material.opacity=Math.max(0,1-progress*2.6);
+      if(shipBurst){
+        const rise=4*progress*(1-progress);
+        for(const [i,droplet] of o.userData.splash.entries()){
+          const a=i*Math.PI*2/8,spread=(.15+progress*1.35)*(i%2===0?1:.58);
+          droplet.position.set(Math.cos(a)*spread,.15+rise*(i%2===0?1.7:2.8),Math.sin(a)*spread);
+          droplet.scale.set(.65*(1-progress)+.15,1.1+rise*1.8,.65*(1-progress)+.15);
+          droplet.material.opacity=(1-progress)*.88;
+        }
+        for(const [i,flame] of o.userData.fire.entries()){
+          const a=i*Math.PI*2/5,spread=.15+progress*.75;
+          flame.position.set(Math.cos(a)*spread,.45+rise*.8,Math.sin(a)*spread);
+          flame.scale.setScalar(.6+Math.min(progress,.45)*1.8);
+          flame.material.opacity=Math.max(0,1-progress*2);
+        }
+      }
     });
     synchronize(shots,shotMotion.sample(t),p=>new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),new THREE.MeshBasicMaterial({color:p.color||0x242a2e})),(o,p)=>o.position.set(p.x,.28,p.z));
     synchronize(aims,state.aims||[],p=>line(p.color||0xffffff,true),(o,p)=>{

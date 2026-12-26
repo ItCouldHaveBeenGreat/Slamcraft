@@ -22,7 +22,7 @@ test('explosive attacker is dormant outside range, then pursues and rams at its 
   assert.ok(e.speed<=explosiveDefaults.maxSpeed);
   for(let i=0;i<600&&g.enemies.length;i++)g.step(neutral);
   assert.equal(g.enemies.length,0);assert.equal(g.explosions.length,1);
-  assert.equal(g.explosions[0].id,'enemy:0');
+  assert.equal(g.explosions[0].id,'enemy:0');assert.equal(g.explosions[0].kind,'explosive');
   near(g.ship.hp,100-blastDamage(defaults.radius+explosiveDefaults.radius,defaults.radius,explosiveDefaults.blastRadius,explosiveDefaults.blastDamage));
   const hp=g.ship.hp;step(g,30);assert.equal(g.ship.hp,hp);assert.deepEqual(g.explosions,[]);
 });

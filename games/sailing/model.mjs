@@ -13,7 +13,7 @@ export const cannonDefaults=Object.freeze({
   type:'cannon',radius:.76,maxSpeed:2.7,acceleration:1.5,turnSpeed:100,
   neutralBrake:defaults.neutralBrake,activeBrake:defaults.activeBrake,
   maxHp:60,armor:0,activationRadius:18,standOff:10,resumeDistance:12.5,
-  fireDistance:12,shotDamage:12,shotSpeed:4.5,shotRange:20,reload:3,
+  fireDistance:12,shotDamage:12,shotSpeed:4.95,shotRange:20,reload:3,
 });
 export const map = Object.freeze({
   left: -18, right: 18, start: 4, end: -400,
@@ -72,9 +72,9 @@ export function blastDamage(distance,hullRadius,radius,maxDamage,armor=0) {
   return damage(maxDamage*clamp(1-edgeDistance/radius,0,1),armor);
 }
 // Local clearance steering uses the same throttle and turn axes as a human helm.
-export function pursuitInput(enemy,ship,course,attributes=explosiveDefaults){
+export function pursuitInput(enemy,ship,course,attributes=explosiveDefaults,desiredHeading){
   const dx=ship.x-enemy.x,dz=ship.z-enemy.z;
-  const desired=normalize(Math.atan2(dx,-dz)*180/Math.PI);
+  const desired=desiredHeading??normalize(Math.atan2(dx,-dz)*180/Math.PI);
   const radius=attributes.radius,look=Math.max(2.8,enemy.speed**2/(2*attributes.activeBrake)+1.5);
   function clear(heading,distance){
     const d=direction(heading),x=d.x*distance,z=d.z*distance;
@@ -99,7 +99,7 @@ export function createEncounter(config=defaults,course=map) {
   function spawnEnemy(f){
     const attrs={...(f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
     return {id:f.id,type:f.type??'explosive',x:f.x,z:f.z,heading:f.heading??180,speed:0,
-      hp:attrs.maxHp,maxHp:attrs.maxHp,r:attrs.radius,active:false,holding:false,lastFire:-Infinity,attrs};
+      hp:attrs.maxHp,maxHp:attrs.maxHp,r:attrs.radius,active:false,circling:false,lastFire:-Infinity,attrs};
   }
   const enemies=(course.enemies??[]).map(spawnEnemy);
   let nextEnemy=Math.max(-1,...enemies.map(e=>e.id))+1;
@@ -130,6 +130,9 @@ export function createEncounter(config=defaults,course=map) {
     }
     oldContacts.clear();for(const id of nextContacts)oldContacts.add(id);
   }
+  function destructionEffect(id,body,radius){
+    explosions.push({id,kind:'ship',x:body.x,z:body.z,radius,startedAt:time,duration:config.blastDuration});
+  }
   function detonate(kind,source,hullX=ship.x,hullZ=ship.z){
     const queue=[{kind,target:source}],queued=new Set([source]);
     const enqueue=(kind,target)=>{if(!queued.has(target)){queued.add(target);queue.push({kind,target});}};
@@ -137,11 +140,11 @@ export function createEncounter(config=defaults,course=map) {
       const {kind,target}=queue[i],collection=kind==='mine'?mines:enemies,index=collection.indexOf(target);
       if(index<0)continue;
       collection.splice(index,1);
-      if(kind==='enemy'&&target.type!=='explosive')continue;
+      if(kind==='enemy'&&target.type!=='explosive'){destructionEffect('enemy:'+target.id,target,2.2);continue;}
       const radius=kind==='mine'?config.mineBlastRadius:target.attrs.blastRadius;
       const maxDamage=kind==='mine'?config.mineDamage:target.attrs.blastDamage;
       ship.hp=Math.max(0,ship.hp-blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor));
-      explosions.push({id:kind==='mine'?target.id:'enemy:'+target.id,x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
+      explosions.push({id:kind==='mine'?target.id:'enemy:'+target.id,kind:kind==='mine'?'mine':'explosive',x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
       for(const enemy of enemies){
         if(queued.has(enemy))continue;
         enemy.hp=Math.max(0,enemy.hp-blastDamage(Math.hypot(enemy.x-target.x,enemy.z-target.z),enemy.r,radius,maxDamage,enemy.attrs.armor));
@@ -181,13 +184,18 @@ export function createEncounter(config=defaults,course=map) {
   function enemyInput(e){
     if(e.type!=='cannon')return pursuitInput(e,ship,course,e.attrs);
     const distance=Math.hypot(e.x-ship.x,e.z-ship.z),a=e.attrs;
-    if(!clearShot(e)||distance>a.resumeDistance)e.holding=false;
-    else if(distance<=a.standOff+e.speed**2/(2*a.activeBrake))e.holding=true;
-    return e.holding?{x:0,y:-1}:pursuitInput(e,ship,course,a);
+    if(distance>a.resumeDistance)e.circling=false;
+    else if(distance<=a.fireDistance)e.circling=true;
+    if(!e.circling)return pursuitInput(e,ship,course,a);
+    // Tangent at the desired radius, angle inward when too far and outward when too close.
+    const bearing=Math.atan2(ship.x-e.x,e.z-ship.z)*180/Math.PI;
+    const tangent=clamp(90-(distance-a.standOff)*14,30,150);
+    const desired=normalize(bearing+(e.id%2===0?1:-1)*tangent);
+    return pursuitInput(e,ship,course,a,desired);
   }
   function enemyFire(e){
     const a=e.attrs,dx=ship.x-e.x,dz=ship.z-e.z,d=Math.hypot(dx,dz);
-    if(e.type!=='cannon'||!e.active||!e.holding||d>a.fireDistance||d===0||
+    if(e.type!=='cannon'||!e.active||d>a.fireDistance||d===0||
       !clearShot(e)||time-e.lastFire<a.reload-1e-8||shots.length>=100)return;
     e.lastFire=time;
     const x=dx/d,z=dz/d,offset=e.r+.1;
@@ -286,7 +294,7 @@ export function createEncounter(config=defaults,course=map) {
     }
     if(ship.hp>0)for(const e of enemies)enemyFire(e);
     for(const e of enemyTerrainContacts.keys())if(!enemies.includes(e))enemyTerrainContacts.delete(e);
-    if(ship.hp<=0)phase='failed';
+    if(ship.hp<=0){destructionEffect('crew',ship,2.6);phase='failed';}
     else if(course.goal&&Math.hypot(ship.x-course.goal.x,ship.z-course.goal.z)<=course.goal.r)phase='won';
   }
   function fire(owner,color,angle,power) {

@@ -52,17 +52,41 @@ test('explosive developer scenario spawns at 20-second intervals with fresh IDs;
   const reset=local('dev-attacker');assert.deepEqual(reset.state.enemies.map(e=>e.id),[0]);
   reset.step(599);assert.equal(reset.state.enemies.length,0);reset.session.close();
 });
-test('cannon attacker closes, brakes, fires dodgeable shots on its own cooldown and damages stationary crew',()=>{
-  const g=createEncounter(defaults,course([cannon(0,0,-16)])),e=g.enemies[0];
-  const times=[];let last=-Infinity;
-  for(let i=0;i<450;i++){g.step(neutral);if(e.lastFire!==last){times.push(e.lastFire);last=e.lastFire;}}
-  assert.ok(times.length>=3);assert.ok(times.every((t,i)=>i===0||Math.abs(t-times[i-1]-cannonDefaults.reload)<1e-7));
-  assert.ok(Math.hypot(e.x,e.z)>=9.5&&Math.hypot(e.x,e.z)<=10.5);
-  assert.equal(e.speed,0);assert.ok(g.ship.hp<100);
+test('cannon attacker closes, continuously orbits, fires on its cooldown and damages stationary crew',()=>{
+  const g=createEncounter({...defaults,maxHp:1000},course([cannon(0,0,-16)])),e=g.enemies[0];
+  const times=[],quadrants=new Set();let last=-Infinity;
+  for(let i=0;i<900;i++){
+    g.step(neutral);if(e.lastFire!==last){times.push(e.lastFire);last=e.lastFire;}
+    if(i>180){
+      assert.ok(e.speed>2);
+      assert.ok(Math.hypot(e.x,e.z)>9.5&&Math.hypot(e.x,e.z)<10.5);
+      quadrants.add((e.x>=0?'E':'W')+(e.z>=0?'S':'N'));
+    }
+  }
+  assert.equal(quadrants.size,4);assert.ok(times.length>=9);
+  assert.ok(times.every((t,i)=>i===0||Math.abs(t-times[i-1]-cannonDefaults.reload)<1e-7));
+  assert.ok(g.ship.hp<1000);
+  // The orbit is not anchored to the original player location.
+  g.ship.x=30;g.step(neutral);assert.equal(e.circling,false);
+  const distance=Math.hypot(e.x-g.ship.x,e.z-g.ship.z);step(g,120);
+  assert.ok(Math.hypot(e.x-g.ship.x,e.z-g.ship.z)<distance-5);
+});
+test('10% faster enemy cannon remains dodgeable; crew weapon is unchanged',()=>{
   const dodge=createEncounter(defaults,course([cannon(0,0,-10)]));
   dodge.ship.heading=90;dodge.step(neutral);
-  assert.equal(dodge.shots[0].speed,4.5);
+  assert.equal(dodge.shots[0].speed,4.95);
+  assert.equal(dodge.weaponStatus('gun').maxSpeed,5.5);
   step(dodge,80,{x:0,y:1});assert.equal(dodge.ship.hp,100);
+});
+test('circling attacker respects nearby reef and cliff boundaries',()=>{
+  const reef={id:0,x:-8,z:-5,r:2};
+  const g=createEncounter({...defaults,maxHp:1000},{...course([cannon(0,0,-12)],[reef]),left:-11,right:11});
+  for(let i=0;i<900&&g.enemies.length;i++){
+    g.step(neutral);
+    const e=g.enemies[0];if(!e)break;
+    assert.ok(e.x>=-11+e.r-1e-7&&e.x<=11-e.r+1e-7);
+    assert.ok(Math.hypot(e.x-reef.x,e.z-reef.z)>=reef.r+e.r-1e-7);
+  }
 });
 test('enemy cannon hits use armor, can hit other enemies, never hit launching hull and respect terrain',()=>{
   const g=createEncounter({...defaults,armor:5},course([cannon(0,0,-10)]));
@@ -74,10 +98,12 @@ test('enemy cannon hits use armor, can hit other enemies, never hit launching hu
   const mined=createEncounter(defaults,course([cannon(0,0,-10)],[],[{id:0,x:0,z:-5}]));
   step(mined,40);assert.equal(mined.mines.length,0);assert.ok(mined.explosions.some(e=>e.id===0));
 });
-test('ordinary cannon ships sink without explosion, and fresh hull collision damages both',()=>{
+test('ordinary cannon ships produce only a cosmetic burst, and fresh hull collision damages both',()=>{
   const g=createEncounter(defaults,course([cannon(0,0,-8,{activationRadius:0})]));
   for(const owner of ['a','b','c'])assert.equal(g.fire(owner,'#fff',0,1),true);
-  step(g,60);assert.equal(g.enemies.length,0);assert.equal(g.explosions.length,0);assert.equal(g.ship.hp,100);
+  for(let i=0;i<60&&g.enemies.length;i++)g.step(neutral);
+  assert.equal(g.enemies.length,0);assert.equal(g.explosions.length,1);assert.equal(g.explosions[0].kind,'ship');assert.equal(g.explosions[0].id,'enemy:0');assert.equal(g.ship.hp,100);
+  step(g,30);assert.equal(g.explosions.length,0);assert.equal(g.ship.hp,100);
   const ram=createEncounter(defaults,course([cannon(0,0,-2,{activationRadius:0})]));
   ram.ship.speed=3;step(ram,10,{x:0,y:1});
   assert.ok(ram.ship.hp<100&&ram.enemies[0].hp<60);assert.equal(ram.explosions.length,0);
@@ -89,4 +115,16 @@ test('both cannon developer scenarios start directly in their respective role',(
   const helm=local('dev-cannon-helm');assert.equal(helm.state.phase,'playing');assert.equal(helm.state.players.find(p=>p.id===helm.state.you).role,'helm');
   helm.step(30,{type:'helm',x:0,y:1});assert.ok(helm.state.ship.speed>0);assert.equal(helm.state.weapon,undefined);
   gun.session.close();helm.session.close();
+});
+
+test('ordinary ship destruction cannot trigger nearby mines or hurt other ships; crew destruction is cosmetic',()=>{
+  const g=createEncounter(defaults,course([cannon(0,0,-8,{activationRadius:0}),cannon(1,2,-8,{activationRadius:0})],[],[{id:0,x:0,z:-10}]));
+  for(const owner of ['a','b','c'])g.fire(owner,'#fff',0,1);
+  for(let i=0;i<60&&g.enemies.length===2;i++)g.step(neutral);
+  assert.deepEqual(g.enemies.map(e=>[e.id,e.hp]),[[1,60]]);
+  assert.equal(g.mines.length,1);assert.equal(g.explosions[0].kind,'ship');
+  const dead=createEncounter({...defaults,maxHp:5},course([cannon(0,0,-10)]));
+  step(dead,100);assert.equal(dead.phase,'failed');
+  assert.equal(dead.explosions.filter(e=>e.id==='crew'&&e.kind==='ship').length,1);
+  const time=dead.time;step(dead,30);assert.equal(dead.time,time);
 });
