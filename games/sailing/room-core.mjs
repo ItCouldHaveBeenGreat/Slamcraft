@@ -1,4 +1,4 @@
-import { createEncounter, defaults, courseFor, direction, shotParameters, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
+import { createEncounter, defaults, courseFor, direction, shotParameters, mortarSalvo, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
 
 import {makeSeat,draw,apply,runConfig} from './upgrades.mjs';
 
@@ -77,7 +77,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         state.aims=[...room.aims].map(([id,a])=>{
           const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id),w=weaponProfile(a.weapon,g.config,id);
           return {id,color:actor?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,w).range,
-            launchOffset:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(['mortar','heavy-mortar'].includes(a.weapon)?{blastRadius:w.blastRadius,coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
+            launchOffset:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(['mortar','heavy-mortar'].includes(a.weapon)?{blastRadius:w.blastRadius,landings:mortarSalvo(a.angle,a.power,w,g.config.radius+.1).map(({x,z})=>({x,z})),coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
         });
       }
     }
@@ -115,7 +115,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const visible=c=>Math.hypot(c.x-ship.x,c.z-ship.z)<=ship.sight+(c.r??0);
     if(!target||!visible(target))return null;
     let reserved=0;
-    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.kind!=='mine'&&other.pending?.targetId===target.id)reserved+=damage(weaponProfile(weaponType(room,other),g.config,other.id).shotDamage,target.attrs.armor);
+    for(const other of room.gunnerBots)if(other!==bot&&other.pending?.kind!=='mine'&&other.pending?.targetId===target.id){const w=weaponProfile(weaponType(room,other),g.config,other.id);reserved+=(w.salvoCount??1)*damage(w.shotDamage,target.attrs.armor);}
     for(const shot of g.shots)if(shot.botTargetId===target.id)reserved+=damage(shot.damage,target.attrs.armor);
     if(reserved>=target.hp)return null;
     const aim=leadMortar(ship,target,g.config,bot.id,weaponType(room,bot));
@@ -131,7 +131,8 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(forward<=0||lateral>2.5||Math.hypot(dx,dz)>ship.sight+target.r)return null;
     const aim=leadMortar(ship,{...target,heading:0,speed:0},g.config,bot.id,weaponType(room,bot));
     if(!aim)return null;
-    const cluster=g.mines.filter(m=>Math.hypot(m.x-aim.x,m.z-aim.z)<=w.blastRadius+m.r);
+    const landings=mortarSalvo(aim.angle,aim.power,w,g.config.radius+.1);
+    const cluster=g.mines.filter(m=>landings.some(p=>Math.hypot(m.x-ship.x-p.x,m.z-ship.z-p.z)<=w.blastRadius+m.r));
     if(!cluster.includes(target))return null;
     const included=new Set(cluster);
     for(let i=0;i<cluster.length;i++)for(const m of g.mines){
@@ -164,7 +165,8 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       }
       gunnerCommand(room,bot,{type:'aim',...aim},now);
       if(g.time+1e-8>=bot.pending.fireAt){
-        if(gunnerCommand(room,bot,{type:'fire',...aim},now)){const shot=g.shots.at(-1);if(kind==='mine')shot.botMineIds=aim.mineIds;else shot.botTargetId=target.id;}
+        const before=g.shots.length;
+        if(gunnerCommand(room,bot,{type:'fire',...aim},now))for(const shot of g.shots.slice(before)){if(kind==='mine')shot.botMineIds=aim.mineIds;else shot.botTargetId=target.id;}
         bot.pending=null;
       }
     }

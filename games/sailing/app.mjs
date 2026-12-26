@@ -172,12 +172,12 @@ function render(){
     show('helm',me.role==='helm');show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
     if(s.weapon){
       const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
-      $('weapon-name').textContent=w.name;
+      $('weapon-name').textContent=w.name+(w.salvoCount===3?' · Triple salvo':'');
       $('weapon-ready').textContent=guided?'In flight':kind==='rapid'?(activeMode==='gunner'&&aim.power?'Firing':'Hold to fire'):ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
       $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
       $('weapon-meter').setAttribute('aria-valuetext',ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');
       $('weapon-fill').style.width=pct+'%';$('weapon-fill').style.background=ready?'#78d791':'#ffcc65';
-      $('weapon-damage').textContent=Number(w.damage.toFixed(1));
+      $('weapon-damage').textContent=(w.salvoCount===3?'3 × ':'')+Number(w.damage.toFixed(1));
       $('weapon-speed').textContent=(w.minSpeed===w.maxSpeed?w.maxSpeed:w.minSpeed+'–'+w.maxSpeed)+' m/s';
       show('weapon-meter',kind!=='rapid');show('weapon-extra',kind!=='cannon');
       $('weapon-extra').textContent=kind==='rapid'?(1/w.reload).toFixed(1)+'/s':w.blastRadius?'Splash '+w.blastRadius+' m':'';

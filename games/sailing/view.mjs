@@ -353,22 +353,29 @@ export function createView(container){
     synchronize(aims,state.aims||[],p=>{
       const g=new THREE.Group(),beam=makeTracer(p.color,64);g.add(beam);
       if(p.weapon==='mortar'){
-        const ring=new THREE.Group();
-        for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
-          const width=i?.055:.14,part=new THREE.Mesh(new THREE.RingGeometry(p.blastRadius-width/2,p.blastRadius+width/2,64),
-            new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
-          part.rotation.x=-Math.PI/2;part.position.y=.012*i;part.renderOrder=1+i;ring.add(part);
-        }
-        const cooldown=new THREE.Group();
-        for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
-          for(const angle of [-Math.PI/4,Math.PI/4]){
-            const part=new THREE.Mesh(new THREE.PlaneGeometry(p.blastRadius*.82,i?.09:.18),
-              new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false}));
-            part.rotation.set(-Math.PI/2,0,angle);part.position.y=.026+.012*i;part.renderOrder=3+i;cooldown.add(part);
+        const cluster=new THREE.Group();
+        const count=p.landings?.length??1;
+        for(let shell=0;shell<count;shell++){
+          const ring=new THREE.Group();
+          for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
+            const width=i?.055:.14,part=new THREE.Mesh(new THREE.RingGeometry(p.blastRadius-width/2,p.blastRadius+width/2,64),
+              new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:shell===0?.9:.55,depthWrite:false}));
+            part.rotation.x=-Math.PI/2;part.position.y=.012*i;part.renderOrder=1+i;ring.add(part);
           }
+          if(shell===0){
+            const cooldown=new THREE.Group();
+            for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
+              for(const angle of [-Math.PI/4,Math.PI/4]){
+                const part=new THREE.Mesh(new THREE.PlaneGeometry(p.blastRadius*.82,i?.09:.18),
+                  new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false}));
+                part.rotation.set(-Math.PI/2,0,angle);part.position.y=.026+.012*i;part.renderOrder=3+i;cooldown.add(part);
+              }
+            }
+            ring.add(cooldown);ring.userData.cooldown=cooldown;
+          }
+          cluster.add(ring);
         }
-        ring.add(cooldown);ring.userData.cooldown=cooldown;
-        g.add(ring);
+        g.add(cluster);
       }
       return g;
     },(o,p)=>{
@@ -381,7 +388,8 @@ export function createView(container){
           b:new THREE.Vector3(current.x+dx*end,.15,current.z+dz*end),width:.085});
       }
       paintTracer(o.children[0],segments);
-      const ring=o.children[1];if(ring){ring.visible=intended<=s.sight;ring.userData.cooldown.visible=!!p.coolingDown;ring.position.set(current.x+dx*intended,.17,current.z+dz*intended);}
+      const cluster=o.children[1];if(cluster){const landings=p.landings??[{x:dx*intended,z:dz*intended}];
+        cluster.children.forEach((ring,i)=>{const point=landings[i];ring.visible=!!point&&Math.hypot(point.x,point.z)<=s.sight;if(ring.userData.cooldown)ring.userData.cooldown.visible=!!p.coolingDown;if(point)ring.position.set(current.x+point.x,.17,current.z+point.z);});}
     });
     renderer.render(scene,camera);
   }

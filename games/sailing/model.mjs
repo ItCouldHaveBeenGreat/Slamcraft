@@ -41,6 +41,7 @@ export function weaponProfile(type,config=defaults,owner){
   const key=Object.hasOwn(specialWeapons,type)?type:'mortar';
   const w={...specialWeapons[key],...config.weaponOverrides?.[key]};
   for(const [stat,factor] of Object.entries(config.weaponModifiers?.[owner]??{})){if(stat==='burn')w.burn=factor;else if(typeof w[stat]==='number')w[stat]*=factor;}
+  if(config.weaponModifiers?.[owner]?.salvo&&['mortar','heavy-mortar'].includes(key)){w.salvoCount=3;w.salvoSpread=.8;w.reload*=2;}
   return w;
 }
 export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
@@ -110,6 +111,15 @@ export function shotParameters(power,config=defaults) {
     speed:config.minShotSpeed+(config.maxShotSpeed-config.minShotSpeed)*power };
 }
 // Earliest intersection along a finite segment, including a start inside the circle.
+// Same radial travel and flight time for all shells; the outer landings
+// flank the central aim point. This function also drives the authoritative preview.
+export function mortarSalvo(angle,power,w,offset){
+  const {speed,range}=shotParameters(power,w),radius=range+offset;
+  const spread=(w.salvoCount===3?Math.asin(clamp(w.salvoSpread/radius,0,1))*180/Math.PI:0);
+  return (w.salvoCount===3?[angle,angle-spread,angle+spread]:[angle]).map(a=>{
+    const {x:dx,z:dz}=direction(a);return {dx,dz,speed,range,x:dx*radius,z:dz*radius};
+  });
+}
 export function segmentCircleEntry(x,z,dx,dz,c) {
   const px=x-c.x,pz=z-c.z,offset=px*px+pz*pz-c.r*c.r;
   if(offset<=0)return 0;
@@ -589,22 +599,28 @@ export function createEncounter(config=defaults,course=map) {
   }
   function fire(owner,color,angle,power,type='mortar') {
     if(type!=='cannon'&&!Object.hasOwn(specialWeapons,type))type='mortar';
-    const w=weaponProfile(type,config,owner);
+    const w=weaponProfile(type,config,owner),mortar=type==='mortar'||type==='heavy-mortar';
+    const count=mortar&&w.salvoCount===3?3:1;
     if(phase!=='playing'||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||
-        time-(lastFire.get(owner)??-Infinity)<w.reload-1e-8||shots.length>=100||activeTorpedo(owner)) return false;
+        time-(lastFire.get(owner)??-Infinity)<w.reload-1e-8||shots.length+count>100||activeTorpedo(owner)) return false;
+    const offset=config.radius+.1,d=direction(angle),parameters=shotParameters(power,w);
+    const trajectories=mortar?mortarSalvo(angle,power,w,offset):[{dx:d.x,dz:d.z,...parameters}];
     lastFire.set(owner,time);
-    const d=direction(angle),{speed,range}=shotParameters(power,w),offset=config.radius+.1;
-    const shot={id:++nextShot,owner,color,faction:'crew',x:ship.x+d.x*offset,z:ship.z+d.z*offset,dx:d.x,dz:d.z,speed,damage:w.shotDamage,burn:!!w.burn,remaining:range};
-    if(type==='torpedo')Object.assign(shot,{kind:type,heading:normalize(angle),speed:w.minShotSpeed,ttl:w.lifetime,blastRadius:w.blastRadius,
-      input:{x:0,y:1},controlUntil:time+.5,profile:w,r:w.radius});
-    if(type==='mortar'||type==='heavy-mortar')Object.assign(shot,{kind:'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
-    if(type==='rapid')shot.kind=type;
-    shots.push(shot);gunnerStats(owner).fired++;return true;
+    for(const {dx,dz,speed,range} of trajectories){
+      const shot={id:++nextShot,owner,color,faction:'crew',x:ship.x+dx*offset,z:ship.z+dz*offset,dx,dz,speed,damage:w.shotDamage,burn:!!w.burn,remaining:range};
+      if(type==='torpedo')Object.assign(shot,{kind:type,heading:normalize(angle),speed:w.minShotSpeed,ttl:w.lifetime,blastRadius:w.blastRadius,
+        input:{x:0,y:1},controlUntil:time+.5,profile:w,r:w.radius});
+      if(mortar)Object.assign(shot,{kind:'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
+      if(type==='rapid')shot.kind=type;
+      shots.push(shot);gunnerStats(owner).fired++;
+    }
+    return true;
   }
+
   function weaponStatus(owner,type='mortar'){
     const w=weaponProfile(type,config,owner),remaining=Math.max(0,w.reload-(time-(lastFire.get(owner)??-Infinity)));
     const status={name:w.name,damage:w.shotDamage,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,reload:w.reload,remaining:remaining<1e-8?0:remaining};
-    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;}
+    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;if(w.salvoCount===3)status.salvoCount=3;}
     const torpedo=activeTorpedo(owner);
     if(torpedo)status.torpedo={id:torpedo.id,heading:torpedo.heading,speed:torpedo.speed,remaining:torpedo.ttl,input:torpedo.controlUntil>time?{...torpedo.input}:{x:0,y:0}};
     return status;

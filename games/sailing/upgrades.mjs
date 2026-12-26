@@ -15,13 +15,14 @@ export const gunnerCards=[
   branch('torpedo','Guided torpedo','Switch permanently to a guided splash weapon'),
   branch('rapid','Rapid-fire gun','Switch permanently to a hold-to-fire weapon'),
   branch('heavy-mortar','Heavy mortar','Switch permanently to 48 damage and 2.6 m splash radius'),
+  card('triple-salvo','Triple salvo','Fire 3 tightly clustered full-damage mortar shells · 2× reload; mortar family only',s=>{s.salvo=true;},s=>!s.salvo&&['mortar','heavy-mortar'].includes(s.weapon)),
   card('incendiary','Incendiary rounds','Hits add 1 burn stack (1 HP/s each, 10 s, max 20)',s=>{s.burn=true;},s=>!s.burn),
   card('heavy-ammo','Heavy ammunition','+15% weapon damage',mul('shotDamage',1.15)),
   card('reload','Quick reload','−10% reload time',mul('reload',.9)),
   card('powder','Improved powder','+10% projectile speed',s=>{for(const key of ['minShotSpeed','maxShotSpeed','maxSpeed'])mul(key,1.1)(s);}),
   card('blast','Wider blast','+20% splash radius',mul('blastRadius',1.2),s=>s.weapon!=='rapid'),
 ];
-export function makeSeat(role,bot=false){return {role,bot,weapon:'mortar',mods:{},history:[],burn:false,treasure:false};}
+export function makeSeat(role,bot=false){return {role,bot,weapon:'mortar',mods:{},history:[],burn:false,treasure:false,salvo:false};}
 export function draw(seat,rng=Math.random){
   const deck=(seat.role==='helm'?helmCards:gunnerCards).filter(c=>c.eligible(seat,seat.bot));
   const options=[];
@@ -40,7 +41,7 @@ export function runConfig(seats,players){
   for(const [key,factor] of Object.entries(helm.mods))config[key]*=factor;
   for(const [role,seat] of Object.entries(seats))if(role.startsWith('gunner-')){
     const id=players.find(p=>p.role===role)?.id??'bot:'+role;
-    config.weaponModifiers[id]={...seat.mods,burn:seat.burn};
+    config.weaponModifiers[id]={...seat.mods,burn:seat.burn,salvo:seat.salvo};
   }
   return config;
 }
