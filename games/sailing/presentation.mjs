@@ -1,0 +1,25 @@
+// Interpolation is presentation only: no extrapolation or collision prediction.
+// On each snapshot, retarget from the last displayed position toward the newest
+// confirmed position, over one snapshot interval (bounded after a long gap).
+export function createShotInterpolator(){
+  let tracks=new Map(), elapsed;
+  function position(track,now){
+    const alpha=track.duration?Math.max(0,Math.min(1,(now-track.start)/track.duration)):1;
+    return {x:track.from.x+(track.to.x-track.from.x)*alpha,
+      z:track.from.z+(track.to.z-track.from.z)*alpha};
+  }
+  function update(shots,simulationTime,now,playing=true){
+    const duration=playing&&elapsed!==undefined?Math.min(100,Math.max(0,(simulationTime-elapsed)*1000)):0;
+    elapsed=simulationTime;
+    const next=new Map();
+    for(const shot of shots){
+      const old=tracks.get(shot.id),to={...shot};
+      next.set(shot.id,{from:old&&duration?position(old,now):to,to,start:now,duration:old?duration:0});
+    }
+    tracks=next;
+  }
+  function sample(now){
+    return [...tracks.values()].map(track=>({...track.to,...position(track,now)}));
+  }
+  return {update,sample};
+}

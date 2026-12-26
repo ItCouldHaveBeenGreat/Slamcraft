@@ -1,3 +1,4 @@
+import { createShotInterpolator } from './presentation.mjs';
 // Hosted edition serves a pinned local module. GitHub Pages has no Node asset route.
 const THREE=await import(document.body.dataset.hosted==='true'
   ? './vendor/three.module.js'
@@ -55,6 +56,9 @@ export function createView(container){
   const water=new THREE.Mesh(new THREE.PlaneGeometry(110,1100),mat(0x4594a2));water.rotation.x=-Math.PI/2;water.position.set(0,-.01,-480);scene.add(water);
   const ship=makeShip();scene.add(ship);
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.95,32),new THREE.MeshBasicMaterial({color:0x265d6b,transparent:true,opacity:.25,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;scene.add(shadow);
+  const ownershipRing=new THREE.Mesh(new THREE.RingGeometry(1.4,1.49,64),
+    new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false}));
+  ownershipRing.rotation.x=-Math.PI/2;scene.add(ownershipRing);
   const wake=line(0xf2f9e2,false);points(wake,[[-.95,.06,.7],[-.53,.06,-.35],[0,.06,-1.12],[.53,.06,-.35],[.95,.06,.7]]);ship.add(wake);
   const boundary=new THREE.Group();scene.add(boundary);
   const goal=new THREE.Mesh(new THREE.RingGeometry(2.8,3,64),new THREE.MeshBasicMaterial({color:0xc4f7a6,side:THREE.DoubleSide}));goal.rotation.x=-Math.PI/2;goal.position.y=.08;scene.add(goal);
@@ -70,10 +74,12 @@ export function createView(container){
     const l=line(0xa8d7d8,false);points(l,[[-.32,.03,0],[0,.03,-.045],[.32,.03,0]]);scene.add(l);ripples.push({l,x,z});
   }
   const reefs=new Map(),shots=new Map(),aims=new Map();
+  const shotMotion=createShotInterpolator();
   let state,current=null,mapBuilt=false;
   function resize(){const w=container.clientWidth||1,h=container.clientHeight||1,aspect=w/h,v=27;camera.left=-v*aspect/2;camera.right=v*aspect/2;camera.top=v/2;camera.bottom=-v/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
   new ResizeObserver(resize).observe(container);resize();
-  function update(s){if(!s.ship)return;state=s;
+  function update(s){if(!s.ship)return;
+    shotMotion.update(s.shots||[],s.elapsed,performance.now(),s.phase==='playing');state=s;
     if(!mapBuilt&&s.bounds){
       mapBuilt=true;
       const {left,right,start,end}=s.bounds,length=start-end;
@@ -101,6 +107,7 @@ export function createView(container){
     current.heading+=(((s.heading-current.heading+540)%360)-180)*alpha;
     ship.position.set(current.x,0,current.z);ship.rotation.y=-current.heading*Math.PI/180;
     shadow.position.set(current.x,.025,current.z);
+    ownershipRing.position.set(current.x,.10,current.z);
     wake.visible=s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
     camera.position.set(current.x,30,current.z+24);camera.lookAt(current.x,0,current.z);
     cloudUniforms.center.value.set(current.x,current.z);cloudUniforms.radius.value=s.sight;cloudUniforms.time.value=t/1000;
@@ -111,7 +118,7 @@ export function createView(container){
       l.material.opacity=.21+.14*Math.sin(t/800+x+z);
     }
     synchronize(reefs,state.reefs||[],p=>makeReef(p.r),(o,p)=>{o.position.set(p.x,0,p.z);});
-    synchronize(shots,state.shots||[],p=>new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),new THREE.MeshBasicMaterial({color:p.color||0x242a2e})),(o,p)=>o.position.set(p.x,.28,p.z));
+    synchronize(shots,shotMotion.sample(t),p=>new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),new THREE.MeshBasicMaterial({color:p.color||0x242a2e})),(o,p)=>o.position.set(p.x,.28,p.z));
     synchronize(aims,state.aims||[],p=>line(p.color||0xffffff,true),(o,p)=>{
       const a=p.angle*Math.PI/180,dx=Math.sin(a),dz=-Math.cos(a),range=Math.max(0,Math.min(p.range,s.sight-1.0));
       points(o,[[current.x+dx,.15,current.z+dz],[current.x+dx*range,.15,current.z+dz*range]]);

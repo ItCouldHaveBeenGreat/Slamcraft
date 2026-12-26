@@ -24,7 +24,7 @@ test('local solo starts with one fixed helm, a ready lobby, and identical Chase 
   h.session.send({type:'ready',ready:true});h.step();assert.equal(h.state.phase,'countdown');
   h.step(149);assert.equal(h.state.phase,'countdown');
   h.step(2);assert.equal(h.state.phase,'playing');
-  assert.equal(h.state.goal.z,-960);
+  assert.equal(h.state.goal.z,-390);
   const reference=createEncounter();
   h.step(60,{type:'helm',x:0,y:1});
   for(let i=0;i<60;i++)reference.step({x:0,y:1});
@@ -52,11 +52,11 @@ test('stationary dev fixture uses the actual aim, fire, expiry and cooldown path
   fire(90,.5);assert.equal(h.state.shots.length,1);assert.equal(h.state.aims.length,0);
   const first={...h.state.shots[0]};assert.ok(first.x>1);assert.ok(Math.abs(first.z)<1e-8);
   fire(180,1);assert.equal(h.state.shots.length,1);
-  h.step(31);fire(180,1);assert.equal(h.state.shots.length,2);
+  h.step(Math.ceil(defaults.reload*30)+1);fire(180,1);assert.equal(h.state.shots.length,2);
   assert.ok(h.state.shots[0].x>first.x);assert.ok(h.state.shots[1].z>1);
   h.session.send({type:'aim',angle:270,power:1});h.step();assert.equal(h.state.aims.length,1);
   h.step(32);assert.equal(h.state.aims.length,0);
-  h.step(120);assert.equal(h.state.shots.length,0);assert.deepEqual(h.state.ship,ship);
+  h.step(Math.ceil(defaults.maxRange/defaults.minShotSpeed*30));assert.equal(h.state.shots.length,0);assert.deepEqual(h.state.ship,ship);
   const reset=harness('dev-gunner');assert.deepEqual(reset.state.ship,ship);assert.equal(reset.state.elapsed,0);
   assert.deepEqual(reset.state.shots,[]);assert.deepEqual(reset.state.aims,[]);
   reset.session.send({type:'aim',angle:270,power:1});reset.session.send({type:'fire',angle:270,power:1});reset.step();

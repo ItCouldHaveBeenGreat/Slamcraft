@@ -1,20 +1,16 @@
 export const defaults = Object.freeze({
   maxSpeed: 3.5, acceleration: 1.2, neutralBrake: .65, activeBrake: 2, turnSpeed: 70,
   radius: .9, maxHp: 100, armor: 0, sight: 22,
-  minRange: 4, maxRange: 30, minShotSpeed: 7, maxShotSpeed: 9, reload: 1,
+  minRange: 4, maxRange: 30, minShotSpeed: 4, maxShotSpeed: 5.5, reload: 2,
 });
 export const map = Object.freeze({
-  left: -18, right: 18, start: 4, end: -970,
-  goal: { x: 0, z: -960, r: 3 },
+  left: -18, right: 18, start: 4, end: -400,
+  goal: { x: 0, z: -390, r: 3 },
   reefs: [
     [0,-18,2.6],[-8,-37,3.1],[5,-57,3.4],[0,-81,3.8],[-5,-105,2.7],
     [4,-134,4.7],[-3,-158,3.8],[0,-184,4.1],[8,-207,3.5],[-6,-232,3.8],
     [0,-256,4.5],[3,-280,3.2],[-4,-306,4.4],[7,-331,4],[-2,-356,3.8],
-    [-8,-385,3.1],[2,-409,5],[0,-439,3.5],[8,-462,3.8],[-5,-492,4.2],
-    [0,-518,4.5],[-8,-542,3],[6,-565,4.4],[0,-590,3.7],[-5,-616,3.6],
-    [3,-641,4],[-1,-669,3.9],[8,-694,3.4],[-5,-717,4.5],[1,-742,3.8],
-    [-8,-769,3],[4,-795,4.6],[0,-817,3.7],[-6,-846,4],[5,-871,3.8],
-    [0,-898,4.1],[-4,-923,3.3],[5,-941,2.7],
+    [-8,-377,3.1],
   ].map(([x,z,r],id)=>({id,x,z,r})),
 });
 export const clamp = (v,min,max) => Math.max(min, Math.min(max,v));

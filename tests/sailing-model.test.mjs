@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEncounter, defaults, moveShip, damage, shotParameters, segmentHitsCircle } from '../multiplayer/sailing-model.mjs';
+import { createEncounter, defaults, moveShip, damage, shotParameters, segmentHitsCircle, clamp } from '../multiplayer/sailing-model.mjs';
 import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
 
 test('helm accelerates, caps speed, turns in place, and brakes without reversing',()=>{
@@ -30,7 +30,8 @@ test('charge controls range separately, shots use world direction and weapon coo
   assert.equal(g.fire('gun','#ff0000',0,1),true);assert.equal(g.shots[0].dx,0);assert.equal(g.shots[0].dz,-1);
   assert.equal(g.fire('gun','#ff0000',0,1),false);
   assert.equal(g.fire('other','#00ff00',90,1),true);
-  for(let i=0;i<31;i++)g.step({x:0,y:0});assert.equal(g.fire('gun','#ff0000',0,1),true);
+  for(let i=0;i<30;i++)g.step({x:0,y:0});assert.equal(g.fire('gun','#ff0000',0,1),false);
+  for(let i=0;i<30;i++)g.step({x:0,y:0});assert.equal(g.fire('gun','#ff0000',0,1),true);
   assert.ok(segmentHitsCircle(0,0,0,-10,{x:0,z:-5,r:.5}));assert.equal(segmentHitsCircle(0,0,0,-10,{x:2,z:-5,r:.5}),false);
   assert.equal(damage(12,5),7);assert.equal(damage(3,5),0);
 });
@@ -64,4 +65,19 @@ test('rooms enforce five human seats, unique roles, invalid credentials and cros
   rooms.tick();assert.equal(stateA.players.length,5);assert.equal(stateB.players.length,0);
   assert.equal(new Set(stateA.players.map(p=>p.color)).size,5);assert.equal(new Set(stateA.players.map(p=>p.role)).size,5);
   assert.equal(members.length,5);
+});
+
+test('the shorter Chase course has a collision-free route around two minutes',()=>{
+  const g=createEncounter(),waypoints=[[13,-13],[13,-365],[0,-390]];
+  let index=0;
+  while(g.phase==='playing'&&g.time<140){
+    const [x,z]=waypoints[index],dx=x-g.ship.x,dz=z-g.ship.z;
+    if(Math.hypot(dx,dz)<1.5&&index<waypoints.length-1){index++;continue;}
+    const target=Math.atan2(dx,-dz)*180/Math.PI;
+    const error=((target-g.ship.heading+540)%360)-180;
+    g.step({x:clamp(error/8,-1,1),y:Math.abs(error)>30?0:1});
+  }
+  assert.equal(g.phase,'won');
+  assert.equal(g.ship.hp,defaults.maxHp);
+  assert.ok(g.time>=100&&g.time<=130, 'route took '+g.time+' seconds');
 });

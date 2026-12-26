@@ -74,7 +74,7 @@ function cards(players){
     role.textContent=roleLabel(p.role)+(p.connected?'':' · Disconnected');card.append(name,role);return card;
   }));
 }
-function health(element,ship){const pct=clamp(ship.hp/ship.maxHp*100,0,100);element.style.width=pct+'%';element.style.background=pct>65?'#78d791':pct>25?'#ffcc65':'#ed6667';element.setAttribute('aria-valuenow',String(Math.round(pct)));}
+function health(element,ship){const pct=clamp(ship.hp/ship.maxHp*100,0,100);element.style.width=pct+'%';element.style.background=pct>65?'#78d791':pct>25?'#ffcc65':'#ed6667';element.setAttribute('aria-valuenow',String(Math.round(pct)));element.setAttribute('aria-valuetext',Math.ceil(ship.hp)+' of '+ship.maxHp+' hull HP');}
 function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=['lobby','countdown'].includes(s.phase),finished=['won','failed'].includes(s.phase);
   show('start',false);show('lobby',lobby);show('display',shared&&!lobby);show('controller',!display&&!lobby&&!finished);show('result',finished||(s.phase==='paused'&&shared));document.body.classList.toggle('local-playing',local&&!lobby);
