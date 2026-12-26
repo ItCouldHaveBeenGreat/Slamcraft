@@ -10,14 +10,16 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 - Each phone sends intentions through a role-specific interface. Validate commands against the authenticated room membership, assigned role and current game phase. Derive identity from the session rather than trusting claimed sender identity.
 - Bots generate commands through the same gameplay command-processing path as humans. Do not create a helm bot.
 - The shared display renders server state. Send state snapshots and events to the display and relevant controller state (including upgrade choices) to phones over WebSockets. Presentation may interpolate authoritative snapshots; it does not determine outcomes.
-- Keep the game simulation independent of rendering, DOM and transport so model tests can exercise it directly using scripted commands. Tick rates, snapshot cadence and exact protocols remain implementation decisions subject to playability checks.
+- Keep the game simulation independent of rendering, DOM and transport so model tests can exercise it directly using scripted commands. Initial tunable targets are a 30 Hz server simulation and 15 Hz snapshots, with independent client rendering. Exact protocols and final rates remain implementation decisions subject to playability checks.
 
 ## Lobby and lifecycle
 
-- Reuse or adapt the existing lobby, room/session credentials, and WebSocket infrastructure. The shared display and phone controllers join the same session; keep their capabilities distinct.
+- Reuse or adapt the existing lobby, room/session credentials, and WebSocket infrastructure. Open a room from the shared display, show a scannable QR invite, and let phone players join with a name and role selection. The shared display and phone controllers join the same session; keep their capabilities distinct.
 - Admit one to five human controllers, require a human on the helm to start, allow humans to choose roles when there is more than one player, and fill remaining non-helm roles with simple bots.
+- Any human in the lobby can choose the helm, provided exactly one human occupies it before starting. All human players must mark themselves Ready. When all humans are ready and the crew is valid, the server automatically starts a five-second countdown, then starts the encounter if those conditions still hold. Bots do not require a human ready action. If readiness or valid crew composition is lost during countdown, cancel it and require the start conditions again.
+- Players are locked to their assigned roles throughout each encounter; initially, roles are also fixed between encounters. No human may take over a bot during an active encounter. Do not hard-code away future role changes between encounters.
 - Keep rooms and game state isolated from other sessions and from Planet Ball. Follow the existing ephemeral, in-memory hosting model for the prototype; a server restart ends active rooms.
-- Client connections are not the simulation authority. Refreshing the display must not create a new simulation or discard existing game state. Reconnecting clients must obtain current authoritative state. Specific disconnect grace periods, replacement and pause/resume policies remain open; the human-only helm invariant still applies.
+- Client connections are not the simulation authority. Refreshing the display must not create a new simulation or discard existing game state. Reconnecting clients must obtain current authoritative state. If the helmsperson disconnects during an encounter, pause the authoritative encounter simulation; do not hand the helm to a bot. Reconnection timing and resume conditions require further specification.
 
 ## Hosting and integration
 
@@ -28,15 +30,16 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 
 ## Open decisions
 
-- Exact joining and host controls: a proposed flow is to create a room on the shared display, show a QR invite and optionally a room code, join from phones and start after role assignment. QR codes, short codes, readiness rules and the start-control owner are not yet requirements.
-- Reconnection and role handoff, especially if the helm disconnects. Pausing until the helm reconnects or another human takes over is a candidate, not an agreed policy.
-- Exact endpoints, message schema, simulation tick and snapshot rates, role assignment UI, room expiry and whether players may join mid-run.
+- Exact joining UI, optional short room code, readiness resets between encounters, and countdown cancellation details beyond maintaining the required conditions.
+- Reconnection grace periods, exact resume policy after a helm disconnect, and handling of disconnected non-helm roles.
+- Exact endpoints, message schema, final simulation tick and snapshot rates, role assignment UI, room expiry and whether players may join between encounters.
 - Static-only behavior and whether any local offline mode is desirable.
 
 ## Acceptance checks
 
 - On the Node edition, connect a shared display and one phone to a room. Verify the display is not counted as a player, the phone occupies the helm, and the game state is owned by the server. Repeat with up to five phones and verify a sixth cannot take a player seat.
+- Verify a QR invite joins the intended room, any human can claim an available helm, and valid crew plus all human readiness triggers one five-second countdown. Verify a lost readiness/crew condition cancels countdown and role changes or bot takeovers during encounters are rejected.
 - Verify the server rejects commands from another room, unauthenticated clients, or a controller without the assigned role, and rejects a start without a human helm.
-- Observe server-driven updates on the shared display and corresponding controller state on phones. Refresh the display and reconnect a controller; verify current state is restored without starting a second simulation. Verify the approved helm-disconnect policy once specified.
+- Observe server-driven updates on the shared display and corresponding controller state on phones. Refresh the display and reconnect a controller; verify current state is restored without starting a second simulation. Disconnect the helmsperson during play and verify the authoritative encounter pauses, including encounter time and pursuer spawning. Verify resume behavior when specified.
 - Exercise the simulation independently from network and renderer code and verify bot commands follow the same gameplay rules.
 - Run the existing Planet Ball room, WebSocket and site unlock regression checks. Verify the new entry and assets are packaged and served under the existing HTTPS access gate; repeat a multi-device check on AWS after deployment.

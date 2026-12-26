@@ -20,7 +20,7 @@ Define simple, readable visual effects and ship silhouettes for the [cooperative
 
 ## Open decisions
 
-- Exact geometry, relative dimensions, palette, materials and renderer.
+- Exact geometry, relative dimensions, palette and materials. Use Three.js for the initial 3D renderer.
 - Shoreline wave spacing, open-water animation cadence, bow-wave size and response to speed, and precise turn-wake treatment. A trailing stern wake is an optional complementary effect rather than a committed requirement.
 - Effect lifetimes, density, draw distances and other performance tuning parameters.
 

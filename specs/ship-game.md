@@ -6,15 +6,15 @@ An unnamed cooperative naval roguelite for one to five human players. The crew c
 
 ## Crew and controls
 
-- The helmsperson controls the ship's heading and speed. This role must always be occupied by a human; a single human player occupies the helm.
+- The helmsperson controls acceleration and turn rate using the [thumb-operated helm control](ship-game-movement.md). This role must always be occupied by a human; a single human player occupies the helm.
 - With multiple humans, players choose their roles, subject to the mandatory human helm. More than one gunner role may be available. The complete roster and number of each role remain open.
 - Simple bots fill unoccupied non-helm roles. Bots operate through the same gameplay commands and mechanical rules as humans.
-- A gunner uses a touch-based slingshot gesture: press and drag to aim and charge, then release to fire. Aiming geometry, charge limits, reloads, projectile behavior and other weapon mechanics will be specified separately.
+- A gunner uses a touch-based slingshot gesture: press and drag to aim and charge, then release to fire. See [gunnery and damage](ship-game-combat.md) for the initial gun and aiming requirements.
 - The carpenter repairs damage to the ship during encounters and receives upgrades related to repair and hull/durability. The role is intended to be more cerebral; the repair interaction (potentially a minigame) remains to be designed.
 
 ## Encounters and progression
 
-- A run consists of successive encounters with defined objectives. A typical encounter lasts around five minutes; this is a pacing target, not a hard deadline.
+- A run consists of successive encounters with defined objectives. Players retain their roles between encounters in the initial version. A typical encounter lasts around five minutes; this is a pacing target, not a hard deadline.
 - The initial encounter, [Chase](ship-game-chase.md), requires navigating a hazardous corridor to a marked destination while keeping the ship alive. The encounter model should accommodate other objective types later, such as defeating enemy ships.
 - After an encounter, resolve its outcome and enter a reward and upgrade phase before starting the next encounter.
 - Players individually select available upgrades. The ship and its role-specific capabilities are upgradable; upgrades are associated with specific roles and carry forward within the run. Exact effects, reward quantities, availability and selection rules remain open. No minimum reward count is established.
@@ -25,11 +25,11 @@ Use a cute, minimalist, voxel-inspired sailing ship (such as a small galleon) in
 
 ## Open decisions
 
-- Title and URL slug; full crew roster, role selection details and role changes.
+- Title and URL slug; full crew roster, detailed role selection and possible later role changes.
 - Movement and sailing physics, detailed weapon and durability rules, carpenter repair mechanics, hazards, enemies, and the exact destination arrival condition.
 - Failure consequences, run termination, difficulty progression, encounter generation and any progression between runs.
 - Upgrade economy, effects, choice presentation and bot upgrade selection.
-- Detailed camera, controls and renderer technology.
+- Detailed camera options, control tuning and renderer implementation.
 
 ## Acceptance checks
 
