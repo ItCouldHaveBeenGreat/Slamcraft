@@ -14,6 +14,7 @@
 - First scenario: **Gunner — stationary ship**. Start immediately with a single human gunner, a stationary north-facing ship in open water, full hull health, no enemies, no encounter destination or time limit. A neutral helm fixture supplies the stationary helm in this isolated test only; the standard human-helm rule is unchanged. No upgrades or rewards.
 - Use the real gunner UI with the real fixed-north aim circle, rotating outline, read-only angle and power and pullback/release. Display the shared 3D ship view simultaneously, including colored live tracer and moving cannonballs. The normal weapon charge, firing rate, range, collision and expiry rules apply. No sliders.
 - Second scenario: **Gunner — sea mines**, with fixed mine targets and normal blast damage as specified in [sea mines](ship-game-mines.md).
+- Third scenario: **Gunner — explosive attacker**, with a moving enemy, real cannon damage and ram damage under [explosive attacker rules](ship-game-explosive-ships.md).
 - Offer Reset scenario (same starting state, clears projectiles, aim and cooldown) and return to the Sailing menu. Keep the picker extensible with additional scenarios and roles; exact future fixture controls are open.
 
 ## Acceptance checks

@@ -11,7 +11,7 @@
 ## Chase and testing
 
 - Scatter a hand-authored set of mines primarily along the center of the initial 390-unit Chase corridor, in navigable spaces between the existing reefs. Include deliberately spaced clusters of three mines that can chain react without involving distant hazards. Leave a viable, approximately two-minute route for the solo human helm (unoccupied bots still idle). Gunners can clear mines as a shortcut/cooperative task; clearing every mine is not required.
-- Add a static-GitHub-Pages developer scenario **Gunner — sea mines** with a stationary ship, visible fixed mines at varying bearings/distances (including one close enough to demonstrate blast damage and a distant three-mine chain cluster), the actual gunner UI, normal cooldown and shared view. Retain the existing open-water gunner fixture. Reset restores all targets and health. No enemy AI or repair mechanic yet.
+- Add a static-GitHub-Pages developer scenario **Gunner — sea mines** with a stationary ship, visible fixed mines at varying bearings/distances (including one close enough to demonstrate blast damage and a distant three-mine chain cluster), the actual gunner UI, normal cooldown and shared view. Retain the existing open-water gunner fixture. Reset restores all targets and health. This scenario remains free of enemy AI or repair mechanics.
 - Verify hull contact detonation, exact falloff/armor/zero damage, projectile detonation at the nearest hit before an obstruction, transitive chain propagation, no spontaneous or duplicate detonation, per-blast damage, expiry, visible-only snapshots, independent reset/room state, and a collision-free Chase route. Verify developer scenario and both local and hosted multiplayer tests.
 
 ## Island variety
@@ -21,4 +21,4 @@
 
 ## Open decisions
 
-Final mine density, chain radius, damage and blast tuning; moving mines, enemy blast damage, and future explosion effects. Enemy ships, carpenter repair, functional bots and progression remain separate iterations.
+Final mine density, chain radius, damage and blast tuning; moving mines and future explosion effects. Mine damage to enemy ships and ship-to-mine interactions follow [explosive attackers](ship-game-explosive-ships.md). Carpenter repair, functional bots and progression remain separate iterations.
