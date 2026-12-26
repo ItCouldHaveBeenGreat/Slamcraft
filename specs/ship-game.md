@@ -1,0 +1,42 @@
+# Cooperative sailing game
+
+## Scope
+
+An unnamed cooperative naval roguelite for one to five human players. The crew collectively operates one sailing ship. Each player uses a phone to control the capabilities of an assigned role, while a separate shared display (such as a TV) presents the ship and game world. See [multiplayer](ship-game-multiplayer.md) and [repository integration](second-browser-game.md).
+
+## Crew and controls
+
+- The helmsperson controls the ship's heading and speed. This role must always be occupied by a human; a single human player occupies the helm.
+- With multiple humans, players choose their roles, subject to the mandatory human helm. More than one gunner role may be available. The complete roster and number of each role remain open.
+- Simple bots fill unoccupied non-helm roles. Bots operate through the same gameplay commands and mechanical rules as humans.
+- A gunner uses a touch-based slingshot gesture: press and drag to aim and charge, then release to fire. Aiming geometry, charge limits, reloads, projectile behavior and other weapon mechanics will be specified separately.
+
+## Encounters and progression
+
+- A run consists of successive encounters with defined objectives. A typical encounter lasts around five minutes; this is a pacing target, not a hard deadline.
+- The initial encounter objective is to navigate the ship to a specified destination while keeping it alive. The encounter model should accommodate other objective types later, such as defeating enemy ships.
+- After an encounter, resolve its outcome and enter a reward and upgrade phase before starting the next encounter.
+- Players individually select available upgrades. The ship and its role-specific capabilities are upgradable; upgrades are associated with specific roles and carry forward within the run. Exact effects, reward quantities, availability and selection rules remain open. No minimum reward count is established.
+
+## Visual direction
+
+Use a cute, minimalist, voxel-inspired sailing ship (such as a small galleon) in an isometric view. Start with a simple hull, masts and sails and a limited palette of roughly four or five colors. Actual voxels, elaborate models, detailed textures and realistic water are not required. The display should make gameplay state legible, with a simple prototype preferred over visual polish.
+
+## Open decisions
+
+- Title and URL slug; full crew roster, role selection details and role changes.
+- Movement and sailing physics, weapon mechanics, health, hazards, enemies, and the exact destination arrival condition.
+- Failure consequences, run termination, difficulty progression, encounter generation and any progression between runs.
+- Upgrade economy, effects, choice presentation and bot upgrade selection.
+- Detailed camera, controls and renderer technology.
+
+## Acceptance checks
+
+- Start a session with one human on the helm and bots in all remaining roles. With additional players, verify role choice never leaves the helm controlled by a bot.
+- From phone controllers, steer and fire through the appropriate roles and observe the effects on the shared display.
+- In the initial encounter, verify that reaching the destination alive satisfies the objective and that a destroyed ship cannot meet it.
+- Complete an encounter, select an offered role upgrade, and verify its specified effect carries into the next encounter. Once rewards and effects are specified, test the corresponding eligibility and selection rules.
+- Check the shared display for an isometric, readable sailing ship and the individual phone controls on a narrow touch viewport.
+- Once movement and encounter parameters are specified, establish a repeatable pacing benchmark near five minutes.
+
+These are foundation-level checks for the eventual prototype, not a claim that the mechanics are implemented. Resolve material gameplay rules in feature specs before implementation.
