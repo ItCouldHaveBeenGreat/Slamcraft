@@ -16,7 +16,7 @@ function local(mode){
 }
 test('weapon stats and cooldown are per-owner authoritative, and rejected shots do not restart reload',()=>{
   const g=createEncounter(defaults,course());
-  assert.deepEqual(g.weaponStatus('a'),{name:'Mortar',damage:36,minSpeed:7.5,maxSpeed:7.5,reload:3.5,remaining:0,type:'mortar',blastRadius:3.8});
+  assert.deepEqual(g.weaponStatus('a'),{name:'Mortar',damage:36,minSpeed:7.125,maxSpeed:7.125,reload:3.5,remaining:0,type:'mortar',blastRadius:1.9});
   assert.equal(g.fire('a','#fff',90,1),true);
   assert.equal(g.weaponStatus('a').remaining,3.5);
   step(g,30);assert.ok(Math.abs(g.weaponStatus('a').remaining-2.5)<1e-8);
@@ -43,6 +43,38 @@ test('weapon data is private to each gunner snapshot',()=>{
   assert.equal(states.gunner1.weapon.remaining,0);
   peers[1].receive({type:'aim',angle:0,power:1});peers[1].receive({type:'fire',angle:0,power:1});
   rooms.tick();assert.ok(states.gunner1.weapon.remaining>3.4);assert.equal(states.gunner2.weapon.remaining,0);
+});
+test('mortar landing preview indicates only its owner cooldown and updates while aim is held',()=>{
+  let now=0;
+  const rooms=createSailingRooms({clock:()=>now,countdownMs:0,encounterFactory:()=>createEncounter(defaults,course())});
+  const room=rooms.create('https://example.test'),states={};
+  rooms.connect(room.key,{send:s=>states.display=s,close(){}});
+  const peers=['helm','gunner1','gunner2'].map(name=>{
+    const m=rooms.join({invite:room.invite,name});
+    return rooms.connect(m.key,{send:s=>states[name]=s,close(){}});
+  });
+  for(const p of peers)p.receive({type:'ready',ready:true});
+  rooms.tick();rooms.tick();
+  const aim={type:'aim',angle:90,power:.5};
+  const fire={...aim,type:'fire'};
+  const preview=name=>states.display.aims.find(a=>a.id===states[name].you);
+  peers[1].receive(aim);peers[1].receive(fire);peers[1].receive(aim);peers[2].receive(aim);
+  rooms.tick();
+  assert.equal(preview('gunner1').coolingDown,true);
+  assert.equal(preview('gunner2').coolingDown,false);
+  assert.equal(preview('gunner1').blastRadius,1.9);
+  assert.ok(states.gunner1.weapon.remaining>0);
+  // A premature release cancels the preview, does not fire and does not queue.
+  peers[1].receive(fire);rooms.tick();
+  assert.equal(preview('gunner1'),undefined);assert.equal(states.display.shots.length,1);
+  for(let i=0;i<106;i++){
+    now+=1000/30;if(i%12===0)peers[1].receive(aim);rooms.tick();
+  }
+  assert.equal(states.gunner1.weapon.remaining,0);
+  assert.equal(preview('gunner1').coolingDown,false);
+  assert.equal(states.display.shots.length,0);
+  peers[1].receive(fire);rooms.tick();assert.equal(states.display.shots.length,1);
+  assert.equal(preview('gunner1'),undefined);
 });
 test('explosive developer scenario spawns at 20-second intervals with fresh IDs; reset restores schedule',()=>{
   const h=local('dev-attacker');
@@ -75,7 +107,7 @@ test('10% faster enemy cannon remains dodgeable; crew uses the slower mortar',()
   const dodge=createEncounter(defaults,course([cannon(0,0,-10)]));
   dodge.ship.heading=90;dodge.step(neutral);
   assert.equal(dodge.shots[0].speed,4.95);
-  assert.equal(dodge.weaponStatus('gun').maxSpeed,7.5);
+  assert.equal(dodge.weaponStatus('gun').maxSpeed,7.125);
   step(dodge,80,{x:0,y:1});assert.equal(dodge.ship.hp,100);
 });
 test('circling attacker respects nearby reef and cliff boundaries',()=>{

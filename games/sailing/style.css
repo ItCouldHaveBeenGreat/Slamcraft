@@ -42,3 +42,5 @@ body.local-playing #result{z-index:5}
 #torpedo-launch-panel{padding:22px 0}#torpedo-launch{width:min(100%,320px);min-height:64px;font-size:1.25rem;margin-bottom:10px}
 
 .enemy-health.boss-health{width:100px;height:8px;}
+
+#aim-cooldown-x{pointer-events:none;fill:none;stroke-linecap:round}.cooldown-x-outline{stroke:#20383e;stroke-width:7}.cooldown-x-mark{stroke:#f8e5c2;stroke-width:4}

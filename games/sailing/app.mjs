@@ -123,9 +123,9 @@ function render(){
       show('aim-area',kind!=='torpedo');show('aim-hint',kind!=='torpedo');
       show('torpedo-panel',!!guided);show('torpedo-launch-panel',kind==='torpedo'&&!guided);
       $('torpedo-launch').disabled=!ready||!!guided||s.phase!=='playing';
-      show('power',kind==='cannon'||kind==='mortar');$('pull').style.display=kind==='rapid'?'none':'';
+      show('aim-cooldown-x',kind==='mortar'&&!ready);show('power',kind==='cannon'||kind==='mortar');$('pull').style.display=kind==='rapid'?'none':'';
       $('aim-hint').textContent=kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Launch, then steer your torpedo.':kind==='mortar'?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
-      $('aim-pad').setAttribute('aria-label',$('aim-hint').textContent);
+      $('aim-pad').setAttribute('aria-label',$('aim-hint').textContent+(kind==='mortar'&&!ready?' Weapon reloading.':''));
       if(guided){
         $('torpedo-info').textContent=guided.speed.toFixed(1)+' m/s · '+Math.ceil(guided.remaining)+' s remaining';
         if(activeTorpedoId!==guided.id){

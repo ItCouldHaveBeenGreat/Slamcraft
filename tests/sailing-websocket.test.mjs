@@ -33,7 +33,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const countdown=wait(d,m=>m.phase==='countdown');send(h,'ready',{ready:true});send(g,'ready',{ready:true});await countdown;
   const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);assert.equal(playing.encounter,'chase');
   const bossStart=await battlePlaying;assert.equal(bossStart.encounter,'battle');assert.equal(bossStart.objective,'defeat-boss');
-  assert.equal(bossStart.goal,null);assert.deepEqual(bossStart.enemies.map(e=>[e.type,e.hp]),[['boss',600]]);
+  assert.equal(bossStart.goal,null);assert.deepEqual(bossStart.enemies.map(e=>[e.type,e.hp]),[['boss',1200]]);
   assert.equal(playing.weapon,undefined);
   const gunReady=await wait(g,m=>m.phase==='playing'&&m.weapon?.remaining===0);assert.equal(gunReady.weapon.name,'Mortar');assert.equal(gunReady.weapon.damage,36);
   assert.ok(playing.mines.some(m=>m.id===0));assert.deepEqual(playing.explosions,[]);

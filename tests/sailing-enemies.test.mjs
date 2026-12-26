@@ -79,7 +79,8 @@ test('explosive attacker fixture can be shot down, doing nothing rams, and reset
   function tick(local,n){for(let i=0;i<n;i++){now+=1000/30;local.tick();}}
   let local=start();
   assert.equal(state.phase,'playing');assert.equal(state.enemies.length,1);assert.equal(state.ship.hp,100);
-  tick(local,30);
+  // Wait for the attacker to reach cruising speed before leading the tighter mortar splash.
+  tick(local,60);
   const {angle,power}=leadMortar(state.ship,state.enemies[0]);
   local.send({type:'aim',angle,power});local.send({type:'fire',angle,power});
   tick(local,80);assert.equal(state.enemies.length,0);assert.equal(state.ship.hp,100);

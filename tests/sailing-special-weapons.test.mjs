@@ -18,7 +18,7 @@ test('special weapon profiles are independent and Mortar is the default',()=>{
   const g=createEncounter({...defaults,weaponOverrides:{rapid:{shotDamage:8}}},course());
   assert.equal(g.weaponStatus('gun').damage,36);assert.equal(g.weaponStatus('gun','rapid').damage,8);
   assert.equal(g.weaponStatus('gun','torpedo').minSpeed,2.8);
-  assert.equal(g.weaponStatus('second','mortar').blastRadius,3.8);
+  assert.equal(g.weaponStatus('second','mortar').blastRadius,1.9);
   assert.equal(weaponProfile('invalid').name,'Mortar');
   assert.ok(Object.isFrozen(specialWeapons.rapid));
 });
@@ -64,6 +64,18 @@ test('mortar ignores overflown objects and applies landing-time splash only',()=
   const b=g.explosions.find(e=>e.kind==='weapon');assert.ok(b);near(b.z,-14);
   assert.equal(g.enemies[0].hp,60);assert.equal(g.enemies[1].hp,24);assert.equal(g.enemies[2].hp,60);assert.ok(g.enemies[3].hp<60);assert.equal(g.ship.hp,100);
   assert.equal(g.fire('gun','#fff',0,1,'mortar'),false);
+});
+test('mortar has a half-radius splash and 5% slower travel, with precise landing falloff',()=>{
+  const g=createEncounter(defaults,course({enemies:[enemy(0,0,-14),enemy(1,2,-14),enemy(2,-2.8,-14)]}));
+  assert.ok(g.fire('gun','#fff',0,.45));
+  assert.equal(g.shots[0].speed,7.125);assert.equal(g.shots[0].blastRadius,1.9);
+  const ticks=Math.ceil(13/7.125*30);
+  step(g,ticks-1);assert.ok(g.shots.length);assert.equal(g.enemies[0].hp,60);
+  step(g,1);assert.equal(g.shots.length,0);
+  const b=g.explosions.find(e=>e.kind==='weapon');assert.equal(b.radius,1.9);near(b.z,-14);
+  assert.equal(g.enemies[0].hp,24);
+  near(g.enemies[1].hp,60-blastDamage(2,g.enemies[1].r,1.9,36));
+  assert.equal(g.enemies[2].hp,60);
 });
 test('rapid hold sends repeated rate-limited cannon rounds, release and input timeout stop emission',()=>{
   const l=local('dev-rapid');assert.equal(l.state.weapon.type,'rapid');

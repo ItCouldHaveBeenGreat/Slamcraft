@@ -20,7 +20,7 @@ export const chaserDefaults=Object.freeze({
   standOff:8,resumeDistance:12,fireDistance:10,shotDamage:10,reload:3.5,
 });
 export const bossDefaults=Object.freeze({
-  ...cannonDefaults,type:'boss',radius:2.25,maxHp:600,armor:0,maxSpeed:1.3,acceleration:.8,turnSpeed:45,
+  ...cannonDefaults,type:'boss',radius:2.25,maxHp:1200,armor:0,maxSpeed:1.3,acceleration:.8,turnSpeed:45,
   activationRadius:24,standOff:11,resumeDistance:14,fireDistance:15,shotDamage:8,shotSpeed:4.95,shotRange:24,
   salvoCount:5,salvoInterval:.25,reload:4.5,
 });
@@ -30,7 +30,7 @@ export const specialWeapons=Object.freeze({
   torpedo:Object.freeze({name:'Guided torpedo',minRange:6,maxRange:6,minShotSpeed:2.8,maxShotSpeed:3,shotDamage:65,reload:10,
     radius:.25,maxSpeed:3,acceleration:18,turnSpeed:125,neutralBrake:1,activeBrake:5,lifetime:10,blastRadius:4.5}),
   rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:8,maxShotSpeed:8,shotDamage:6,reload:.3}),
-  mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:7.5,maxShotSpeed:7.5,shotDamage:36,reload:3.5,blastRadius:3.8,peak:3.5}),
+  mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,shotDamage:36,reload:3.5,blastRadius:1.9,peak:3.5}),
 });
 export function weaponProfile(type,config=defaults){
   // The surface-cannon profile remains for low-level collision regression tests;

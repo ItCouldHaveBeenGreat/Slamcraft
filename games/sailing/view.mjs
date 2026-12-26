@@ -352,6 +352,15 @@ export function createView(container){
             new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:.9,depthWrite:false}));
           part.rotation.x=-Math.PI/2;part.position.y=.012*i;part.renderOrder=1+i;ring.add(part);
         }
+        const cooldown=new THREE.Group();
+        for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
+          for(const angle of [-Math.PI/4,Math.PI/4]){
+            const part=new THREE.Mesh(new THREE.PlaneGeometry(p.blastRadius*.82,i?.09:.18),
+              new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false}));
+            part.rotation.set(-Math.PI/2,0,angle);part.position.y=.026+.012*i;part.renderOrder=3+i;cooldown.add(part);
+          }
+        }
+        ring.add(cooldown);ring.userData.cooldown=cooldown;
         g.add(ring);
       }
       return g;
@@ -365,7 +374,7 @@ export function createView(container){
           b:new THREE.Vector3(current.x+dx*end,.15,current.z+dz*end),width:.085});
       }
       paintTracer(o.children[0],segments);
-      const ring=o.children[1];if(ring){ring.visible=intended<=s.sight;ring.position.set(current.x+dx*intended,.17,current.z+dz*intended);}
+      const ring=o.children[1];if(ring){ring.visible=intended<=s.sight;ring.userData.cooldown.visible=!!p.coolingDown;ring.position.set(current.x+dx*intended,.17,current.z+dz*intended);}
     });
     renderer.render(scene,camera);
   }

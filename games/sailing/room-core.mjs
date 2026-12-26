@@ -62,7 +62,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         state.aims=[...room.aims].map(([id,a])=>{
           const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id),w=weaponProfile(a.weapon,g.config);
           return {id,color:actor?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,w).range,
-            launchOffset:g.config.radius+.1,weapon:a.weapon,...(a.weapon==='mortar'?{blastRadius:w.blastRadius}: {})};
+            launchOffset:g.config.radius+.1,weapon:a.weapon,...(a.weapon==='mortar'?{blastRadius:w.blastRadius,coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
         });
       }
     }

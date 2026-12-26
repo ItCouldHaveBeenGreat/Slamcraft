@@ -13,7 +13,7 @@ test('Battle starts with one large slow-moving boss, no destination, and indepen
   assert.equal(a.goal,null);assert.equal(a.objective,'defeat-boss');
   assert.equal(a.enemies.length,1);const boss=a.enemies[0];
   assert.equal(boss.type,'boss');assert.equal(boss.r,defaults.radius*2.5);
-  assert.equal(boss.hp,600);assert.ok(boss.attrs.maxSpeed<defaults.maxSpeed/2);
+  assert.equal(boss.hp,1200);assert.ok(boss.attrs.maxSpeed<defaults.maxSpeed/2);
   step(a,120,{x:1,y:1});
   assert.ok(boss.speed<=bossDefaults.maxSpeed);assert.notEqual(boss.z,-14);
   assert.equal(a.phase,'playing');assert.equal(b.enemies[0].z,-14);assert.equal(b.goal,null);
@@ -85,17 +85,17 @@ test('solo Battle uses the standard ready lobby; developer Battle starts directl
   for(let i=0;i<153;i++)solo.tick();
   assert.equal(solo.state.phase,'playing');assert.equal(solo.state.enemies[0].type,'boss');
   assert.equal(solo.state.objective,'defeat-boss');assert.equal(solo.state.goal,null);
-  const dev=local('dev-battle');assert.equal(dev.state.phase,'playing');assert.equal(dev.state.elapsed,0);assert.equal(dev.state.enemies[0].hp,600);
+  const dev=local('dev-battle');assert.equal(dev.state.phase,'playing');assert.equal(dev.state.elapsed,0);assert.equal(dev.state.enemies[0].hp,1200);
   const initialShots=structuredClone(dev.state.shots);
   assert.deepEqual(dev.state.bots,['gunner-1','gunner-2','gunner-3','carpenter']);
   for(let i=0;i<120;i++)dev.tick();
   assert.ok(dev.state.elapsed>0);dev.session.close();
-  const reset=local('dev-battle');assert.equal(reset.state.enemies[0].hp,600);assert.equal(reset.state.elapsed,0);assert.deepEqual(reset.state.shots,initialShots);
+  const reset=local('dev-battle');assert.equal(reset.state.enemies[0].hp,1200);assert.equal(reset.state.elapsed,0);assert.deepEqual(reset.state.shots,initialShots);
   reset.session.close();solo.session.close();
 });
 test('full Battle: steer around salvo fire while bots attack, then reach the boss wreck alive',()=>{
   const h=local('dev-battle');let deathSeen=false,enemyShotSeen=false,botShotSeen=false;
-  for(let i=0;i<1800&&h.state.phase==='playing';i++){
+  for(let i=0;i<2850&&h.state.phase==='playing';i++){
     const s=h.state,enemy=s.enemies.find(e=>e.type==='boss'),target=enemy??s.goal;
     if(!enemy){assert.equal(s.objective,'reach-goal');assert.ok(s.goal);deathSeen=true;}
     const dx=target.x-s.ship.x,dz=target.z-s.ship.z,dist=Math.hypot(dx,dz);
@@ -106,7 +106,7 @@ test('full Battle: steer around salvo fire while bots attack, then reach the bos
     botShotSeen||=h.state.shots.some(s=>s.owner.startsWith('bot:'));
   }
   assert.ok(deathSeen&&enemyShotSeen&&botShotSeen);assert.equal(h.state.phase,'won');assert.ok(h.state.ship.hp>0);
-  assert.ok(h.state.elapsed>15&&h.state.elapsed<60);h.session.close();
+  assert.ok(h.state.elapsed>35&&h.state.elapsed<95);h.session.close();
 });
 test('hosted room selection is validated, fixed, isolated, and goal snapshots follow authority',()=>{
   let now=0,display,helmState,game;
