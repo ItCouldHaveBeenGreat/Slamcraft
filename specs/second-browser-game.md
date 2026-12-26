@@ -2,11 +2,11 @@
 
 ## Scope
 
-Add a second, independently playable browser game to Slamcraft. The root game selection shows two entries. Planet Ball keeps its existing gameplay, mode menu, and room links. The new game lives at `games/<working-name>/` and has its own entry page, code, styles, and state. The title and URL slug are open decisions. The [cooperative sailing game](ship-game.md) specifies the gameplay; [its multiplayer spec](ship-game-multiplayer.md) defines the server-authoritative model. This spec defines repository integration.
+Add a second, independently playable browser game to Slamcraft. The root game selection shows two entries. Planet Ball keeps its existing gameplay, mode menu, and room links. The new game lives at `games/<working-name>/` and has its own entry page, code, styles, and state. For the initial prototype use the reversible working label Sailing and slug `sailing`; the final title is open. The [cooperative sailing game](ship-game.md) specifies the gameplay; [its multiplayer spec](ship-game-multiplayer.md) defines the server-authoritative model. This spec defines repository integration.
 
 ## Game selection
 
-- Add the second game next to **Planet Ball** in the `#game-selection` section of the root `index.html`. Style the new link as a button using the existing landing layout and visible keyboard focus. Use the game's approved display name as its label.
+- Add the second game next to **Planet Ball** in the `#game-selection` section of the root `index.html`. Style the new link as a button using the existing landing layout and visible keyboard focus. Use the working label **Sailing** until the final title is approved.
 - Keep **Planet Ball** as the first choice. It continues to open **Play vs. Bot** and, on the hosted edition, **Host Multiplayer**. The existing **Back to games** control returns to the two-entry menu and restores focus to **Planet Ball**.
 - Make the second entry a link to `./games/<working-name>/` so it works from a GitHub Pages repository subpath and can be followed as soon as the HTML loads. The standalone page includes a **Back to games** link to `../../`.
 - Keep direct `#join=…` links going straight to Planet Ball's lobby on the hosted edition, including after site unlock. The new game's page has its own URL and starts independently of Planet Ball and its room service.

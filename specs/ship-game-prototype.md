@@ -1,0 +1,23 @@
+# Sailing first playable prototype
+
+## Scope
+
+Implement the initial vertical slice of [Chase](ship-game-chase.md), using the agreed [movement](ship-game-movement.md), [multiplayer](ship-game-multiplayer.md), [gunnery](ship-game-combat.md) and [visuals](ship-game-visuals.md) specifications. Test the architecture and controls before adding full encounters, repairs and progression. Use the working title Sailing and path `games/sailing/`; the final name is open.
+
+## Initial lobby and role slots
+
+- The display can create a room and show a QR invite plus copyable link; phones join via the invite with a name. Five prototype slots: one helm, three gunners and one carpenter. The player must explicitly select a free role (default to helm for the first joining player); require one human helm, all connected humans ready, and a five-second server countdown. Unoccupied non-helm slots are bots. No joins or role changes after countdown completes.
+- Use in-memory, authenticated, game-isolated rooms on the existing Node service. Separate display and player credentials; preserve identity and color across reconnects within the same browser session. Reconnect helm in the same seat and resume paused encounter with neutral controls; non-helm disconnects clear their input and retain the role. Use a bounded room lifetime and maximum number of rooms. Preserve existing same-origin checks and site access.
+- Disconnected input goes neutral immediately. Held helm input expires after 0.5 seconds without renewal, and live aim expires after 1 second without renewal, configurable prototype safety defaults. Inputs are renewed while held. Aim previews update at around 15 Hz, not once every 15 seconds. Cancel countdown if readiness or valid crew is lost.
+
+## Initial encounter
+
+- Continuous 2D movement with north = 0 degrees, increasing clockwise. Use speed along heading (no drift initially), turning even while stationary, and clamp forward speed to the configured range. Initial tuning in world units: maximum speed 3.5/s, acceleration 1.2/s², neutral braking 0.65/s², active braking up to 2/s², turn rate 70 degrees/s. These are experiment defaults, not final balance.
+- A hand-authored corridor roughly 960 units long and 36 units wide with impassable side walls, a marked goal circle and a set of island/reef obstacles. Center-dense hazards leave alternate routes. Default sight radius around 22 units. Use simple circle collision for the crew ship and reefs, and impassable boundaries. On impact, project out of overlap, bounce a short distance outward, reduce speed and apply damage increasing with pre-impact speed (initially raw damage 5 + 3 × speed); prototype hull begins at 100 HP, armor zero. No ongoing damage while moving away. Goal wins only if the live ship center enters its circle.
+- Render a fixed-orientation isometric ship, surrounding water/terrain, fog, destination direction, health bar and simple movement effects. Health and victory/failure reflect server state. Initial gunners can use a north-up circle, only slingshot input and read-only angle/power, with colored dotted previews and simple cannon shots; projectile range 4–30 units, speed 7–9 units/s and one shot per second as provisional defaults. Projectile hits on the world remove the shot. Do not enforce target accuracy or projectile dodge balance yet.
+- For this slice, non-helm bot slots are represented and idle until suitable enemy/repair mechanics are implemented; human carpenters can view shared health but the actual repair interaction is deferred. Enemy ships, chasers, mines, pickups, reward/upgrades, elaborate destruction and water effects remain future features, not implemented behavior. Keep the first encounter terminal screen with a route back to game selection; the full run loop comes later.
+
+## Integration and verification
+
+- Serve the game-local static page under repository-relative URLs; the hosted service is required for play. Keep the static entry accessible with an explicit hosted-service notice if unavailable. Use existing same-origin HTTPS/WebSockets and access gate. Serve only named client assets and named API routes; package the game and pinned runtime dependencies with the release.
+- Verify independent model tests for movement, stationary rotation, braking, collisions, goal and aim/range behavior. Test HTTP and actual WebSocket integration with room membership, roles, countdown, command authorization, color/aim updates, refresh and helm pause/reconnect. Run all existing tests and check browser display/controller interaction at desktop and mobile sizes. Deployment is separate from implementation and must not be claimed until verified.
