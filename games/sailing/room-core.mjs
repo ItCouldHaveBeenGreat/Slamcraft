@@ -44,6 +44,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(member===room.display) state.invite=room.invite;
     if(g) {
       state.ship={...g.ship};state.elapsed=g.time;state.goal=g.course.goal;
+      if(member.role?.startsWith("gunner-"))state.weapon=g.weaponStatus(member.id);
       if(member===room.display) {
         const visible=c=>Math.hypot(c.x-g.ship.x,c.z-g.ship.z)<=g.ship.sight+(c.r??0);
         state.bounds={left:g.course.left,right:g.course.right,start:g.course.start,end:g.course.end};

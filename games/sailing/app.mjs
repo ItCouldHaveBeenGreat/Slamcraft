@@ -106,6 +106,16 @@ function render(){
     document.documentElement.style.setProperty('--player',me.color);
     $('controller-role').textContent=roleLabel(me.role);
     show('helm',me.role==='helm');show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
+    if(s.weapon){
+      const w=s.weapon,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
+      $('weapon-name').textContent=w.name;
+      $('weapon-ready').textContent=ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
+      $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
+      $('weapon-meter').setAttribute('aria-valuetext',ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');
+      $('weapon-fill').style.width=pct+'%';$('weapon-fill').style.background=ready?'#78d791':'#ffcc65';
+      $('weapon-damage').textContent=w.damage;
+      $('weapon-speed').textContent=w.minSpeed+'–'+w.maxSpeed+' m/s';
+    }
     $('ship-outline').setAttribute('transform','translate(150 150) rotate('+s.ship.heading+')');
     health($('carpenter-hp'),s.ship);$('carpenter-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp+' HP';
     $('controller-status').textContent=s.phase==='paused'?'Paused — waiting for helmsperson.':me.role==='helm'?s.ship.speed.toFixed(1)+' m/s':'';

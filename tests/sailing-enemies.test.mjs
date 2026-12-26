@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEncounter, defaults, explosiveDefaults, map, blastDamage } from '../games/sailing/model.mjs';
+import { createEncounter, defaults, explosiveDefaults, cannonDefaults, map, blastDamage } from '../games/sailing/model.mjs';
 import { createLocalSession } from '../games/sailing/local-session.mjs';
 import { createSailingRooms } from '../multiplayer/sailing-rooms.mjs';
 
@@ -96,9 +96,10 @@ test('enemy snapshots are limited to display visibility and Chase spawns are cle
   const peer=rooms.connect(helm.key,{send:s=>playerState=s,close(){}});peer.receive({type:'ready',ready:true});
   rooms.tick();rooms.tick();assert.deepEqual(displayState.enemies.map(e=>e.id),[0]);assert.equal(playerState.enemies,undefined);
   assert.equal(displayState.enemies[0].attrs,undefined);
-  assert.equal(map.enemies.length,4);
+  assert.equal(map.enemies.length,7);
   for(const e of map.enemies){
-    assert.ok(map.reefs.every(r=>Math.hypot(e.x-r.x,e.z-r.z)>r.r+explosiveDefaults.radius));
-    assert.ok(map.mines.every(m=>Math.hypot(e.x-m.x,e.z-m.z)>defaults.mineRadius+explosiveDefaults.radius));
+    const radius=e.type==="cannon"?cannonDefaults.radius:explosiveDefaults.radius;
+    assert.ok(map.reefs.every(r=>Math.hypot(e.x-r.x,e.z-r.z)>r.r+radius));
+    assert.ok(map.mines.every(m=>Math.hypot(e.x-m.x,e.z-m.z)>defaults.mineRadius+radius));
   }
 });

@@ -28,12 +28,15 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const send=(ws,type,data)=>ws.send(JSON.stringify({type,...data}));
   const countdown=wait(d,m=>m.phase==='countdown');send(h,'ready',{ready:true});send(g,'ready',{ready:true});await countdown;
   const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);
+  assert.equal(playing.weapon,undefined);
+  const gunReady=await wait(g,m=>m.phase==='playing'&&m.weapon?.remaining===0);assert.equal(gunReady.weapon.name,'Cannon');assert.equal(gunReady.weapon.damage,20);
   assert.ok(playing.mines.some(m=>m.id===0));assert.deepEqual(playing.explosions,[]);
   assert.ok(playing.reefs.some(r=>r.kind==='rock'));
   const aiming=wait(d,m=>m.aims?.length===1&&m.ship.speed>0);
   send(h,'helm',{x:0,y:1});send(g,'aim',{angle:90,power:1});const active=await aiming;
   assert.equal(active.aims[0].angle,90);
-  const fired=wait(d,m=>m.shots?.length===1&&m.aims.length===0);send(g,'fire',{angle:90,power:1});await fired;
+  const fired=wait(d,m=>m.shots?.length===1&&m.aims.length===0);
+  const reloading=wait(g,m=>m.weapon?.remaining>0);send(g,'fire',{angle:90,power:1});await fired;assert.ok((await reloading).weapon.remaining>1.8);
   const pause=wait(d,m=>m.phase==='paused');h.close();const frozen=await pause;
   const still=await wait(d,m=>m.phase==='paused');assert.equal(still.elapsed,frozen.elapsed);
   const hd=await connect(helm);const resumed=await wait(d,m=>m.phase==='playing');assert.ok(resumed.elapsed>=frozen.elapsed&&resumed.elapsed-frozen.elapsed<=2/30+1e-8);assert.equal(resumed.players[0].color,frozen.players[0].color);

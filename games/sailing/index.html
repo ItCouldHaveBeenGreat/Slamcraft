@@ -40,14 +40,19 @@
     <div id="helm" hidden aria-label="Latching helm control: releasing holds the setting; center to brake"><div class="control-label top">ACCELERATE</div><div class="control-label bottom">BRAKE</div><div class="control-label left">TURN LEFT</div><div class="control-label right">TURN RIGHT</div><div class="axis horizontal"></div><div class="axis vertical"></div><div id="helm-dot" class="thumb"></div></div>
     <p id="helm-hint" hidden>Release to hold · center to brake</p>
     <div id="gunner" hidden>
-      <div class="aim-hud"><span id="angle">0°</span><span id="power">0% power</span></div>
+      <div class="weapon-status">
+        <div class="weapon-heading"><strong id="weapon-name">Cannon</strong><span id="weapon-ready">Ready</span></div>
+        <div class="weapon-meter" role="progressbar" aria-label="Weapon reload" aria-valuemin="0" aria-valuemax="100" id="weapon-meter"><div id="weapon-fill"></div></div>
+        <div class="weapon-stats"><span>Damage <strong id="weapon-damage">—</strong></span><span>Speed <strong id="weapon-speed">—</strong></span></div>
+      </div>
+      <div class="aim-area"><div class="aim-hud"><span id="angle">0°</span><span id="power">0% power</span></div>
       <svg id="aim-pad" viewBox="0 0 300 300" aria-label="Pull back from the center and release to fire">
         <circle cx="150" cy="150" r="126" class="aim-circle"/><circle cx="150" cy="150" r="70" class="aim-inner"/>
         <text x="150" y="17" text-anchor="middle">N · 0°</text><text x="286" y="154" text-anchor="middle">E</text><text x="150" y="290" text-anchor="middle">S</text><text x="14" y="154" text-anchor="middle">W</text>
         <g id="ship-outline"><path d="M-14 21 L-17 -12 L0 -31 L17 -12 L14 21 L0 28 Z"/><path d="M-11 -12 H11 L8 5 H-8 Z"/></g>
         <line id="pull" x1="150" y1="150" x2="150" y2="150"/><line id="aim-line" x1="150" y1="150" x2="150" y2="150"/>
         <circle id="aim-dot" cx="150" cy="150" r="14"/>
-      </svg>
+      </svg></div>
       <p>Pull back from the centre, then release to fire.</p>
     </div>
     <div id="carpenter" hidden><h3>Hull condition</h3><div class="health-track"><div id="carpenter-hp"></div></div><p id="carpenter-number"></p><p>Repair controls will arrive in a later prototype.</p></div>

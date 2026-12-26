@@ -38,6 +38,11 @@ function makeShip(materials={wood,lightWood,darkWood,sail,flag}) {
   for(let i=0;i<3;i++)box(group,.13,.13,.025,-.31+i*.31,.67,.85,sail);
   return group;
 }
+function makeCannonShip(){
+  const ship=makeShip({wood:mat(0x92523c),lightWood:mat(0xc98c61),darkWood:mat(0x58382c),
+    sail:new THREE.MeshStandardMaterial({color:0xc65b51,side:THREE.DoubleSide,roughness:1}),flag:mat(0xae3833)});
+  ship.scale.setScalar(.84);return ship;
+}
 function makeAttacker(){
   const ship=makeShip({wood:mat(0x8b5737),lightWood:mat(0xc68d59),darkWood:mat(0x56382b),
     sail:new THREE.MeshStandardMaterial({color:0xe0af87,side:THREE.DoubleSide,roughness:1}),flag:mat(0xc84b3b)});
@@ -170,7 +175,7 @@ export function createView(container){
   }
   function synchronize(map,list,make,apply){
     const ids=new Set(list.map(p=>p.id));
-    for(const [id,o] of map)if(!ids.has(id)){scene.remove(o);map.delete(id);o.traverse(a=>{if(a.geometry)a.geometry.dispose();if(a.material)a.material.dispose();});}
+    for(const [id,o] of map)if(!ids.has(id)){scene.remove(o);o.userData.healthBar?.remove();map.delete(id);o.traverse(a=>{if(a.geometry)a.geometry.dispose();if(a.material)a.material.dispose();});}
     for(const p of list){let o=map.get(p.id);if(!o){o=make(p);map.set(p.id,o);scene.add(o);}apply(o,p);}
   }
   function frame(t){
@@ -185,7 +190,7 @@ export function createView(container){
     shadow.position.set(current.x,.025,current.z);
     ownershipRing.position.set(current.x,.10,current.z);
     wake.visible=s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
-    camera.position.set(current.x,30,current.z+24);camera.lookAt(current.x,0,current.z);
+    camera.position.set(current.x,30,current.z+24);camera.lookAt(current.x,0,current.z);camera.updateMatrixWorld();
     cloudUniforms.center.value.set(current.x,current.z);cloudUniforms.radius.value=s.sight;cloudUniforms.time.value=t/1000;
     goal.visible=!!state.goal&&Math.hypot(s.x-state.goal.x,s.z-state.goal.z)<=s.sight+3;
     for(const {l,x,z} of ripples){const cell=4;
@@ -197,9 +202,20 @@ export function createView(container){
     synchronize(mines,state.mines||[],p=>makeMine(p.r),(o,p)=>{
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
     });
-    synchronize(enemyShips,enemyMotion.sample(t),()=>makeAttacker(),(o,p)=>{
+    synchronize(enemyShips,enemyMotion.sample(t),p=>{
+      const o=p.type==='cannon'?makeCannonShip():makeAttacker();
+      const bar=document.createElement('div');bar.className='enemy-health';bar.setAttribute('aria-hidden','true');
+      bar.append(document.createElement('div'));container.append(bar);o.userData.healthBar=bar;return o;
+    },(o,p)=>{
       o.position.set(p.x,0,p.z);o.rotation.y=-p.heading*Math.PI/180;
-      for(const [i,puff] of o.userData.smoke.entries()){
+      const bar=o.userData.healthBar,projected=new THREE.Vector3(p.x,0,p.z).project(camera);
+      const w=container.clientWidth,h=container.clientHeight,pct=Math.max(0,Math.min(100,p.hp/p.maxHp*100));
+      const bx=(projected.x+1)*w/2,by=(1-projected.y)*h/2+Math.max(10,h*.025);
+      bar.hidden=bx<0||bx>w||by<0||by>h;
+      bar.style.left=bx+'px';bar.style.top=by+'px';
+      bar.firstElementChild.style.width=pct+'%';
+      bar.firstElementChild.style.background=pct>65?'#78d791':pct>25?'#ffcc65':'#ed6667';
+      for(const [i,puff] of (o.userData.smoke??[]).entries()){
         const progress=((t/1200+i/3)%1+1)%1;
         puff.position.set(.1+progress*.28*Math.sin(p.id+1),1.35+progress*1.25,.08+progress*.30);
         puff.scale.setScalar(.6+progress*1.5);puff.material.opacity=(1-progress)*.55;

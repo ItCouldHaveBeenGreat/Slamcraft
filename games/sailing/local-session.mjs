@@ -4,14 +4,18 @@ import { createEncounter, defaults } from './model.mjs';
 export const scenarios=Object.freeze([
   Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and cannon fire.'}),
   Object.freeze({id:'dev-mines',name:'Gunner — sea mines',title:'Sea mine test',role:'gunner-1',description:'Shoot mines at different ranges, including a three-mine cluster. A nearby blast can damage your ship.'}),
-  Object.freeze({id:'dev-attacker',name:'Gunner — explosive attacker',title:'Attacker test',role:'gunner-1',description:'An explosive sailing ship is approaching. Destroy it before it reaches you.'}),
+  Object.freeze({id:'dev-attacker',name:'Gunner — explosive attacker',title:'Attacker test',role:'gunner-1',description:'Destroy incoming explosive ships. A new one arrives every 20 seconds.'}),
+  Object.freeze({id:'dev-cannon',name:'Gunner — cannon attacker',title:'Cannon attacker test',role:'gunner-1',description:'Destroy a cannon ship before it sinks you.'}),
+  Object.freeze({id:'dev-cannon-helm',name:'Helm — cannon attacker',title:'Dodge cannon fire',role:'helm',description:'Steer around slow incoming cannonballs.'}),
 ]);
 const gunnerCourse=Object.freeze({left:-50,right:50,start:50,end:-50,goal:null,reefs:[],mines:[]});
 const mineCourse=Object.freeze({...gunnerCourse,mines:[
   {id:0,x:0,z:-3.5},{id:1,x:8,z:-6},{id:2,x:-10,z:-4},{id:3,x:4,z:8},{id:4,x:-4,z:9},{id:5,x:10.5,z:-6},{id:6,x:13,z:-6},
 ]});
-const attackerCourse=Object.freeze({...gunnerCourse,enemies:[{id:0,type:'explosive',x:-10,z:-16,heading:120,attributes:{activationRadius:22}}]});
-const scenarioCourses={'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse};
+const attacker={id:0,type:'explosive',x:-10,z:-16,heading:120,attributes:{activationRadius:22}};
+const attackerCourse=Object.freeze({...gunnerCourse,enemies:[attacker],repeatEnemies:[{interval:20,spawn:attacker}]});
+const cannonCourse=Object.freeze({...gunnerCourse,enemies:[{id:0,type:'cannon',x:-10,z:-14,heading:120}]});
+const scenarioCourses={'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse};
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
@@ -34,7 +38,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   });
   const display=open(room,s=>displayState=s);
   let fixture;
-  if(scenario){
+  if(scenario&&scenario.role!=='helm'){
     fixture=open(service.join({invite:room.invite,name:'Stationary fixture'}),()=>{});
     fixture.receive({type:'ready',ready:true});
   }
@@ -44,7 +48,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   function tick(dt=1/30,broadcast=true){
     if(closed)return;
     service.tick(dt,broadcast);
-    if(broadcast&&displayState&&playerState)onState({...displayState,you:playerState.you});
+    if(broadcast&&displayState&&playerState)onState({...displayState,you:playerState.you,weapon:playerState.weapon});
   }
   // A neutral connected fixture occupies the helm only in the private test room.
   // Two ticks advance the zero-duration readiness countdown before the first frame.
