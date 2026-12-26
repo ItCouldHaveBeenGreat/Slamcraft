@@ -1,0 +1,22 @@
+# Sailing local play and developer scenarios
+
+## Standard single-player
+
+- On both GitHub Pages and the hosted edition, Sailing offers Single player, Host multiplayer (only when hosted), and Developer mode. Local play does not require an account, room invite, HTTP room API, WebSocket, or another device. Hosted site access still applies when using that edition.
+- Single player opens a local crew lobby with one human helmsperson and the normal unoccupied bot seats. Ready starts the usual five-second countdown and the same Chase encounter. Human role is fixed to helm during normal solo play; bots remain idle within the initial prototype scope.
+- The shared display and the existing role controller are visible together on one screen: side by side on wide screens and stacked on phones. The helm gesture, world view, health, goal, timing and result use the same controls and state as hosted multiplayer.
+- Use an in-browser mock server/transport that accepts the same intentions and broadcasts the same authoritative snapshots, using the same pure game model and command/room logic as the Node service. Keep the production server authoritative for hosted multiplayer. Local sessions are private to the page, ephemeral, and cannot join or influence hosted rooms. Refresh starts a fresh local session. Returning to the Sailing menu ends it.
+- Serve browser-safe modules through repository-relative paths, including on project-subpath static GitHub Pages. Use the same pinned Three.js version as the hosted game; static play may load it from the existing CDN pattern (internet is needed to initially load the page and library). Do not expose server-only dependencies/credentials to the browser.
+
+## Developer mode
+
+- Developer mode provides a separate scenario picker for repeatable, fixed, role-specific mechanic tests without playing through the normal lobby or progression. Scenarios are local only, never a production multiplayer command or server feature.
+- First scenario: **Gunner — stationary ship**. Start immediately with a single human gunner, a stationary north-facing ship in open water, full hull health, no enemies, no encounter destination or time limit. A neutral helm fixture supplies the stationary helm in this isolated test only; the standard human-helm rule is unchanged. No upgrades or rewards.
+- Use the real gunner UI with the real fixed-north aim circle, rotating outline, read-only angle and power and pullback/release. Display the shared 3D ship view simultaneously, including colored live tracer and moving cannonballs. The normal weapon charge, firing rate, range, collision and expiry rules apply. No sliders.
+- Offer Reset scenario (same starting state, clears projectiles, aim and cooldown) and return to the Sailing menu. Keep the picker extensible with additional scenarios and roles; exact future fixture controls are open.
+
+## Acceptance checks
+
+- Start solo on a static subpath with no API/WebSocket service. Ready, wait for countdown, steer, brake, collide and observe server-model snapshots in the shared view. Verify other role commands cannot control the ship.
+- Start the gunner scenario without a lobby; drag in multiple directions, verify world angle and charge, preview, release and projectile motion; verify cancellation/cooldown and the ship remains stationary. Reset the scenario and confirm fresh state. Verify the same role controller markup is used, not a second mock UI.
+- Verify desktop and narrow phone layouts, and that neither local mode can affect a hosted room. Re-run hosted multiplayer, site access and existing tests.

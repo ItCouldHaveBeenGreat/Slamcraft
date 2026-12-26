@@ -19,5 +19,5 @@ Implement the initial vertical slice of [Chase](ship-game-chase.md), using the a
 
 ## Integration and verification
 
-- Serve the game-local static page under repository-relative URLs; the hosted service is required for play. Keep the static entry accessible with an explicit hosted-service notice if unavailable. Use existing same-origin HTTPS/WebSockets and access gate. Serve only named client assets and named API routes; package the game and pinned runtime dependencies with the release.
+- Serve the game-local static page under repository-relative URLs; the hosted service is required for networked multiplayer. Static single-player and developer scenarios follow [local play](ship-game-local.md). Use existing same-origin HTTPS/WebSockets and access gate. Serve only named client assets and named API routes; package the game and pinned runtime dependencies with the release.
 - Verify independent model tests for movement, stationary rotation, braking, collisions, goal and aim/range behavior. Test HTTP and actual WebSocket integration with room membership, roles, countdown, command authorization, color/aim updates, refresh and helm pause/reconnect. Run all existing tests and check browser display/controller interaction at desktop and mobile sizes. Deployment is separate from implementation and must not be claimed until verified.

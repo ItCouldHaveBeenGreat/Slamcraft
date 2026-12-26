@@ -27,14 +27,13 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 - Reuse the existing [AWS Lightsail deployment](aws-deployment.md), static IP, Caddy HTTPS reverse proxy, Node.js process, same-origin WebSocket transport, site access/session gate, and release pipeline. No additional infrastructure is required for the initial design.
 - Host the phone and display clients under the new game's own path according to the [integration spec](second-browser-game.md). Scope game-specific endpoints, protocols and state so the existing Planet Ball lobby, invites, relay and solo mode continue to work.
 - Preserve authenticated room membership, origin checks, bounded payloads/rates/queues, and explicit hosted asset and API allowlists. Keep game state and any credentials out of public static assets.
-- The static frontend must remain repository-relative. Authoritative multiplayer requires the hosted service; offline/static-only play for this game is an open decision.
+- The static frontend must remain repository-relative. Authoritative multiplayer requires the hosted service; standalone play uses the browser-local authority described in [local play](ship-game-local.md).
 
 ## Open decisions
 
 - Exact joining UI, optional short room code, readiness resets between encounters, and countdown cancellation details beyond maintaining the required conditions.
 - Reconnection grace periods, exact resume policy after a helm disconnect, and handling of disconnected non-helm roles.
 - Exact endpoints, message schema, final simulation tick and snapshot rates, role assignment UI, room expiry and whether players may join between encounters.
-- Static-only behavior and whether any local offline mode is desirable.
 
 ## Acceptance checks
 
