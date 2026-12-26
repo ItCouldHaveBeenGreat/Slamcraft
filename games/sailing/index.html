@@ -30,6 +30,10 @@
     <ul id="roster" aria-label="Crew roles"></ul>
     <div id="player-lobby" hidden><div id="role-choice"><label for="role">Your role</label><select id="role"></select></div><button id="ready" aria-pressed="false">Ready</button></div>
   </section>
+  <section id="intro-panel" class="panel voyage-card intro-card" hidden>
+    <p id="intro-round" class="voyage-kicker"></p><h1 id="intro-title"></h1><p id="intro-objective" class="voyage-subtitle"></p>
+    <div id="intro-countdown" class="voyage-countdown"></div><p id="intro-caption">Prepare to set sail</p><button id="intro-cancel" hidden>Cancel ready</button>
+  </section>
   <section id="display" hidden>
     <div id="world"></div>
     <div class="hud"><h2 id="encounter-title">Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div><div id="treasure-count" hidden></div><div id="treasure-markers" hidden></div></div>
@@ -70,7 +74,15 @@
     <div id="carpenter" hidden><h3>Hull condition</h3><div class="health-track"><div id="carpenter-hp"></div></div><p id="carpenter-number"></p><p>Repair controls will arrive in a later prototype.</p></div>
     <p id="controller-status"></p>
   </section>
-  <section id="upgrade-panel" class="panel" hidden><h1 id="upgrade-title">Encounter complete</h1><p id="upgrade-reward"></p><h2 id="upgrade-status"></h2><div id="upgrade-choices"></div><h3>Crew upgrades</h3><div id="upgrade-crew"></div></section>
+  <section id="upgrade-panel" class="panel" hidden><h1 id="upgrade-title">Encounter complete</h1><p id="upgrade-reward"></p><h2 id="upgrade-status"></h2><div id="upgrade-choices"></div><p id="upgrade-last-report" class="log-compact"></p><h3>Crew upgrades</h3><div id="upgrade-crew"></div></section>
+  <section id="log-panel" class="panel voyage-card" hidden>
+    <p id="log-kicker" class="voyage-kicker"></p><h1 id="log-title"></h1><p id="log-subtitle" class="voyage-subtitle"></p>
+    <div id="log-advance" class="log-advance" hidden><strong id="log-reward"></strong><span id="log-countdown"></span></div>
+    <div id="log-stats" class="log-stats"></div>
+    <h2 class="log-heading">Gunnery log</h2><div id="log-gunners" class="log-gunners"></div>
+    <section id="log-history" hidden><h2 class="log-heading">Voyage log</h2><div id="log-rounds" class="log-gunners"></div><h2 class="log-heading">Crew upgrades</h2><div id="log-upgrades" class="log-gunners"></div></section>
+    <button id="log-menu" hidden>Back to Sailing menu</button>
+  </section>
   <section id="result" class="panel overlay" hidden><h1 id="result-title"></h1><p id="result-copy"></p><button id="result-menu" hidden>Back to Sailing menu</button><a href="../../">Back to games</a></section>
   <p id="error" role="alert" hidden></p>
   <button id="reset" hidden>Return to lobby menu</button>

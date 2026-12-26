@@ -53,3 +53,28 @@ body.local-playing #pursuit-warning{top:12px;padding:6px 12px}
 @container (max-width:560px){#display.pursuit-active .hud{top:138px}#display.pursuit-active #crew-cards{top:138px}body.local-playing #display.pursuit-active .hud{top:70px}}
 
 #upgrade-choices{display:grid;gap:10px;margin:16px 0 24px}#upgrade-choices button{text-align:left;display:grid;gap:5px;padding:16px;min-height:76px}#upgrade-choices button small{font-weight:normal;font-size:.92rem}#upgrade-crew{display:grid;gap:8px}#upgrade-crew>div{background:#193b43;padding:10px;border-radius:8px;overflow-wrap:anywhere}#treasure-markers{color:#ffe15a;max-width:18em;font-weight:700}#treasure-count{color:#ffe15a}
+
+/* Voyage title cards and captain's log */
+.voyage-card{width:min(880px,calc(100% - 32px));padding:clamp(20px,4vw,48px);position:relative;overflow:hidden;background:linear-gradient(160deg,#285b64,#193d49 68%);border-color:#769a94}
+.voyage-card h1{font-family:Georgia,serif;font-size:clamp(2.5rem,7vw,5.9rem);line-height:1.01;letter-spacing:-.045em;color:#f8e8b9;margin:.25em 0}
+.voyage-kicker{font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:.82rem;color:#c5dcd1}
+.voyage-subtitle{font-size:clamp(1rem,2vw,1.25rem);color:#e1eae1;max-width:36em}
+.intro-card{margin:clamp(24px,8vh,100px) auto;text-align:center;min-height:min(540px,76dvh);display:grid;align-content:center;justify-items:center;background:radial-gradient(ellipse at 50% 12%,#47818a,#214c59 60%,#153945);border:1px solid #a7c4b0}
+.intro-card::before,.intro-card::after{content:"";position:absolute;pointer-events:none;inset:auto -20% -120px;height:200px;border:2px solid #a6d9d137;border-radius:50%;transform:rotate(-5deg)}
+.intro-card::after{bottom:-145px;transform:rotate(5deg)}
+.voyage-countdown{font-size:clamp(4rem,14vw,8rem);font-weight:800;font-variant-numeric:tabular-nums;color:#f8e8b9;line-height:1.1;margin:16px 0}
+#intro-cancel{max-width:240px;z-index:1}
+.log-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:22px 0}
+.log-stats>div{display:flex;flex-direction:column;gap:6px;min-width:0;background:#133541b8;padding:12px;border-radius:9px;border:1px solid #5f8b8c66}
+.log-stats strong{font-size:clamp(1.25rem,3vw,2rem);font-variant-numeric:tabular-nums;color:#f8e8b9;overflow-wrap:anywhere}
+.log-stats small{color:#b7d3d1;line-height:1.2}
+.log-heading{margin:20px 0 10px;font-size:1.15rem}
+.log-gunners{display:grid;gap:6px}
+.log-gunners>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;background:#173a46;border-radius:8px;overflow-wrap:anywhere}
+.log-gunners span{color:#d1e4df;font-size:.9rem}
+.log-advance{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:#f8e8b9;background:#274f51;border:1px solid #9eb5a0;border-radius:10px;padding:12px;margin-top:16px}
+#log-menu{margin-top:24px}#log-panel[data-outcome=victory]{background:radial-gradient(ellipse at 80% 0%,#577b68,#214c59 55%,#193d49);border:1px solid #dfc47e}
+#log-panel[data-outcome=failed]{border-color:#b98672}#log-panel[data-outcome=failed] h1{color:#f2bda7}
+.log-compact{padding:10px;background:#173a46;border-radius:8px;font-size:.9rem;color:#d1e4df}
+@media(max-width:580px){.log-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.log-gunners>div{display:grid;gap:5px}.voyage-card{padding:18px}}
+@media(prefers-reduced-motion:no-preference){.voyage-card:not([hidden]){animation:voyage-in .32s ease-out both}@keyframes voyage-in{from{opacity:.2;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}

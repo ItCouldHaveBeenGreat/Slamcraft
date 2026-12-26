@@ -2,6 +2,7 @@ import { createRoomCore } from './room-core.mjs';
 import { createEncounter, defaults, battleMap, map as normalMap } from './model.mjs';
 
 export const scenarios=Object.freeze([
+  Object.freeze({id:'dev-voyage',name:'Voyage transitions',title:'Voyage test',role:'helm',description:'Preview the intro, captain’s log, draft and final victory in two short test encounters.'}),
   Object.freeze({id:'dev-upgrades',name:'Helm — upgrade draft',title:'Upgrade draft',role:'helm',description:'Collect two tokens and immediately draft three upgrades; continue into Battle.'}),
   Object.freeze({id:'dev-upgrades-gunner',name:'Gunner — upgrade draft',title:'Gunner upgrade draft',role:'gunner-1',description:'Draft three upgrades, then try the upgraded weapon in Battle.'}),
   Object.freeze({id:'dev-gunner',name:'Gunner — stationary ship',title:'Gunner test',role:'gunner-1',description:'Open water, fixed heading, real aim and mortar fire.'}),
@@ -54,8 +55,8 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   let nextId=0,displayState,playerState,closed=false;
   const service=createRoomCore({
     clock,secret:()=>String(++nextId),makeInvite:()=>({}),RoomError:LocalRoomError,maxRooms:1,roomLifetimeMs:Infinity,
-    countdownMs:scenario?0:5000,
-    ...(scenario?.id.startsWith('dev-upgrades')?{progression:true,encounterFactory:(mode,config,round)=>createEncounter(config,round===1?{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:mode==='battle'?battleMap:normalMap)}:scenario?{encounterFactory:()=>createEncounter(defaults,scenarioCourses[scenario.id])}:{}),
+    countdownMs:mode==='dev-voyage'?2000:scenario?0:5000,
+    ...(mode==='dev-voyage'?{progression:true,debriefMs:3500,encounterFactory:(mode,config)=>createEncounter(config,{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0}]})}:scenario?.id.startsWith('dev-upgrades')?{progression:true,debriefMs:0,encounterFactory:(mode,config,round)=>createEncounter(config,round===1?{...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:mode==='battle'?battleMap:normalMap)}:scenario?{encounterFactory:()=>createEncounter(defaults,scenarioCourses[scenario.id])}:{}),
   });
   const room=service.create(undefined,mode==='solo-battle'||mode==='dev-battle'?'battle':'chase');
   const open=(member,receive)=>service.connect(member.key,{

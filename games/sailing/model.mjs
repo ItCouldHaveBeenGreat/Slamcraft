@@ -177,6 +177,25 @@ export function createEncounter(config=defaults,course=map) {
   const ship={x:0,z:0,heading:0,speed:0,hp:config.maxHp,maxHp:config.maxHp,sight:config.sight};
   const pickups=(course.pickups??[]).map(p=>({...p,r:p.r??.7}));let collected=0;
   const shots=[],lastFire=new Map(),contacts=new Set();
+  const statistics={distance:0,hullHits:0,hullDamage:0,shipsSunk:0,towersDestroyed:0,minesDetonated:0},gunners=new Map();
+  function gunnerStats(owner){
+    if(!gunners.has(owner))gunners.set(owner,{fired:0,hits:0,misses:0});
+    return gunners.get(owner);
+  }
+  function finishShot(i,hit=false){
+    const s=shots[i];
+    if(s.faction==='crew')gunnerStats(s.owner)[hit?'hits':'misses']++;
+    shots.splice(i,1);
+  }
+  function hullDamage(amount){
+    const loss=Math.min(ship.hp,Math.max(0,amount));
+    if(loss>0){statistics.hullHits++;statistics.hullDamage+=loss;ship.hp-=loss;}
+  }
+  function report(){
+    const rows=[...gunners].map(([owner,stats])=>({owner,...stats,unresolved:stats.fired-stats.hits-stats.misses}));
+    const totals=rows.reduce((a,b)=>{for(const k of ['fired','hits','misses','unresolved'])a[k]+=b[k];return a;},{fired:0,hits:0,misses:0,unresolved:0});
+    return {...statistics,...totals,elapsed:time,treasure:collected,hullHp:ship.hp,maxHp:ship.maxHp,gunners:rows};
+  }
   const mines=(course.mines??[]).map(m=>({...m,r:m.r??config.mineRadius}));
   function spawnEnemy(f){
     const attrs={...(f.type==='boss'?bossDefaults:f.type==='tower'?towerDefaults:f.type==='chaser'?chaserDefaults:f.type==='cannon'?cannonDefaults:explosiveDefaults),...f.attributes};
@@ -206,7 +225,7 @@ export function createEncounter(config=defaults,course=map) {
       nextContacts.add(id);
       const fresh=!oldContacts.has(id);
       body.x+=nx*(depth+(fresh ? .16 : 0));body.z+=nz*(depth+(fresh ? .16 : 0));body.speed=0;
-      if(fresh&&impact>0)body.hp=Math.max(0,body.hp-damage(5+3*impact,attributes.armor));
+      if(fresh&&impact>0){const amount=damage(5+3*impact,attributes.armor);if(body===ship)hullDamage(amount);else body.hp=Math.max(0,body.hp-amount);}
     }
     for(const c of course.reefs){
       let dx=body.x-c.x,dz=body.z-c.z,d=Math.hypot(dx,dz),r=c.r+radius;
@@ -233,13 +252,14 @@ export function createEncounter(config=defaults,course=map) {
       const {kind,target}=queue[i],collection=kind==='mine'?mines:enemies,index=collection.indexOf(target);
       if(index<0)continue;
       collection.splice(index,1);
+      statistics[kind==='mine'?'minesDetonated':target.type==='tower'?'towersDestroyed':'shipsSunk']++;
       if(kind==='enemy'&&course.encounter==='battle'&&target.id===course.bossId&&target.type==='boss'&&!goal){
         goal={x:target.x,z:target.z,r:course.goalRadius??3};goalCreatedAt=time;
       }
       if(kind==='enemy'&&target.type!=='explosive'){destructionEffect('enemy:'+target.id,target,target.type==='boss'?target.r*2:2.2);continue;}
       const radius=kind==='mine'?config.mineBlastRadius:target.attrs.blastRadius;
       const maxDamage=kind==='mine'?config.mineDamage:target.attrs.blastDamage;
-      ship.hp=Math.max(0,ship.hp-blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor));
+      hullDamage(blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor));
       explosions.push({id:kind==='mine'?target.id:'enemy:'+target.id,kind:kind==='mine'?'mine':'explosive',x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
       for(const enemy of enemies){
         if(queued.has(enemy))continue;
@@ -261,13 +281,16 @@ export function createEncounter(config=defaults,course=map) {
   function weaponSplash(s,previous,fraction){
     explosions.push({id:'weapon:'+s.id,kind:'weapon',x:s.x,z:s.z,radius:s.blastRadius,startedAt:time,duration:config.blastDuration});
     const dead=[],nearbyMines=mines.filter(m=>Math.hypot(m.x-s.x,m.z-s.z)<=s.blastRadius+m.r);
+    let hit=nearbyMines.length>0;
     for(const e of enemies){
       const pos=at(previous.get(e)??e,e,fraction);
-      hitEnemy(e,blastDamage(Math.hypot(pos.x-s.x,pos.z-s.z),e.r,s.blastRadius,s.damage,e.attrs.armor),s);
+      const amount=blastDamage(Math.hypot(pos.x-s.x,pos.z-s.z),e.r,s.blastRadius,s.damage,e.attrs.armor);
+      if(amount>0&&e.hp>0)hit=true;hitEnemy(e,amount,s);
       if(e.hp<=0){Object.assign(e,pos);dead.push(e);}
     }
     for(const e of dead)detonate('enemy',e);
     for(const m of nearbyMines)detonate('mine',m);
+    return hit;
   }
   function point(body){return {x:body.x,z:body.z};}
   function at(start,body,t){return {x:start.x+(body.x-start.x)*t,z:start.z+(body.z-start.z)*t};}
@@ -417,7 +440,7 @@ export function createEncounter(config=defaults,course=map) {
       ship.x-=nx*depth;ship.z-=nz*depth;e.x+=nx*depth;e.z+=nz*depth;
       ship.speed=e.speed=0;
       if(!crewEnemyContacts.has(e.id)&&impact>0){
-        ship.hp=Math.max(0,ship.hp-damage(5+3*impact,config.armor));
+        hullDamage(damage(5+3*impact,config.armor));
         e.hp=Math.max(0,e.hp-damage(5+3*impact,e.attrs.armor));
       }
       crewEnemyContacts.add(e.id);
@@ -432,9 +455,8 @@ export function createEncounter(config=defaults,course=map) {
         s.x+=s.dx*distance;s.z+=s.dz*distance;s.remaining-=distance;
         const progress=clamp(1-s.remaining/s.range,0,1);s.height=4*s.peak*progress*(1-progress);
         if(s.remaining<=1e-8){
-          if(s.x>=course.left&&s.x<=course.right&&s.z>=course.end&&s.z<=course.start)
-            weaponSplash(s,enemyPrevious,dt>0?Math.min(1,distance/(s.speed*dt)):0);
-          shots.splice(i,1);
+          const hit=s.x>=course.left&&s.x<=course.right&&s.z>=course.end&&s.z<=course.start&&weaponSplash(s,enemyPrevious,dt>0?Math.min(1,distance/(s.speed*dt)):0);
+          finishShot(i,hit);
         }
         continue;
       }
@@ -458,8 +480,8 @@ export function createEncounter(config=defaults,course=map) {
         if(s.z>course.start-w.radius)check((course.start-w.radius-start.z)/dz);
         s.ttl-=travel;
         if(hit!==null){
-          s.x=start.x+dx*hit;s.z=start.z+dz*hit;weaponSplash(s,enemyPrevious,hit*fraction);shots.splice(i,1);
-        }else if(s.ttl<=1e-8)shots.splice(i,1);
+          s.x=start.x+dx*hit;s.z=start.z+dz*hit;finishShot(i,weaponSplash(s,enemyPrevious,hit*fraction));
+        }else if(s.ttl<=1e-8)finishShot(i);
         continue;
       }
       const distance=Math.min(s.remaining,s.speed*dt),dx=s.dx*distance,dz=s.dz*distance;
@@ -485,14 +507,16 @@ export function createEncounter(config=defaults,course=map) {
       }
       const fraction=hit?.t??1;
       s.x+=dx*fraction;s.z+=dz*fraction;s.remaining-=distance*fraction;
-      if(hit?.crew)ship.hp=Math.max(0,ship.hp-damage(s.damage,config.armor));
+      if(hit?.crew)hullDamage(damage(s.damage,config.armor));
+      let landed=!!hit?.mine;
       if(hit?.mine)detonate('mine',hit.mine);
       if(hit?.enemy){
-        const e=hit.enemy;hitEnemy(e,damage(s.damage,e.attrs.armor),s);
+        const e=hit.enemy,amount=damage(s.damage,e.attrs.armor);landed=amount>0&&e.hp>0;hitEnemy(e,amount,s);
         if(e.hp<=0){Object.assign(e,at(enemyPrevious.get(e),e,hit.enemyTime));detonate('enemy',e);}
       }
-      if(hit||s.remaining<=1e-8||s.x<course.left||s.x>course.right||s.z<course.end||s.z>course.start)shots.splice(i,1);
+      if(hit||s.remaining<=1e-8||s.x<course.left||s.x>course.right||s.z<course.end||s.z>course.start)finishShot(i,landed);
     }
+    statistics.distance+=Math.hypot(ship.x-previous.x,ship.z-previous.z);
     if(ship.hp>0){
       for(let i=pickups.length-1;i>=0;i--){const p=pickups[i];if(segmentCircleEntry(previous.x,previous.z,ship.x-previous.x,ship.z-previous.z,{...p,r:p.r+config.radius})!==null){pickups.splice(i,1);collected++;}}
       for(const e of enemies)enemyFire(e);
@@ -533,7 +557,7 @@ export function createEncounter(config=defaults,course=map) {
       input:{x:0,y:1},controlUntil:time+.5,profile:w,r:w.radius});
     if(type==='mortar'||type==='heavy-mortar')Object.assign(shot,{kind:'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
     if(type==='rapid')shot.kind=type;
-    shots.push(shot);return true;
+    shots.push(shot);gunnerStats(owner).fired++;return true;
   }
   function weaponStatus(owner,type='mortar'){
     const w=weaponProfile(type,config,owner),remaining=Math.max(0,w.reload-(time-(lastFire.get(owner)??-Infinity)));
@@ -543,6 +567,6 @@ export function createEncounter(config=defaults,course=map) {
     if(torpedo)status.torpedo={id:torpedo.id,heading:torpedo.heading,speed:torpedo.speed,remaining:torpedo.ttl,input:torpedo.controlUntil>time?{...torpedo.input}:{x:0,y:0}};
     return status;
   }
-  return {ship,shots,mines,enemies,explosions,pickups,get collected(){return collected},step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
+  return {ship,shots,mines,enemies,explosions,pickups,report,get collected(){return collected},step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
     launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get pursuit(){return phase==='playing'&&Number.isFinite(nextPursuitAt)?{remaining:Math.max(0,nextPursuitAt-time),count:pursuitCount()}:null},get goal(){return goal},get objective(){return course.encounter==='battle'&&!goal?'defeat-boss':goal?'reach-goal':null},get time(){return time},get phase(){return phase},config};
 }

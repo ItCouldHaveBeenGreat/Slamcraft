@@ -8,7 +8,7 @@ const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
 const safeName=v=>typeof v==='string'?v.trim().slice(0,24):'';
-export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random}={}) {
+export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random,debriefMs=8000}={}) {
   const factory=encounterFactory??((mode,config)=>createEncounter(config,mode==='battle'?battleMap:map));
   const rooms=new Map(), sessions=new Map();
   const validCrew=r=>r.players.length>0&&r.players.some(p=>p.role==='helm'&&p.link)&&
@@ -25,7 +25,8 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     prune();if(rooms.size>=maxRooms) throw new RoomError(429,'Room capacity reached.');
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
-    const room={invite,display,encounter,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],round:1,seats:null,drafts:null,rollSerial:0};
+    const itinerary=encounter==='battle'?['battle','chase']:['chase','battle'];
+    const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],round:1,seats:null,drafts:null,rollSerial:0,reports:[]};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
   }
@@ -52,7 +53,14 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const state={type:'state',phase:room.phase,encounter:room.encounter,players,you:member.id,remaining:Math.max(0,room.deadline-now),
       bots:roles.filter(role=>!players.some(p=>p.role===role)&&role!=='helm')};
     if(member===room.display) state.invite=room.invite;
+    if(progression){state.round=room.round;state.roundTotal=room.itinerary.length;}
+    if(room.phase==='next')state.nextEncounter=room.itinerary[room.round];
+    if(room.reports.length){
+      state.report=room.reports.at(-1);
+      state.voyage=voyageReport(room.reports);
+    }
     if(room.seats){state.round=room.round;state.upgrades=Object.values(room.seats).map(({role,history,bot})=>({role,history,bot,remaining:room.drafts?.[role]?.remaining??0}));}
+    if(room.phase==='debrief')state.reward=room.reward;
     if(room.drafts){state.reward=room.reward;if(member!==room.display)state.draft=room.drafts[member.role];}
     if(g) {
       state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;
@@ -135,6 +143,32 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       }
     }
   }
+  function voyageReport(reports){
+    const totals={roundsCleared:0,elapsed:0,distance:0,hullHits:0,hullDamage:0,shipsSunk:0,towersDestroyed:0,minesDetonated:0,treasure:0,fired:0,hits:0,misses:0,unresolved:0};
+    const gunners=new Map();
+    for(const report of reports){
+      if(report.outcome==='won')totals.roundsCleared++;
+      for(const k of Object.keys(totals))if(k!=='roundsCleared')totals[k]+=report[k];
+      for(const row of report.gunners){
+        if(!gunners.has(row.owner))gunners.set(row.owner,{...row,fired:0,hits:0,misses:0,unresolved:0});
+        for(const k of ['fired','hits','misses','unresolved'])gunners.get(row.owner)[k]+=row[k];
+      }
+    }
+    return {...totals,gunners:[...gunners.values()],rounds:reports.map(({round,encounter,outcome,elapsed})=>({round,encounter,outcome,elapsed}))};
+  }
+  function recordReport(r){
+    const report=r.game.report(),crew=[...r.players.filter(p=>p.role?.startsWith('gunner-')),...r.gunnerBots];
+    report.gunners=crew.map(p=>({...report.gunners.find(row=>row.owner===p.id)??{owner:p.id,fired:0,hits:0,misses:0,unresolved:0},role:p.role,name:p.bot?'Bot':p.name,color:p.color}));
+    r.reports.push({...report,round:r.round,encounter:r.encounter,outcome:r.game.phase});
+  }
+  function finishEncounter(r,now){
+    recordReport(r);r.aims.clear();cancelBots(r);r.input=neutral();
+    if(!progression||r.game.phase==='failed'){r.phase=r.game.phase;return;}
+    if(r.round>=r.itinerary.length){r.phase='victory';return;}
+    if(debriefMs<=0){beginDraft(r);return;}
+    r.phase='debrief';r.deadline=now+debriefMs;
+    r.reward={base:1,pickups:r.game.collected,total:1+r.game.collected};
+  }
   function startEncounter(r){
     if(progression&&!r.seats)r.seats=Object.fromEntries(roles.filter(role=>role!=='carpenter').map(role=>[role,makeSeat(role,!r.players.some(p=>p.role===role))]));
     r.game=factory(r.encounter,r.seats?runConfig(r.seats,r.players):defaults,r.round);
@@ -149,7 +183,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     d.remaining--;nextRoll(r,role,d);return true;
   }
   function beginDraft(r){
-    r.phase='upgrading';r.reward={base:1,pickups:r.game.collected,total:1+r.game.collected};r.drafts={};
+    r.phase='upgrading';r.deadline=0;r.reward={base:1,pickups:r.game.collected,total:1+r.game.collected};r.drafts={};
     for(const [role,seat] of Object.entries(r.seats)){
       const d=r.drafts[role]={remaining:r.reward.total,options:[],rollId:0};nextRoll(r,role,d);
       while(seat.bot&&d.remaining){const c=d.options[Math.min(d.options.length-1,Math.floor(rng()*d.options.length))];resolveDraft(r,role,c.id,d.rollId);}
@@ -202,18 +236,20 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         if(!validCrew(r)){r.phase='lobby';r.deadline=0;}
         else if(r.phase==='lobby'){r.phase='countdown';r.deadline=now+countdownMs;}
         else if(now>=r.deadline)startEncounter(r);
+      } else if(r.phase==='debrief'){
+        if(now>=r.deadline)beginDraft(r);
       } else if(r.phase==='upgrading'&&Object.values(r.drafts).every(d=>!d.remaining)){
         r.phase='next';r.deadline=now+countdownMs;
       } else if(r.phase==='next'){
         if(!r.players.some(p=>p.role==='helm'&&p.link))r.deadline=now+countdownMs;
-        else if(now>=r.deadline){r.encounter=r.encounter==='battle'?'chase':'battle';r.round++;startEncounter(r);}
+        else if(now>=r.deadline){r.encounter=r.itinerary[r.round];r.round++;startEncounter(r);}
       } else if(r.phase==='paused'&&r.players.some(p=>p.role==='helm'&&p.link)) {
         r.phase='playing';r.input=neutral();r.aims.clear();
       } else if(r.phase==='playing') {
         if(r.input.until<=now)r.input=neutral();
         for(const [id,a] of r.aims)if(a.until<=now)r.aims.delete(id);
         r.game.step(r.input,dt);
-        if(r.game.phase!=='playing'){r.phase=r.game.phase;r.aims.clear();cancelBots(r);r.input=neutral();if(progression&&r.phase==='won')beginDraft(r);}
+        if(r.game.phase!=='playing')finishEncounter(r,now);
         else {
           for(const [id,a] of r.aims)if(a.auto){
             const member=r.players.find(p=>p.id===id&&p.link);

@@ -35,7 +35,7 @@ test('pickup swept credit once, including on winning tick; failure does not prog
 });
 test('private rolls are stable, replay rejected, bots auto-draft and next round applies upgrades',()=>{
   let id=0,now=0,g,display,hstate,pstate;
-  const core=createRoomCore({secret:()=>String(++id),makeInvite:()=>({}),RoomError:Error,countdownMs:0,clock:()=>now,rng:()=>0,progression:true,encounterFactory:(mode,config,round)=>g=createEncounter(config,course(round===1?{goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:{goal:null,gunnerBots:true,pickups:[{id:0,x:40,z:0}]}))});
+  const core=createRoomCore({secret:()=>String(++id),makeInvite:()=>({}),RoomError:Error,countdownMs:0,debriefMs:0,clock:()=>now,rng:()=>0,progression:true,encounterFactory:(mode,config,round)=>g=createEncounter(config,course(round===1?{goal:{x:0,z:0,r:3},pickups:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:{goal:null,gunnerBots:true,pickups:[{id:0,x:40,z:0}]}))});
   const room=core.create('https://example.com'),helm=core.join({invite:room.invite,name:'Helm'}),gun=core.join({invite:room.invite,name:'Gunner'});
   const connect=(member,send)=>core.connect(member.key,{send,close(){}});
   connect(room,s=>display=s);const h=connect(helm,s=>hstate=s);let p=connect(gun,s=>pstate=s);

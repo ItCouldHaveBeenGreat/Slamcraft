@@ -10,7 +10,7 @@ const saved=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null
 let session=saved(),ws,state,view,viewLoading=false,retry=0,stopped=false,activePointer=null,activeMode=null;
 const helmLever=createHelmLever(),torpedoLever=createHelmLever();
 let activeTorpedoId=null;
-let lastDraft='',lastRound;
+let lastDraft='',lastRound,lastLog='';
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','carpenter':'Carpenter'})[r]||r;
 const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
@@ -79,13 +79,50 @@ function cards(players){
   }));
 }
 function health(element,ship){const pct=clamp(ship.hp/ship.maxHp*100,0,100);element.style.width=pct+'%';element.style.background=pct>65?'#78d791':pct>25?'#ffcc65':'#ed6667';element.setAttribute('aria-valuenow',String(Math.round(pct)));element.setAttribute('aria-valuetext',Math.ceil(ship.hp)+' of '+ship.maxHp+' hull HP');}
+function duration(seconds){const n=Math.floor(seconds??0);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
+const encounterName=mode=>mode==='battle'?'Battle':'Chase';
+const accuracy=r=>r.hits+r.misses?Math.round(100*r.hits/(r.hits+r.misses))+'%':'—';
+function textRow(label,copy,color){
+  const row=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('span');
+  name.textContent=label;detail.textContent=copy;if(color)name.style.color=color;row.append(name,detail);return row;
+}
+function renderLog(s){
+  const final=s.phase==='victory'||s.phase==='failed',victory=s.phase==='victory',report=s.report,stats=final?s.voyage:report;
+  $('log-panel').dataset.outcome=victory?'victory':s.phase==='failed'?'failed':'success';
+  $('log-kicker').textContent=victory?'Voyage complete':s.phase==='failed'?'Voyage ended':'Captain’s log · Round '+report.round+(s.roundTotal?' of '+s.roundTotal:'');
+  $('log-title').textContent=victory?'You win!':s.phase==='failed'?'Ship lost':encounterName(report.encounter)+' complete';
+  $('log-subtitle').textContent=victory?'All '+s.roundTotal+' encounters cleared. Fair winds, crew!':s.phase==='failed'?'Cleared '+stats.roundsCleared+(s.roundTotal?' of '+s.roundTotal:'')+' encounters before the ship sank.':'The crew made it through with '+Math.ceil(report.hullHp)+' / '+report.maxHp+' hull HP.';
+  show('log-advance',s.phase==='debrief');show('log-menu',s.phase!=='debrief');show('log-history',final);
+  if(s.phase==='debrief'){$('log-reward').textContent=s.reward.total+' upgrade roll'+(s.reward.total===1?'':'s')+' per active role · '+s.reward.base+' completion + '+s.reward.pickups+' treasure';$('log-countdown').textContent='Upgrades in '+Math.ceil(s.remaining/1000)+'…';}
+  const key=JSON.stringify([s.phase,stats,report,s.upgrades]);if(key===lastLog)return;lastLog=key;
+  const metrics=[['Time at sea',duration(stats.elapsed)],['Distance sailed',Math.round(stats.distance)+' m'],['Treasure collected',stats.treasure],['Hull hits taken',stats.hullHits],['Hull damage',Math.round(stats.hullDamage*10)/10+' HP'],['Shots fired',stats.fired],['Shots hit',stats.hits],['Missed shots',stats.misses],['In flight at end',stats.unresolved],['Accuracy',accuracy(stats)],['Enemy ships sunk',stats.shipsSunk],['Towers / mines',stats.towersDestroyed+' / '+stats.minesDetonated]];
+  $('log-stats').replaceChildren(...metrics.map(([label,value])=>{const box=document.createElement('div'),v=document.createElement('strong'),l=document.createElement('small');v.textContent=value;l.textContent=label;box.append(v,l);return box;}));
+  $('log-gunners').replaceChildren(...(stats.gunners.length?stats.gunners.map(g=>textRow(roleLabel(g.role)+' · '+g.name,g.hits+' hit · '+g.misses+' missed · '+g.unresolved+' in flight · '+accuracy(g),g.color)):[textRow('No gunners','No shots recorded')]));
+  if(final){
+    $('log-rounds').replaceChildren(...stats.rounds.map(r=>textRow('Round '+r.round+' · '+encounterName(r.encounter),(r.outcome==='won'?'Cleared':'Lost')+' · '+duration(r.elapsed))));
+    $('log-upgrades').replaceChildren(...(s.upgrades??[]).map(u=>textRow(roleLabel(u.role)+(u.bot?' (bot)':''),u.history.join(', ')||'No upgrades')));
+  }
+}
 function render(){
-  const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=['lobby','countdown'].includes(s.phase),finished=['won','failed'].includes(s.phase);
-  const drafting=s.phase==='upgrading'||s.phase==='next';
-  show('start',false);show('lobby',lobby);show('display',shared&&!lobby&&!drafting);show('controller',!display&&!lobby&&!finished&&!drafting);show('result',finished||(s.phase==='paused'&&shared));show('upgrade-panel',drafting);document.body.classList.toggle('local-playing',local&&!lobby&&!drafting);
+  const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=['lobby','countdown'].includes(s.phase),finished=['won','failed','victory'].includes(s.phase);
+  const drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||intro||logging;
+  show('start',false);show('lobby',lobby&&!intro);show('display',shared&&!lobby&&!intermission);show('controller',!display&&!lobby&&!finished&&!intermission);show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro);show('log-panel',logging);document.body.classList.toggle('local-playing',local&&!lobby&&!intermission);
+  if(intermission&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
+  if(intro){
+    const next=s.phase==='next',mode=next?s.nextEncounter:s.encounter;
+    $('intro-round').textContent='Round '+((s.round??1)+(next?1:0))+(s.roundTotal?' of '+s.roundTotal:'');
+    $('intro-title').textContent=encounterName(mode);
+    $('intro-objective').textContent=mode==='battle'?'Defeat the boss, then sail to its wreck.':'Navigate the hazards and reach the destination alive.';
+    $('intro-countdown').textContent=Math.ceil(s.remaining/1000);
+    const waiting=next&&!s.players.some(p=>p.role==='helm'&&p.connected);
+    $('intro-caption').textContent=waiting?'Waiting for the helmsperson':'Prepare to set sail';
+    show('intro-cancel',!next&&!!me);return;
+  }
+  if(logging){renderLog(s);return;}
   if(drafting){
     if(activePointer!==null||helmLever.command()||torpedoLever.command())release(false);
-    $('upgrade-title').textContent=s.phase==='next'?'Next encounter: '+(s.encounter==='battle'?'Chase':'Battle'):'Encounter '+s.round+' complete';
+    $('upgrade-title').textContent='Upgrade your ship';
+    $('upgrade-last-report').textContent=s.report?'Round '+s.report.round+' · '+duration(s.report.elapsed)+' at sea · '+s.report.hits+' hits · '+s.report.misses+' misses · '+s.report.treasure+' treasure':'';
     $('upgrade-reward').textContent=s.reward.base+' completion + '+s.reward.pickups+' treasure = '+s.reward.total+' rolls per active role';
     $('upgrade-status').textContent=s.phase==='next'?'Starting in '+Math.ceil(s.remaining/1000)+'…':s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':me?.role==='carpenter'?'Carpenter upgrades coming later':'Waiting for crew';
     const key=JSON.stringify([s.phase,s.draft,s.upgrades]);
@@ -178,6 +215,8 @@ $('join-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarge
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='Copied';}catch{$('link').select();error('Select and copy the invite link.');}};
 $('role').onchange=()=>send('role',{role:$('role').value});
 $('torpedo-launch').onclick=()=>{if(state?.phase==='playing'&&state.weapon?.type==='torpedo'&&!state.weapon.torpedo&&state.weapon.remaining===0){$('torpedo-launch').disabled=true;send('launch');}};
+$('intro-cancel').onclick=()=>send('ready',{ready:false});
+$('log-menu').onclick=()=>localMode?localMenu():reset();
 $('ready').onclick=()=>{const me=state?.players.find(p=>p.id===state.you);if(me)send('ready',{ready:!me.ready});};
 
 function updateHelm(e){
