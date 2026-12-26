@@ -31,3 +31,5 @@ See [AGENTS.md](../AGENTS.md) for the workflow and [mistakes.md](../mistakes.md)
 - [Sailing encounter rewards and upgrades](ship-game-upgrades.md)
 
 - [Sailing voyage transitions and statistics](ship-game-transitions.md)
+
+- [Sailing Minefield encounter](ship-game-minefield.md)
