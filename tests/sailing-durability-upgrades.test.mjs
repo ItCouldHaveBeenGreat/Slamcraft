@@ -35,7 +35,7 @@ test('authority previews combined shared durability across human and bot choices
   assert.equal(display.ship.maxHp,100);assert.equal(display.hullArmor,0);assert.equal(display.report.maxHp,100);
   h.receive({type:'upgrade',rollId:hstate.draft.rollId,cardId:'reinforced-hull'});
   p.receive({type:'upgrade',rollId:pstate.draft.rollId,cardId:'iron-bands'});core.tick();
-  assert.equal(display.phase,'next');assert.deepEqual(display.nextHull,{maxHp:120,armor:3});assert.equal(display.ship.hp,100);
+  assert.equal(display.phase,'next');assert.equal(display.nextHull,undefined);assert.equal(display.ship.hp,120);assert.equal(display.hullArmor,3);assert.equal(display.report.hullHp,100);assert.equal(display.elapsed,0);
   core.tick();assert.equal(display.phase,'playing');assert.equal(display.round,2);assert.equal(display.ship.hp,120);assert.equal(display.hullArmor,3);assert.equal(display.nextHull,undefined);
   core.tick();assert.equal(display.ship.hp,93);assert.equal(g.report().hullDamage,27);
 });

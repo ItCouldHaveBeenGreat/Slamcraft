@@ -9,7 +9,7 @@ const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
 const safeName=v=>typeof v==='string'?v.trim().slice(0,24):'';
 const sinkingMs=5000;
-export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random,debriefMs=8000,itineraries={chase:['chase','minefield','battle'],battle:['battle','chase','minefield'],minefield:['minefield','chase','battle']}}={}) {
+export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random,debriefMs=8000,celebrationMs=3000,victoryMs=5000,itineraries={chase:['chase','minefield','battle'],battle:['battle','chase','minefield'],minefield:['minefield','chase','battle']}}={}) {
   const factory=encounterFactory??((mode,config)=>createEncounter(config,courseFor(mode)));
   const rooms=new Map(), sessions=new Map();
   const validCrew=r=>r.players.length>0&&r.players.some(p=>p.role==='helm'&&p.link)&&
@@ -27,7 +27,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
     const itinerary=[...itineraries[encounter]];
-    const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],round:1,seats:null,drafts:null,rollSerial:0,reports:[]};
+    const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],round:1,seats:null,drafts:null,rollSerial:0,reports:[],encounterSerial:0,goUntil:0};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
   }
@@ -40,7 +40,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const key=secret(),id=secret(),color=colors.find(c=>!room.players.some(p=>p.color===c));
     const role=roles.find(r=>!room.players.some(p=>p.role===r));
     const member={key,id,name,color,role,ready:false,link:null,joined:clock(),lastSeen:clock()};
-    room.players.push(member);room.lastActive=clock();room.phase='lobby';room.deadline=0;
+    room.players.push(member);room.lastActive=clock();room.phase='lobby';room.deadline=0;room.game=null;room.seats=null;
     sessions.set(key,{room,member});return {key,id};
   }
   function weaponType(room,member){
@@ -52,11 +52,16 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const g=room.game, now=clock();
     const players=room.players.map(({id,name,color,role,ready,link})=>({id,name,color,role,ready,connected:!!link}));
     const state={type:'state',phase:room.phase,encounter:room.encounter,players,you:member.id,remaining:Math.max(0,room.deadline-now),
-      bots:roles.filter(role=>!players.some(p=>p.role===role)&&role!=='helm')};
+      encounterSerial:room.encounterSerial,bots:roles.filter(role=>!players.some(p=>p.role===role)&&role!=='helm')};
     if(room.phase==='sinking')state.sinking={duration:sinkingMs,elapsed:Math.max(0,sinkingMs-state.remaining)};
     if(member===room.display) state.invite=room.invite;
     if(progression){state.round=room.round;state.roundTotal=room.itinerary.length;}
-    if(room.phase==='next')state.nextEncounter=room.itinerary[room.round];
+    if(room.phase==='next')state.nextEncounter=room.encounter;
+    if(room.phase==='playing')state.goRemaining=Math.max(0,room.goUntil-now);
+    if(room.phase==='celebrating'||room.phase==='triumph'){
+      const duration=room.phase==='triumph'?victoryMs:celebrationMs;
+      state.celebration={duration,elapsed:Math.max(0,duration-state.remaining)};
+    }
     if(room.reports.length){
       state.report=room.reports.at(-1);
       state.voyage=voyageReport(room.reports);
@@ -76,6 +81,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         state.mines=g.mines.filter(visible);
         state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active,burn})=>({id,type,x,z,heading,speed,hp,maxHp,r,active,burnStacks:burn?.stacks??0}));
         state.explosions=g.explosions.filter(visible);
+        state.sounds=g.soundEvents.filter(e=>g.time-e.at<=.35&&visible(e));
         state.aims=[...room.aims].map(([id,a])=>{
           const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id),w=weaponProfile(a.weapon,g.config,id);
           return {id,color:actor?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,w).range,
@@ -195,15 +201,25 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     recordReport(r);r.aims.clear();cancelBots(r);r.input=neutral();
     if(r.game.phase==='failed'){r.phase='sinking';r.deadline=now+sinkingMs;return;}
     if(!progression){r.phase=r.game.phase;return;}
-    if(r.round>=r.itinerary.length){r.phase='victory';return;}
+    if(r.round>=r.itinerary.length){
+      r.reward=null;
+      r.phase=victoryMs>0?'triumph':'victory';r.deadline=victoryMs>0?now+victoryMs:0;return;
+    }
     if(debriefMs<=0){beginDraft(r);return;}
-    r.phase='debrief';r.deadline=now+debriefMs;
     r.reward={base:1,pickups:r.game.collected,total:1+r.game.collected};
+    if(celebrationMs>0){r.phase='celebrating';r.deadline=now+celebrationMs;}
+    else beginDebrief(r,now);
   }
-  function startEncounter(r){
+  function beginDebrief(r,now){
+    r.phase='debrief';r.deadline=now+debriefMs;
+  }
+  function prepareEncounter(r){
     if(progression&&!r.seats)r.seats=Object.fromEntries(roles.filter(role=>role!=='carpenter').map(role=>[role,makeSeat(role,!r.players.some(p=>p.role===role))]));
     r.game=factory(r.encounter,r.seats?runConfig(r.seats,r.players):defaults,r.round);
-    r.phase='playing';r.deadline=0;r.input=neutral();r.aims.clear();r.drafts=null;startBots(r);
+    r.encounterSerial++;r.input=neutral();r.aims.clear();r.drafts=null;r.reward=null;r.gunnerBots=[];
+  }
+  function startEncounter(r,now){
+    r.phase='playing';r.deadline=0;r.goUntil=countdownMs>0?now+1000:0;startBots(r);
   }
   function nextRoll(r,role,d){
     d.options=d.remaining?draw(r.seats[role],rng):[];d.rollId=++r.rollSerial;
@@ -237,8 +253,8 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       const lobby=room.phase==='lobby'||room.phase==='countdown';
       if(packet.type==='role'&&lobby) {
         if(!roles.includes(packet.role)||room.players.some(p=>p!==member&&p.role===packet.role))return error('Role unavailable.');
-        member.role=packet.role;member.ready=false;
-      } else if(packet.type==='ready'&&lobby&&typeof packet.ready==='boolean') member.ready=packet.ready;
+        member.role=packet.role;member.ready=false;if(room.phase==='countdown'){room.phase='lobby';room.game=null;room.seats=null;room.deadline=0;}
+      } else if(packet.type==='ready'&&lobby&&typeof packet.ready==='boolean'){member.ready=packet.ready;if(!member.ready&&room.phase==='countdown'){room.phase='lobby';room.game=null;room.seats=null;room.deadline=0;}}
       else if(packet.type==='upgrade'&&room.phase==='upgrading')resolveDraft(room,member.role,packet.cardId,packet.rollId);
       else if(room.phase==='playing') {
         if(['helm','helm-direction'].includes(packet.type)&&member.role==='helm'&&validNumber(packet.x)&&validNumber(packet.y)) {
@@ -265,18 +281,22 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         for(const p of [...r.players]) if(!p.link&&now-p.lastSeen>30000) {
           r.players.splice(r.players.indexOf(p),1);sessions.delete(p.key);
         }
-        if(!validCrew(r)){r.phase='lobby';r.deadline=0;}
-        else if(r.phase==='lobby'){r.phase='countdown';r.deadline=now+countdownMs;}
-        else if(now>=r.deadline)startEncounter(r);
+        if(!validCrew(r)){r.phase='lobby';r.deadline=0;r.game=null;r.seats=null;}
+        else if(r.phase==='lobby'){prepareEncounter(r);r.phase='countdown';r.deadline=now+countdownMs;}
+        else if(now>=r.deadline)startEncounter(r,now);
       } else if(r.phase==='sinking'){
         if(now>=r.deadline){r.phase='failed';r.deadline=0;}
+      } else if(r.phase==='celebrating'){
+        if(now>=r.deadline)beginDebrief(r,now);
+      } else if(r.phase==='triumph'){
+        if(now>=r.deadline){r.phase='victory';r.deadline=0;}
       } else if(r.phase==='debrief'){
         if(now>=r.deadline)beginDraft(r);
       } else if(r.phase==='upgrading'&&Object.values(r.drafts).every(d=>!d.remaining)){
-        r.phase='next';r.deadline=now+countdownMs;
+        r.encounter=r.itinerary[r.round];r.round++;prepareEncounter(r);r.phase='next';r.deadline=now+countdownMs;
       } else if(r.phase==='next'){
         if(!r.players.some(p=>p.role==='helm'&&p.link))r.deadline=now+countdownMs;
-        else if(now>=r.deadline){r.encounter=r.itinerary[r.round];r.round++;startEncounter(r);}
+        else if(now>=r.deadline)startEncounter(r,now);
       } else if(r.phase==='paused'&&r.players.some(p=>p.role==='helm'&&p.link)) {
         r.phase='playing';r.input=neutral();r.aims.clear();
       } else if(r.phase==='playing') {

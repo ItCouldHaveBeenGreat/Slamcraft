@@ -202,7 +202,7 @@ function makeBlast(event){
   ring.rotation.x=-Math.PI/2;ring.position.y=.12;group.add(ring);
   const flash=new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffab5c,transparent:true,depthWrite:false}));
   flash.position.y=.6;group.add(flash);
-  if(event.kind==='ship'||event.kind==='explosive'){
+  if(event.kind==='ship'||event.kind==='explosive'||event.kind==='boss'){
     flash.material.color.set(0xfff3aa);
     const splash=[],fire=[];
     // Compact low-poly jets and droplets climb then fall outward into the water.
@@ -215,6 +215,9 @@ function makeBlast(event){
       group.add(flame);fire.push(flame);
     }
     group.userData.splash=splash;group.userData.fire=fire;
+    if(event.kind==='boss'){
+      const wreck=makeBoss({r:event.bodyRadius??2.25});group.add(wreck);group.userData.wreck=wreck;
+    }
   }
   return group;
 }
@@ -234,6 +237,12 @@ export function createView(container){
   for(let i=0;i<6;i++){
     const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(.3,0),new THREE.MeshBasicMaterial({color:i%2?0x777d7c:0x444d51,transparent:true,depthWrite:false}));
     wreckSmoke.add(puff);
+  }
+  const fireworks=new THREE.Group();scene.add(fireworks);fireworks.visible=false;
+  const fireworkColors=[0xffdd68,0xff779b,0xc6a1ff,0xa6f3be];
+  for(let i=0;i<40;i++){
+    const spark=new THREE.Mesh(new THREE.IcosahedronGeometry(.14,0),new THREE.MeshBasicMaterial({color:fireworkColors[Math.floor(i/10)],transparent:true,depthWrite:false}));
+    fireworks.add(spark);
   }
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.95,32),new THREE.MeshBasicMaterial({color:0x265d6b,transparent:true,opacity:.25,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;scene.add(shadow);
   const ownershipRing=new THREE.Mesh(new THREE.RingGeometry(1.4,1.49,64),
@@ -260,7 +269,7 @@ export function createView(container){
   new ResizeObserver(resize).observe(container);resize();
   function update(s){if(!s.ship)return;
     const now=performance.now();
-    if(state&&s.round!==state.round){
+    if(state&&(s.round!==state.round||s.encounterSerial!==state.encounterSerial)){
       for(const m of [pickups,reefs,shots,aims,mines,blasts,enemyShips])synchronize(m,[],()=>{},()=>{});
       for(const child of [...boundary.children]){boundary.remove(child);child.geometry?.dispose();child.material?.dispose();}
       current=null;mapBuilt=false;shotMotion.update([],0,now,false);enemyMotion.update([],0,now,false);
@@ -289,7 +298,7 @@ export function createView(container){
     if(!state)return;
     const s=state.ship;
     if(!current)current={...s};
-    const alpha=state.phase==='sinking'?1:.22;
+    const alpha=state.phase==='playing'?.22:1;
     current.x+=(s.x-current.x)*alpha;current.z+=(s.z-current.z)*alpha;
     current.heading+=(((s.heading-current.heading+540)%360)-180)*alpha;
     const sink=state.phase==='sinking'&&state.sinking?sinkingPose(state.sinking.elapsed+Math.max(0,t-snapshotAt),state.sinking.duration):null;
@@ -308,7 +317,20 @@ export function createView(container){
     }
     shadow.position.set(current.x,.025,current.z);
     ownershipRing.position.set(current.x,.10,current.z);
-    wake.visible=s.hp>0&&s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
+    wake.visible=state.phase==='playing'&&s.hp>0&&s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
+    fireworks.visible=state.phase==='triumph'&&!!state.celebration;
+    if(fireworks.visible){
+      const elapsed=(state.celebration.elapsed+Math.max(0,t-snapshotAt))/1000;
+      fireworks.position.set(current.x,0,current.z);
+      for(const [i,spark] of fireworks.children.entries()){
+        const group=Math.floor(i/10),age=(elapsed-group*.75)/1.7,angle=(i%10)*Math.PI/5;
+        spark.visible=age>=0&&age<1;
+        if(!spark.visible)continue;
+        const a=group*Math.PI/2+.4,spread=age*2.5;
+        spark.position.set(Math.cos(a)*5+Math.cos(angle)*spread,3.1+Math.sin(angle)*spread*.8-age*age*.9,Math.sin(a)*5+Math.sin(angle)*spread*.35);
+        spark.material.opacity=1-age;spark.scale.setScalar(1-age*.6);
+      }
+    }
     camera.position.set(current.x,30,current.z+24);camera.lookAt(current.x,0,current.z);camera.updateMatrixWorld();
     cloudUniforms.center.value.set(current.x,current.z);cloudUniforms.radius.value=s.sight;cloudUniforms.time.value=t/1000;
     goal.visible=!!state.goal&&Math.hypot(s.x-state.goal.x,s.z-state.goal.z)<=s.sight+(state.goal?.r??3);
@@ -343,25 +365,31 @@ export function createView(container){
     });
     synchronize(blasts,state.explosions||[],makeBlast,(o,p)=>{
       if(o.userData.started===undefined)o.userData.started=t-Math.max(0,state.elapsed-p.startedAt)*1000;
-      const progress=p.id==='crew'&&sink?sink.burst:Math.max(0,Math.min(1,Math.max((t-o.userData.started)/1000,state.elapsed-p.startedAt)/p.duration));
+      const age=Math.max((t-o.userData.started)/1000,state.elapsed-p.startedAt);
+      const boss=p.kind==='boss',progress=p.id==='crew'&&sink?sink.burst:Math.max(0,Math.min(1,age/(boss?1.4:p.duration)));
       const [ring,flash]=o.children;
-      o.position.set(p.x,0,p.z);o.visible=progress<1;
+      o.position.set(p.x,0,p.z);o.visible=boss?age<p.duration:progress<1;
+      if(boss){
+        const pose=sinkingPose(age*1000,p.duration*1000),wreck=o.userData.wreck;
+        wreck.visible=pose.visible;wreck.position.y=-pose.depth*(p.bodyRadius??2.25)/.9;
+        wreck.rotation.set(0,-(p.heading??0)*Math.PI/180,pose.tilt,'YXZ');
+      }
       const shipBurst=!!o.userData.splash;
-      const ringRadius=shipBurst?Math.min(2.8,p.radius*.72):p.radius;
+      const size=boss?1.9:1,ringRadius=boss?Math.min(5,p.radius):shipBurst?Math.min(2.8,p.radius*.72):p.radius;
       ring.scale.setScalar(Math.max(.12,ringRadius*progress));ring.material.opacity=(1-progress)*.9;
-      flash.scale.setScalar(.32+Math.min(progress,.4)*1.5);flash.material.opacity=Math.max(0,1-progress*2.6);
+      flash.scale.setScalar(size*(.32+Math.min(progress,.4)*1.5));flash.material.opacity=Math.max(0,1-progress*2.6);
       if(shipBurst){
         const rise=4*progress*(1-progress);
         for(const [i,droplet] of o.userData.splash.entries()){
-          const a=i*Math.PI*2/8,spread=(.15+progress*1.35)*(i%2===0?1:.58);
-          droplet.position.set(Math.cos(a)*spread,.15+rise*(i%2===0?1.7:2.8),Math.sin(a)*spread);
+          const a=i*Math.PI*2/8,spread=size*(.15+progress*1.35)*(i%2===0?1:.58);
+          droplet.position.set(Math.cos(a)*spread,.15+size*rise*(i%2===0?1.7:2.8),Math.sin(a)*spread);
           droplet.scale.set(.65*(1-progress)+.15,1.1+rise*1.8,.65*(1-progress)+.15);
           droplet.material.opacity=(1-progress)*.88;
         }
         for(const [i,flame] of o.userData.fire.entries()){
-          const a=i*Math.PI*2/5,spread=.15+progress*.75;
+          const a=i*Math.PI*2/5,spread=size*(.15+progress*.75);
           flame.position.set(Math.cos(a)*spread,.45+rise*.8,Math.sin(a)*spread);
-          flame.scale.setScalar(.6+Math.min(progress,.45)*1.8);
+          flame.scale.setScalar(size*(.6+Math.min(progress,.45)*1.8));
           flame.material.opacity=Math.max(0,1-progress*2);
         }
       }

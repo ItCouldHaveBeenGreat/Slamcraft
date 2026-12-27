@@ -1,0 +1,87 @@
+// Snapshot-to-cue adapter, separate from browser audio for deterministic tests.
+// Baseline a newly connected display; consume only live, confirmed events.
+export function createCueTracker(){
+  let previous=null,serial=null,lastId=0,count=null;
+  function reset(){previous=null;serial=null;lastId=0;count=null;}
+  function update(s){
+    const cues=[],fresh=previous!==null,changed=serial!==s.encounterSerial;
+    if(changed){serial=s.encounterSerial;lastId=0;count=null;}
+    const events=s.sounds??[];
+    for(const e of events){
+      if(e.id>lastId&&fresh&&!changed&&s.elapsed-e.at<=.35)cues.push(e.kind);
+      lastId=Math.max(lastId,e.id);
+    }
+    const intro=s.phase==='countdown'||s.phase==='next',n=Math.ceil(s.remaining/1000);
+    const waiting=s.phase==='next'&&!s.players?.some(p=>p.role==='helm'&&p.connected);
+    if(intro&&!waiting&&n>0&&n!==count){cues.push('tick');count=n;}
+    if(!intro)count=null;
+    if(fresh&&s.phase!==previous){
+      if(s.phase==='playing'&&s.goRemaining>0&&(previous==='countdown'||previous==='next'))cues.push('go');
+      if(s.phase==='celebrating'||s.phase==='triumph'||s.phase==='won')cues.push(s.phase==='triumph'?'victory':'success');
+    }
+    previous=s.phase;return cues;
+  }
+  return {update,reset};
+}
+
+// Compact non-musical Web Audio effects: filtered noise, pitched transients,
+// and single bell-like cues. No downloads or music.
+export function createSoundPlayer({onChange=()=>{}}={}){
+  let ctx,master,noiseBuffer,enabled=true;const active=new Set(),last=new Map();
+  try{enabled=localStorage.getItem('sailing:sound')!=='off';}catch{}
+  function notify(){onChange({enabled,unlocked:ctx?.state==='running'});}
+  async function unlock(){
+    if(!enabled)return;
+    try{
+      if(!ctx){
+        const Audio=globalThis.AudioContext??globalThis.webkitAudioContext;if(!Audio)return;
+        ctx=new Audio();master=ctx.createGain();master.gain.value=.48;master.connect(ctx.destination);
+        noiseBuffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.95),ctx.sampleRate);
+        const data=noiseBuffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+      }
+      await ctx.resume();notify();
+    }catch{notify();}
+  }
+  function toggle(){
+    enabled=!enabled;try{localStorage.setItem('sailing:sound',enabled?'on':'off');}catch{}
+    if(master)master.gain.setValueAtTime(enabled?.48:0,ctx.currentTime);
+    if(enabled)void unlock();notify();
+  }
+  function voice(source,gain,at,duration){
+    active.add(source);source.onended=()=>{active.delete(source);source.disconnect();gain.disconnect();};
+    source.start(at);source.stop(at+duration);
+  }
+  function tone(at,hz,end,duration,volume,type='sine'){
+    if(active.size>=24)return;
+    const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(hz,at);
+    o.frequency.exponentialRampToValueAtTime(end,at+duration);g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(volume,at+.012);g.gain.exponentialRampToValueAtTime(.001,at+duration);
+    o.connect(g);g.connect(master);voice(o,g,at,duration);
+  }
+  function noise(at,frequency,duration,volume,type='lowpass'){
+    if(active.size>=24)return;
+    const o=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();o.buffer=noiseBuffer;f.type=type;f.frequency.value=frequency;
+    g.gain.setValueAtTime(volume,at);g.gain.exponentialRampToValueAtTime(.001,at+duration);
+    o.connect(f);f.connect(g);g.connect(master);voice(o,g,at,duration);
+  }
+  function play(kind){
+    if(!enabled||ctx?.state!=='running')return;
+    const t=ctx.currentTime,interval=kind==='rapid'?.09:kind==='explosion'||kind==='splash'?.1:.075;
+    if(t-(last.get(kind)??-Infinity)<interval)return;last.set(kind,t);
+    switch(kind){
+      case 'cannon':noise(t,850,.24,.45);tone(t,120,38,.27,.35,'triangle');break;
+      case 'rapid':noise(t,2400,.08,.20);tone(t,200,100,.07,.12,'triangle');break;
+      case 'torpedo':noise(t,1800,.32,.20,'bandpass');tone(t,260,65,.3,.16);break;
+      case 'impact':noise(t,500,.19,.32);tone(t,145,75,.14,.22,'triangle');break;
+      case 'splash':noise(t,1300,.28,.22);tone(t,95,50,.18,.16);break;
+      case 'explosion':case 'sinking':case 'boss':{
+        const heavy=kind!=='explosion';noise(t,heavy?800:1200,heavy?.8:.38,heavy?.52:.36);
+        tone(t,heavy?100:135,35,heavy?.7:.33,.33,'triangle');break;
+      }
+      case 'treasure':tone(t,1150,950,.20,.18);break;
+      case 'tick':tone(t,650,650,.12,.19,'triangle');break;
+      case 'go':tone(t,520,900,.35,.22,'triangle');break;
+      case 'success':case 'victory':tone(t,660,990,.55,.23,'triangle');noise(t+.08,2700,.45,.13,'highpass');break;
+    }
+  }
+  notify();return {unlock,toggle,play};
+}

@@ -16,7 +16,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const get=path=>fetch(origin+path);
   assert.match(await (await get('/')).text(),/games\/sailing\//);
   assert.match(await (await get('/games/sailing/')).text(),/data-hosted="true"/);
-  for(const module of ['view','model','room-core','local-session','presentation','helm-input','upgrades'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
+  for(const module of ['view','model','room-core','local-session','presentation','helm-input','upgrades','audio'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
   assert.equal((await fetch(origin+'/api/sailing/dev-gunner',{method:'POST'})).status,404);
   assert.equal((await get('/games/sailing/vendor/three.module.js')).status,200);
   assert.equal((await get('/games/sailing/secret.mjs')).status,404);
@@ -30,7 +30,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const battlePlaying=wait(bd,m=>m.phase==='playing');
   bh.send(JSON.stringify({type:'ready',ready:true}));
   const send=(ws,type,data)=>ws.send(JSON.stringify({type,...data}));
-  const countdown=wait(d,m=>m.phase==='countdown');send(h,'ready',{ready:true});send(g,'ready',{ready:true});await countdown;
+  const countdown=wait(d,m=>m.phase==='countdown');send(h,'ready',{ready:true});send(g,'ready',{ready:true});const preview=await countdown;assert.ok(preview.ship&&preview.bounds);assert.equal(preview.elapsed,0);
   const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);assert.equal(playing.encounter,'chase');assert.equal(playing.pursuit.count,2);assert.ok(playing.pursuit.remaining>29.8&&playing.pursuit.remaining<=30);
   const bossStart=await battlePlaying;assert.equal(bossStart.encounter,'battle');assert.equal(bossStart.objective,'defeat-boss');
   assert.equal(bossStart.goal,null);assert.equal(bossStart.pursuit,null);assert.deepEqual(bossStart.enemies.map(e=>[e.type,e.hp]),[['boss',1200]]);
@@ -42,7 +42,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   send(h,'helm',{x:0,y:1});send(g,'aim',{angle:90,power:1});const active=await aiming;
   assert.equal(active.aims[0].angle,90);
   const fired=wait(d,m=>m.shots?.length===1&&m.aims.length===0);
-  const reloading=wait(g,m=>m.weapon?.remaining>0);send(g,'fire',{angle:90,power:1});await fired;assert.ok((await reloading).weapon.remaining>3.3);
+  const reloading=wait(g,m=>m.weapon?.remaining>0);send(g,'fire',{angle:90,power:1});const firedState=await fired;assert.ok(firedState.sounds.some(e=>e.kind==='cannon'));assert.ok((await reloading).weapon.remaining>3.3);
   const pause=wait(d,m=>m.phase==='paused');h.close();const frozen=await pause;
   const still=await wait(d,m=>m.phase==='paused');assert.equal(still.elapsed,frozen.elapsed);assert.deepEqual(still.pursuit,frozen.pursuit);
   const hd=await connect(helm);const resumed=await wait(d,m=>m.phase==='playing');assert.ok(resumed.elapsed>=frozen.elapsed&&resumed.elapsed-frozen.elapsed<=2/30+1e-8);assert.equal(resumed.players[0].color,frozen.players[0].color);

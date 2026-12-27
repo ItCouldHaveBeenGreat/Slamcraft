@@ -1,4 +1,5 @@
 import { createLocalSession, scenarios } from './local-session.mjs';
+import { createCueTracker, createSoundPlayer } from './audio.mjs';
 import { createHelmLever, directionStickPoint } from './helm-input.mjs';
 const $=id=>document.getElementById(id);
 const hosted=document.body.dataset.hosted==='true';
@@ -16,6 +17,15 @@ const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunn
 const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
 const show=(id,on)=>{$(id).hidden=!on;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const cues=createCueTracker();
+const sound=createSoundPlayer({onChange:({enabled,unlocked})=>{
+  const b=$('sound-toggle');b.textContent=enabled?(unlocked?'Sound on':'Enable sound'):'Sound off';b.setAttribute('aria-pressed',String(enabled&&unlocked));
+}});
+$('sound-toggle').onclick=()=>{
+  if($('sound-toggle').textContent==='Enable sound')void sound.unlock();else sound.toggle();
+};
+document.addEventListener('pointerdown',e=>{if(!invite&&e.target!==$('sound-toggle'))void sound.unlock();},{passive:true});
+document.addEventListener('keydown',()=>{if(!invite)void sound.unlock();});
 function error(message){$('error').textContent=message;show('error',true);clearTimeout(errorTimer);errorTimer=setTimeout(()=>show('error',false),6000);}
 function send(type,data={}){if(localSession)localSession.send({type,...data});else if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type,...data}));}
 async function api(action,data){const reply=await fetch('/api/sailing/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await reply.json();if(!reply.ok)throw Error(result.error||'Unable to connect');return result;}
@@ -57,7 +67,7 @@ function connect(){
     if(m.type==='error')error(m.message);
     if(m.type==='state'){state=m;render();}
   };
-  socket.onclose=e=>{if(socket!==ws||stopped)return;release(false);$('connection').textContent='Disconnected';if(e.code===1008){show('reset',true);error('Room expired or session unavailable. Return to the menu to reconnect.');return;}retry=setTimeout(connect,700);};
+  socket.onclose=e=>{if(socket!==ws||stopped)return;cues.reset();release(false);$('connection').textContent='Disconnected';if(e.code===1008){show('reset',true);error('Room expired or session unavailable. Return to the menu to reconnect.');return;}retry=setTimeout(connect,700);};
   socket.onerror=()=>{$('connection').textContent='Connection interrupted';};
 }
 function roster(s){
@@ -104,20 +114,29 @@ function renderLog(s){
   }
 }
 function render(){
-  const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=['lobby','countdown'].includes(s.phase),finished=['won','failed','victory'].includes(s.phase);
-  const sinking=s.phase==='sinking',drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||intro||logging;
-  show('start',false);show('lobby',lobby&&!intro);show('display',shared&&!lobby&&!intermission);show('controller',!display&&!lobby&&!finished&&!intermission&&!sinking);show('sinking-phone',sinking&&!display);show('sinking-banner',sinking&&shared);show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro);show('log-panel',logging);document.body.classList.toggle('local-playing',local&&!lobby&&!intermission);
-  if((intermission||sinking)&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
-  if(intro){
-    const next=s.phase==='next',mode=next?s.nextEncounter:s.encounter;
-    $('intro-round').textContent='Round '+((s.round??1)+(next?1:0))+(s.roundTotal?' of '+s.roundTotal:'');
-    $('intro-title').textContent=encounterName(mode);
-    $('intro-objective').textContent=mode==='battle'?'Defeat the boss, then sail to its wreck.':mode==='minefield'?'Shoot through the mine strings or sail around them. Reach the destination alive.':'Navigate the hazards and reach the destination alive.';
-    $('intro-countdown').textContent=Math.ceil(s.remaining/1000);
-    const waiting=next&&!s.players.some(p=>p.role==='helm'&&p.connected);
-    $('intro-caption').textContent=waiting?'Waiting for the helmsperson':'Prepare to set sail';
-    show('intro-cancel',!next&&!!me);return;
+  const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=s.phase==='lobby',finished=['won','failed','victory'].includes(s.phase);
+  const sinking=s.phase==='sinking',success=['celebrating','triumph'].includes(s.phase),drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||logging;
+  const hasWorld=shared&&!lobby&&!intermission&&!!s.ship,go=s.phase==='playing'&&s.goRemaining>0;
+  show('sound-toggle',shared);if(shared)for(const cue of cues.update(s))sound.play(cue);
+  show('start',false);show('lobby',lobby);show('display',hasWorld);show('controller',!display&&!lobby&&!finished&&!intermission&&!sinking&&!success&&!intro);
+  show('sinking-phone',sinking&&!display);show('sinking-banner',sinking&&shared);show('success-phone',success&&!display);
+  show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro&&!display);show('log-panel',logging);
+  document.body.classList.toggle('local-playing',local&&hasWorld);
+  show('world-intro',hasWorld&&(intro||go));show('world-success',hasWorld&&success);
+  if((intermission||intro||sinking||success)&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
+  if(intro||go){
+    const next=s.phase==='next',mode=s.encounter;
+    const round='Round '+(s.round??1)+(s.roundTotal?' of '+s.roundTotal:'');
+    const objective=mode==='battle'?'Defeat the boss, then sail to its wreck.':mode==='minefield'?'Shoot through the mine strings or sail around them. Reach the destination alive.':'Navigate the hazards and reach the destination alive.';
+    const waiting=next&&!s.players.some(p=>p.role==='helm'&&p.connected),number=go?'GO!':waiting?'Waiting…':Math.max(1,Math.ceil(s.remaining/1000));
+    for(const [id,value] of [['intro-round',round],['intro-title',encounterName(mode)],['intro-objective',objective],['intro-countdown',number],['world-round',round],['world-title',encounterName(mode)],['world-objective',objective],['world-countdown',number]]){
+      if($(id).textContent!==String(value)){$(id).textContent=value;if(id==='world-countdown'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)$(id).animate?.([{opacity:.45,transform:'scale(1.14)'},{opacity:1,transform:'scale(1)'}],{duration:220});}
+    }
+    $('world-intro').classList.toggle('go',go);$('intro-caption').textContent=waiting?'Waiting for the helmsperson':'Prepare to set sail';
+    show('intro-cancel',intro&&!next&&!!me);
+    if(intro&&!shared)return;
   }
+  if(success){const title=s.phase==='triumph'?'Voyage complete!':encounterName(s.encounter)+' complete!';$('world-success').textContent=title;$('success-phone-title').textContent=title;}
   if(logging){renderLog(s);return;}
   if(drafting){
     if(activePointer!==null||helmLever.command()||torpedoLever.command())release(false);
@@ -151,10 +170,10 @@ function render(){
   }
   if(!s.ship)return;
   if(shared){
-    show('pursuit-warning',!!s.pursuit&&!finished&&!sinking);$('display').classList.toggle('pursuit-active',!!s.pursuit&&!finished&&!sinking);
+    show('pursuit-warning',!!s.pursuit&&!finished&&!sinking&&!intro&&!success);$('display').classList.toggle('pursuit-active',!!s.pursuit&&!finished&&!sinking&&!intro&&!success);
     if(s.pursuit)$('pursuit-countdown').textContent=Math.ceil(Math.max(0,s.pursuit.remaining-1e-8));
-    $('display').classList.toggle('sinking-active',sinking);
-    show('crew-cards',!local&&!sinking);if(!local&&!sinking)cards(s.players);
+    $('display').classList.toggle('sinking-active',sinking||intro||success);
+    show('crew-cards',!local&&!sinking&&!intro&&!success);if(!local&&!sinking&&!intro&&!success)cards(s.players);
     health($('hp'),s.ship);$('health-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp;
     if(!local||s.round)$('encounter-title').textContent=encounterName(s.encounter)+(s.round?' · Round '+s.round:'');
     show('hull-armor',s.hullArmor>0);$('hull-armor').textContent='Armor: '+s.hullArmor;
@@ -204,7 +223,7 @@ function render(){
     }
     $('ship-outline').setAttribute('transform','translate(150 150) rotate('+s.ship.heading+')');
     health($('carpenter-hp'),s.ship);$('carpenter-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp+' HP';
-    $('controller-status').textContent=s.phase==='paused'?'Paused — waiting for helmsperson.':'';
+    $('controller-status').textContent=s.phase==='paused'?'Paused — waiting for helmsperson.':go?'GO!':'';
   }
   if(finished||s.phase==='paused'){
     $('result-title').textContent=s.phase==='won'?'Destination reached':s.phase==='failed'?'Ship lost':'Paused';
