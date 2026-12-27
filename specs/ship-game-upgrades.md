@@ -70,7 +70,7 @@ For initial repeatable percentage cards, multiply the existing stat by the state
 ## Difficulty and playtesting
 
 - Keep an unupgraded baseline separate from progression balance. Current automated Chase runs engage at least three waves on the fast route, but bot-controlled gunners can clear waves without hull damage. Measure waves engaged, ships destroyed, sustained damage, player hull remaining, clear time, optional pickup count and weapon/role choices for a fixed test route and seeded draft. Also test human gunners; automated leads do not approximate human accuracy.
-- Escalate to three pursuers on the third wave (49s after the 30% shortening of Chase/Minefield). Prefer a single isolated change before editing obstacle layout, damage and hull HP together. pickups in riskier parts of the corridor will naturally add difficulty and reward tradeoffs. Keep difficulty settings configurable.
+- Escalate to three pursuers on the third wave (44s after the 30% shortening of Chase/Minefield). Prefer a single isolated change before editing obstacle layout, damage and hull HP together. pickups in riskier parts of the corridor will naturally add difficulty and reward tradeoffs. Keep difficulty settings configurable.
 - Do not enforce a specific percentage of hull damage in a deterministic ideal route; measure pressure and survival. Upgrades can make later rounds easier, so test unupgraded and upgraded runs separately. Encounter-to-encounter difficulty scaling remains open.
 
 ## Open decisions for later
