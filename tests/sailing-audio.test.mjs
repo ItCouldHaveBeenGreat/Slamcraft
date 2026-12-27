@@ -93,3 +93,29 @@ test('a failed music asset does not prevent another track from playing',async()=
   assert.deepEqual(loads,['battle-music.mp3','encounter-music.mp3']);
   assert.deepEqual(starts,['encounter-music.mp3']);
 });
+
+test('lobby disco is display/solo only, stops for countdown, and resumes if readiness is canceled',async()=>{
+  const {soundtrackForState,createEncounterMusic}=await import('../games/sailing/audio.mjs');
+  const disco='disco-music.mp3',metal='battle-music.mp3',folk='encounter-music.mp3';
+  for(const encounter of ['chase','minefield','battle']){
+    assert.equal(soundtrackForState(true,'lobby',encounter),disco);
+    assert.equal(soundtrackForState(false,'lobby',encounter),null);
+    assert.equal(soundtrackForState(false,'playing',encounter),null);
+    assert.equal(soundtrackForState(true,'playing',encounter),encounter==='battle'?metal:folk);
+  }
+  for(const phase of ['countdown','next','paused','sinking','celebrating','triumph','debrief','upgrading','won','failed','victory'])
+    assert.equal(soundtrackForState(true,phase,'battle'),null);
+  const starts=[],stops=[],loads=[];
+  let resolveDisco;
+  const player=createEncounterMusic(async(_ctx,key)=>{loads.push(key);return key===disco?new Promise(r=>resolveDisco=r):key;});
+  const ctx={state:'running',createBufferSource(){return {connect(){},disconnect(){},start(){starts.push(this.buffer);},stop(){stops.push(this.buffer);}};}};
+  const flush=()=>new Promise(r=>setImmediate(r)),output={};
+  const update=phase=>{const track=soundtrackForState(true,phase,'battle');player.set(!!track,ctx,output,track??undefined);};
+  update('lobby');await flush();
+  update('countdown');resolveDisco(disco);await flush();assert.deepEqual(starts,[]);
+  update('lobby');assert.deepEqual(starts,[disco]);
+  update('countdown');assert.deepEqual(stops,[disco]);
+  update('playing');await flush();assert.deepEqual(starts,[disco,metal]);
+  update('paused');assert.deepEqual(stops,[disco,metal]);
+  assert.deepEqual(loads,[disco,metal]);
+});

@@ -24,9 +24,16 @@ export function createCueTracker(){
   return {update,reset};
 }
 
-// Only Battle changes the soundtrack; the disco asset is reserved for future use.
+// Battle has its own soundtrack; the lobby uses disco regardless of encounter.
 export function encounterMusicTrack(encounter){
   return encounter==='battle'?'battle-music.mp3':'encounter-music.mp3';
+}
+
+export function soundtrackForState(shared,phase,encounter){
+  if(!shared)return null;
+  if(phase==='lobby')return 'disco-music.mp3';
+  if(phase==='playing')return encounterMusicTrack(encounter);
+  return null;
 }
 
 // Cache each selected track, keep at most one playing source, and never start
@@ -58,7 +65,7 @@ export function createEncounterMusic(load=async(ctx,track)=>{
 // Compact non-musical Web Audio effects: filtered noise, pitched transients,
 // and single bell-like cues. Music uses a single decoded, pre-rendered loop.
 export function createSoundPlayer({onChange=()=>{}}={}){
-  let ctx,master,musicGain,noiseBuffer,enabled=true,musicWanted=false,musicTrack=encounterMusicTrack();const music=createEncounterMusic();const active=new Set(),last=new Map();
+  let ctx,master,musicGain,noiseBuffer,enabled=true,musicTrack=null;const music=createEncounterMusic();const active=new Set(),last=new Map();
   try{enabled=localStorage.getItem('sailing:sound')!=='off';}catch{}
   function notify(){onChange({enabled,unlocked:ctx?.state==='running'});}
   async function unlock(){
@@ -78,8 +85,8 @@ export function createSoundPlayer({onChange=()=>{}}={}){
     if(master)master.gain.setValueAtTime(enabled?.48:0,ctx.currentTime);
     syncMusic();if(enabled)void unlock();notify();
   }
-  function syncMusic(){music.set(enabled&&musicWanted,ctx,musicGain,musicTrack);}
-  function setMusic(on,encounter){musicWanted=!!on;if(encounter!==undefined)musicTrack=encounterMusicTrack(encounter);syncMusic();}
+  function syncMusic(){music.set(enabled&&!!musicTrack,ctx,musicGain,musicTrack??undefined);}
+  function setMusic(track){musicTrack=track;syncMusic();}
   function voice(source,gain,at,duration){
     active.add(source);source.onended=()=>{active.delete(source);source.disconnect();gain.disconnect();};
     source.start(at);source.stop(at+duration);
