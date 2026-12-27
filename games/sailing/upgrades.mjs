@@ -3,6 +3,10 @@ import {defaults} from './model.mjs';
 const card=(id,name,description,effect,eligible=()=>true)=>({id,name,description,effect,eligible});
 const mul=(key,factor)=>s=>{s.mods[key]=(s.mods[key]??1)*factor;};
 const branch=(id,name,description)=>card(id,name,description,s=>{s.weapon=id;},(s,bot)=>s.weapon==='mortar'&&(!bot||id==='heavy-mortar'));
+const durabilityCards=[
+  card('reinforced-hull','Reinforced hull','+20 maximum HP for the shared ship',s=>{s.durability.maxHp+=20;}),
+  card('iron-bands','Iron bands','+1 flat armor for the shared ship',s=>{s.durability.armor+=1;}),
+];
 export const helmCards=[
   card('full-sails','Full sails','+20% max speed · −10% acceleration',s=>{mul('maxSpeed',1.2)(s);mul('acceleration',.9)(s);}),
   card('trim','Trim the sails','+15% acceleration',mul('acceleration',1.15)),
@@ -10,6 +14,7 @@ export const helmCards=[
   card('brake','Sea brake','+20% braking',s=>{mul('neutralBrake',1.2)(s);mul('activeBrake',1.2)(s);}),
   card('crows-nest',"Crow’s nest",'+15% sight radius',mul('sight',1.15)),
   card('treasure','Treasure spotter','Reveal all remaining treasure directions',s=>{s.treasure=true;},s=>!s.treasure),
+  ...durabilityCards,
 ];
 export const gunnerCards=[
   branch('torpedo','Guided torpedo','Switch permanently to a guided splash weapon'),
@@ -21,8 +26,9 @@ export const gunnerCards=[
   card('reload','Quick reload','−10% reload time',mul('reload',.9)),
   card('powder','Improved powder','+10% projectile speed',s=>{for(const key of ['minShotSpeed','maxShotSpeed','maxSpeed'])mul(key,1.1)(s);}),
   card('blast','Wider blast','+20% splash radius',mul('blastRadius',1.2),s=>s.weapon!=='rapid'),
+  ...durabilityCards,
 ];
-export function makeSeat(role,bot=false){return {role,bot,weapon:'mortar',mods:{},history:[],burn:false,treasure:false,salvo:false};}
+export function makeSeat(role,bot=false){return {role,bot,weapon:'mortar',mods:{},durability:{maxHp:0,armor:0},history:[],burn:false,treasure:false,salvo:false};}
 export function draw(seat,rng=Math.random){
   const deck=(seat.role==='helm'?helmCards:gunnerCards).filter(c=>c.eligible(seat,seat.bot));
   const options=[];
@@ -36,8 +42,13 @@ export function apply(seat,id){
   const c=(seat.role==='helm'?helmCards:gunnerCards).find(c=>c.id===id&&c.eligible(seat,seat.bot));
   if(!c)return false;c.effect(seat);seat.history.push(c.name);return true;
 }
+export function sharedHull(seats){
+  const hull={maxHp:defaults.maxHp,armor:defaults.armor};
+  for(const seat of Object.values(seats)){hull.maxHp+=seat.durability.maxHp;hull.armor+=seat.durability.armor;}
+  return hull;
+}
 export function runConfig(seats,players){
-  const helm=seats.helm,config={...defaults,sight:14,treasureSpotter:helm.treasure,weaponModifiers:{}};
+  const helm=seats.helm,config={...defaults,...sharedHull(seats),sight:14,treasureSpotter:helm.treasure,weaponModifiers:{}};
   for(const [key,factor] of Object.entries(helm.mods))config[key]*=factor;
   for(const [role,seat] of Object.entries(seats))if(role.startsWith('gunner-')){
     const id=players.find(p=>p.role===role)?.id??'bot:'+role;

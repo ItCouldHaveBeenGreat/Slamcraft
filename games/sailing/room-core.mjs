@@ -1,6 +1,6 @@
 import { createEncounter, defaults, courseFor, direction, shotParameters, mortarSalvo, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
 
-import {makeSeat,draw,apply,runConfig} from './upgrades.mjs';
+import {makeSeat,draw,apply,runConfig,sharedHull} from './upgrades.mjs';
 
 export const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
 export const colors=['#ff5829','#ffe15a','#ff668e','#c39bff','#b8f35a'];
@@ -61,9 +61,9 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     }
     if(room.seats){state.round=room.round;state.upgrades=Object.values(room.seats).map(({role,history,bot})=>({role,history,bot,remaining:room.drafts?.[role]?.remaining??0}));}
     if(room.phase==='debrief')state.reward=room.reward;
-    if(room.drafts){state.reward=room.reward;if(member!==room.display)state.draft=room.drafts[member.role];}
+    if(room.drafts){state.reward=room.reward;state.nextHull=sharedHull(room.seats);if(member!==room.display)state.draft=room.drafts[member.role];}
     if(g) {
-      state.ship={...g.ship};state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.length;
+      state.ship={...g.ship};state.hullArmor=g.config.armor;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.length;
       if(g.config.treasureSpotter)state.treasures=g.pickups.map(({id,x,z})=>({id,x,z}));
       if(member.role?.startsWith("gunner-"))state.weapon=g.weaponStatus(member.id,weaponType(room,member));
       if(member===room.display) {
