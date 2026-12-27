@@ -31,7 +31,7 @@ test('authority previews combined shared durability across human and bot choices
   const connect=(member,send)=>core.connect(member.key,{send:v=>send(structuredClone(v)),close(){}});
   connect(room,s=>display=s);const h=connect(helm,s=>hstate=s),p=connect(gun,s=>pstate=s);
   h.receive({type:'ready',ready:true});p.receive({type:'ready',ready:true});core.tick(0);core.tick(0);core.tick();
-  assert.equal(display.phase,'upgrading');assert.deepEqual(display.nextHull,{maxHp:100,armor:2,regeneration:0});
+  assert.equal(display.phase,'upgrading');assert.deepEqual(display.nextHull,{maxHp:100,armor:2,regeneration:1});
   assert.equal(display.ship.maxHp,100);assert.equal(display.hullArmor,0);assert.equal(display.report.maxHp,100);
   h.receive({type:'upgrade',rollId:hstate.draft.rollId,cardId:'reinforced-hull'});
   p.receive({type:'upgrade',rollId:pstate.draft.rollId,cardId:'iron-bands'});core.tick();

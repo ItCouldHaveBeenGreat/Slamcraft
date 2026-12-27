@@ -18,7 +18,7 @@ test('local solo starts with one fixed helm, a ready lobby, and identical Chase 
   assert.equal(h.state.phase,'lobby');
   assert.equal(h.state.players.length,1);
   assert.equal(h.me.role,'helm');
-  assert.deepEqual(h.state.bots,['gunner-1','gunner-2','gunner-3','carpenter']);
+  assert.deepEqual(h.state.bots,['gunner-1','gunner-2','gunner-3','harpooner']);
   h.session.send({type:'role',role:'gunner-1'});h.step();assert.equal(h.me.role,'helm');
   h.session.send({type:'helm',x:1,y:1});h.step();assert.equal(h.state.ship,undefined);
   h.session.send({type:'ready',ready:true});h.step();assert.equal(h.state.phase,'countdown');

@@ -31,9 +31,15 @@ export const gunnerCards=[
   card('blast','Wider blast','+20% splash radius',mul('blastRadius',1.2),s=>!['rapid','laser'].includes(s.weapon)),
   ...durabilityCards,
 ];
-export function makeSeat(role,bot=false){return {role,bot,weapon:'mortar',mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,juice:false};}
+export const harpoonCards=[
+  card('harpoon-ii','Harpoon Mark II','Steer the harpoon in flight · 80% projectile speed',s=>{s.weapon='harpoon-ii';},(s,bot)=>s.weapon==='harpoon'&&!bot),
+  card('reload','Quick reload','−20% harpoon reload time',mul('reload',.8)),
+  ...durabilityCards,
+];
+const deckFor=role=>role==='helm'?helmCards:role==='harpooner'?harpoonCards:gunnerCards;
+export function makeSeat(role,bot=false){return {role,bot,weapon:role==='harpooner'?'harpoon':'mortar',mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,juice:false};}
 export function draw(seat,rng=Math.random){
-  const deck=(seat.role==='helm'?helmCards:gunnerCards).filter(c=>c.eligible(seat,seat.bot));
+  const deck=deckFor(seat.role).filter(c=>c.eligible(seat,seat.bot));
   const options=[];
   while(options.length<3&&deck.length){
     const i=Math.min(deck.length-1,Math.max(0,Math.floor(rng()*deck.length)));
@@ -42,7 +48,7 @@ export function draw(seat,rng=Math.random){
   return options;
 }
 export function apply(seat,id){
-  const c=(seat.role==='helm'?helmCards:gunnerCards).find(c=>c.id===id&&c.eligible(seat,seat.bot));
+  const c=deckFor(seat.role).find(c=>c.id===id&&c.eligible(seat,seat.bot));
   if(!c)return false;c.effect(seat);seat.history.push(c.name);return true;
 }
 export function sharedHull(seats){
@@ -53,7 +59,7 @@ export function sharedHull(seats){
 export function runConfig(seats,players){
   const helm=seats.helm,config={...defaults,...sharedHull(seats),sight:14,treasureSpotter:helm.treasure,juice:helm.juice,weaponModifiers:{}};
   for(const [key,factor] of Object.entries(helm.mods))config[key]*=factor;
-  for(const [role,seat] of Object.entries(seats))if(role.startsWith('gunner-')){
+  for(const [role,seat] of Object.entries(seats))if(role.startsWith('gunner-')||role==='harpooner'){
     const id=players.find(p=>p.role===role)?.id??'bot:'+role;
     config.weaponModifiers[id]={...seat.mods,burn:seat.burn,salvo:seat.salvo};
   }

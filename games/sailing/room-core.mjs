@@ -1,9 +1,10 @@
-import { createEncounter, defaults, courseFor, direction, normalizeHelmVector, directionalHelmInput, shotParameters, mortarSalvo, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
+import { createEncounter, defaults, courseFor, direction, normalizeHelmVector, directionalHelmInput, shotParameters, mortarSalvo, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile, segmentCircleEntry } from './model.mjs';
 
 import {makeSeat,draw,apply,runConfig,sharedHull} from './upgrades.mjs';
 
-export const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
+export const roles=['helm','gunner-1','gunner-2','gunner-3','harpooner'];
 export const colors=['#ff5829','#ffe15a','#ff668e','#c39bff','#b8f35a'];
+const weaponRole=role=>role==='harpooner'||role?.startsWith('gunner-');
 const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
@@ -27,7 +28,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
     const itinerary=[...itineraries[encounter]];
-    const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],round:1,seats:null,drafts:null,rollSerial:0,reports:[],encounterSerial:0,goUntil:0};
+    const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],harpoonBot:null,round:1,seats:null,drafts:null,rollSerial:0,reports:[],encounterSerial:0,goUntil:0};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
   }
@@ -46,7 +47,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   function weaponType(room,member){
     if(room.seats?.[member.role])return room.seats[member.role].weapon;
     const type=room.game?.course.weaponsByRole?.[member.role];
-    return !member.bot&&Object.hasOwn(specialWeapons,type)?type:'mortar';
+    return !member.bot&&Object.hasOwn(specialWeapons,type)?type:member.role==='harpooner'?'harpoon':'mortar';
   }
   function laserCharge(g,a,w,now){return a?.weapon==='laser'&&a.until>now&&a.chargeStarted!==null?clamp((g.time-a.chargeStarted)/w.chargeTime,0,1):0;}
   function snapshot(room, member) {
@@ -71,22 +72,22 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(room.phase==='debrief')state.reward=room.reward;
     if(room.drafts){state.reward=room.reward;state.nextHull=sharedHull(room.seats);if(member!==room.display)state.draft=room.drafts[member.role];}
     if(g) {
-      state.ship={...g.ship};state.hullArmor=g.config.armor;state.hullRegeneration=g.config.regeneration??0;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.length;
+      state.ship={...g.ship};state.hullArmor=g.config.armor;state.hullRegeneration=g.config.regeneration??0;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.filter(p=>p.kind==='upgrade').length;state.gold=room.reports.filter(report=>report.round!==room.round).reduce((total,report)=>total+(report.gold??0),0)+g.gold;
       if(g.config.treasureSpotter)state.treasures=g.pickups.map(({id,x,z})=>({id,x,z}));
-      if(member.role?.startsWith("gunner-")){const type=weaponType(room,member);state.weapon=g.weaponStatus(member.id,type);if(type==='laser')state.weapon.charge=laserCharge(g,room.aims.get(member.id),weaponProfile(type,g.config,member.id),now);}
+      if(weaponRole(member.role)){const type=weaponType(room,member);state.weapon=g.weaponStatus(member.id,type);if(type==='laser')state.weapon.charge=laserCharge(g,room.aims.get(member.id),weaponProfile(type,g.config,member.id),now);}
       if(member===room.display) {
         const visible=c=>Math.hypot(c.x-g.ship.x,c.z-g.ship.z)<=g.ship.sight+(c.r??0);
         state.bounds={left:g.course.left,right:g.course.right,start:g.course.start,end:g.course.end};
-        state.reefs=g.course.reefs.filter(visible);state.pickups=g.pickups.filter(visible);
+        state.reefs=g.course.reefs.filter(visible);state.walls=g.walls.filter(visible);state.pickups=g.pickups.filter(visible);
         state.shots=g.shots.filter(visible).map(({profile,input,controlUntil,...shot})=>shot);
         state.mines=g.mines.filter(visible);
-        state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active,burn})=>({id,type,x,z,heading,speed,hp,maxHp,r,active,burnStacks:burn?.stacks??0}));
+        state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active,burn,cargo})=>({id,type,x,z,heading,speed,hp,maxHp,r,active,cargo,burnStacks:burn?.stacks??0}));
         state.explosions=g.explosions.filter(visible);state.beams=g.beams.filter(visible);
         state.sounds=g.soundEvents.filter(e=>g.time-e.at<=.35&&visible(e));
         state.aims=[...room.aims].map(([id,a])=>{
-          const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id),w=weaponProfile(a.weapon,g.config,id);
+          const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id)??(room.harpoonBot?.id===id?room.harpoonBot:null),w=weaponProfile(a.weapon,g.config,id);
           return {id,color:actor?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,w).range,
-            launchOffset:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(a.weapon==='laser'?{charge:laserCharge(g,a,w,now)}:{}),...(['mortar','heavy-mortar'].includes(a.weapon)?{blastRadius:w.blastRadius,landings:mortarSalvo(a.angle,a.power,w,g.config.radius+.1).map(({x,z})=>({x,z})),coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
+            launchOffset:a.weapon.startsWith('harpoon')?0:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(a.weapon==='laser'?{charge:laserCharge(g,a,w,now)}:{}),...(['mortar','heavy-mortar'].includes(a.weapon)?{blastRadius:w.blastRadius,landings:mortarSalvo(a.angle,a.power,w,g.config.radius+.1).map(({x,z})=>({x,z})),coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
         });
       }
     }
@@ -94,10 +95,10 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   }
   // Shared role-command path for authenticated humans and server-owned bots.
   function gunnerCommand(room,member,packet,now){
-    if(room.phase!=='playing'||!member.role?.startsWith('gunner-'))return false;
+    if(room.phase!=='playing'||!weaponRole(member.role))return false;
     const weapon=weaponType(room,member),g=room.game;
     if(packet.type==='cancel'){room.aims.delete(member.id);g.clearTorpedoInput(member.id);return true;}
-    if(packet.type==='torpedo')return weapon==='torpedo'&&validNumber(packet.x)&&validNumber(packet.y)&&g.steerTorpedo(member.id,packet.x,packet.y);
+    if(packet.type==='torpedo')return (weapon==='torpedo'||weapon==='harpoon-ii')&&validNumber(packet.x)&&validNumber(packet.y)&&g.steerTorpedo(member.id,packet.x,packet.y);
     if(weapon==='torpedo')return packet.type==='launch'&&g.launchTorpedo(member.id,member.color);
     if(weapon==='rapid'){
       if(packet.type!=='hold'||!validNumber(packet.angle))return false;
@@ -127,9 +128,11 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   function startBots(room){
     room.gunnerBots=room.game.course.gunnerBots===true?roles.filter(role=>role.startsWith('gunner-')&&!room.players.some(p=>p.role===role))
       .map(role=>({id:'bot:'+role,role,bot:true,color:botColor,reaction:.45+.12*(Number(role.at(-1))-1),pending:null})):[];
+    room.harpoonBot=room.game.course.harpoonBots===true&&!room.players.some(p=>p.role==='harpooner')?{id:'bot:harpooner',role:'harpooner',bot:true,color:botColor}:null;
   }
   function cancelBots(room){
     for(const bot of room.gunnerBots){bot.pending=null;room.aims.delete(bot.id);}
+    if(room.harpoonBot)room.aims.delete(room.harpoonBot.id);
   }
   function botAim(room,bot,target){
     const g=room.game,ship=g.ship;
@@ -169,6 +172,21 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(cluster.some(m=>reserved.has(m.id)))return null;
     return {...aim,mineIds:cluster.map(m=>m.id)};
   }
+  function updateHarpoonBot(room,now){
+    const bot=room.harpoonBot,g=room.game;if(!bot||g.weaponStatus(bot.id,'harpoon').remaining>0)return;
+    const ship=g.ship,w=weaponProfile('harpoon',g.config,bot.id);
+    const reachable=p=>Math.hypot(p.x-ship.x,p.z-ship.z)<=Math.min(w.maxRange,ship.sight)&&!g.obstructed(ship.x,ship.z,p.x,p.z);
+    const rank=p=>p.kind==='repair'?(ship.maxHp-ship.hp>=ship.maxHp*.1?0:4):p.kind==='upgrade'?1:p.kind==='gold'?2:3;
+    const targets=[...g.pickups.filter(p=>rank(p)<4),...g.enemies].filter(reachable).sort((a,b)=>rank(a)-rank(b)||Math.hypot(a.x-ship.x,a.z-ship.z)-Math.hypot(b.x-ship.x,b.z-ship.z));
+    for(const target of targets){
+      const d=Math.hypot(target.x-ship.x,target.z-ship.z);
+      if(d<g.config.radius+(target.r??0))continue;
+      const t=d/w.maxShotSpeed,h=direction(target.heading??0),x=target.x+h.x*(target.speed??0)*t,z=target.z+h.z*(target.speed??0)*t;
+      if(!reachable({x,z})||g.mines.some(m=>segmentCircleEntry(ship.x,ship.z,x-ship.x,z-ship.z,m)!==null))continue;
+      const angle=normalize(Math.atan2(x-ship.x,ship.z-z)*180/Math.PI);
+      gunnerCommand(room,bot,{type:'aim',angle,power:1},now);gunnerCommand(room,bot,{type:'fire',angle,power:1},now);break;
+    }
+  }
   function updateBots(room,now){
     const g=room.game;
     for(const bot of room.gunnerBots){
@@ -193,11 +211,11 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     }
   }
   function voyageReport(reports){
-    const totals={roundsCleared:0,elapsed:0,distance:0,hullHits:0,hullDamage:0,shipsSunk:0,towersDestroyed:0,minesDetonated:0,treasure:0,fired:0,hits:0,misses:0,unresolved:0};
+    const totals={roundsCleared:0,elapsed:0,distance:0,hullHits:0,hullDamage:0,shipsSunk:0,towersDestroyed:0,minesDetonated:0,treasure:0,gold:0,repairs:0,fired:0,hits:0,misses:0,unresolved:0};
     const gunners=new Map();
     for(const report of reports){
       if(report.outcome==='won')totals.roundsCleared++;
-      for(const k of Object.keys(totals))if(k!=='roundsCleared')totals[k]+=report[k];
+      for(const k of Object.keys(totals))if(k!=='roundsCleared')totals[k]+=report[k]??0;
       for(const row of report.gunners){
         if(!gunners.has(row.owner))gunners.set(row.owner,{...row,fired:0,hits:0,misses:0,unresolved:0});
         for(const k of ['fired','hits','misses','unresolved'])gunners.get(row.owner)[k]+=row[k];
@@ -206,7 +224,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     return {...totals,gunners:[...gunners.values()],rounds:reports.map(({round,encounter,outcome,elapsed})=>({round,encounter,outcome,elapsed}))};
   }
   function recordReport(r){
-    const report=r.game.report(),crew=[...r.players.filter(p=>p.role?.startsWith('gunner-')),...r.gunnerBots];
+    const report=r.game.report(),crew=[...r.players.filter(p=>weaponRole(p.role)),...r.gunnerBots,...(r.harpoonBot?[r.harpoonBot]:[])];
     report.gunners=crew.map(p=>({...report.gunners.find(row=>row.owner===p.id)??{owner:p.id,fired:0,hits:0,misses:0,unresolved:0},role:p.role,name:p.bot?'Bot':p.name,color:p.color}));
     r.reports.push({...report,round:r.round,encounter:r.encounter,outcome:r.game.phase});
   }
@@ -227,9 +245,9 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     r.phase='debrief';r.deadline=now+debriefMs;
   }
   function prepareEncounter(r){
-    if(progression&&!r.seats)r.seats=Object.fromEntries(roles.filter(role=>role!=='carpenter').map(role=>[role,makeSeat(role,!r.players.some(p=>p.role===role))]));
+    if(progression&&!r.seats)r.seats=Object.fromEntries(roles.map(role=>[role,makeSeat(role,!r.players.some(p=>p.role===role))]));
     r.game=factory(r.encounter,r.seats?runConfig(r.seats,r.players):defaults,r.round);
-    r.encounterSerial++;r.input=neutral();r.aims.clear();r.drafts=null;r.reward=null;r.gunnerBots=[];
+    r.encounterSerial++;r.input=neutral();r.aims.clear();r.drafts=null;r.reward=null;r.gunnerBots=[];r.harpoonBot=null;
   }
   function startEncounter(r,now){
     r.phase='playing';r.deadline=0;r.goUntil=countdownMs>0?now+1000:0;startBots(r);
@@ -322,7 +340,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
             const member=r.players.find(p=>p.id===id&&p.link);
             if(member&&weaponType(r,member)==='rapid')r.game.fire(member.id,member.color,a.angle,1,'rapid');
           }
-          updateBots(r,now);
+          updateBots(r,now);updateHarpoonBot(r,now);
         }
       }
       if(broadcast)for(const p of [r.display,...r.players])p.link?.send(snapshot(r,p));

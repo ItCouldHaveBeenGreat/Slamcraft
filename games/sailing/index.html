@@ -38,7 +38,7 @@
     <div id="world"></div>
     <div id="world-intro" class="world-intro" hidden><div id="world-round"></div><h2 id="world-title"></h2><p id="world-objective"></p><strong id="world-countdown" aria-live="polite"></strong></div>
     <div id="world-success" class="world-success" role="status" hidden></div>
-    <div class="hud"><h2 id="encounter-title">Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div><div id="hull-armor" hidden></div><div id="hull-regeneration" hidden></div><div id="juice-display" hidden></div><div id="treasure-count" hidden></div><div id="treasure-markers" hidden></div></div>
+    <div class="hud"><h2 id="encounter-title">Chase</h2><div id="goal">Destination ↑</div><div id="elapsed"></div><div id="hull-armor" hidden></div><div id="hull-regeneration" hidden></div><div id="juice-display" hidden></div><div id="gold-count"></div><div id="treasure-count" hidden></div><div id="treasure-markers" hidden></div></div>
     <div id="pursuit-warning" hidden><span>Pursuers incoming</span><strong id="pursuit-countdown">30</strong></div>
     <div id="sinking-banner" role="status" hidden>Ship sinking…</div>
     <div id="crew-cards" aria-label="Human crew"></div>
@@ -74,18 +74,18 @@
       <div id="torpedo-panel" hidden>
         <p id="torpedo-info" aria-live="off"></p>
         <div id="torpedo-steer" aria-label="Torpedo steering: release to hold the setting">
-          <div class="control-label top">ACCELERATE</div><div class="control-label bottom">BRAKE</div>
-          <div class="control-label left">TURN LEFT</div><div class="control-label right">TURN RIGHT</div>
+          <div id="guided-top" class="control-label top">ACCELERATE</div><div id="guided-bottom" class="control-label bottom">BRAKE</div>
+          <div id="guided-left" class="control-label left">TURN LEFT</div><div id="guided-right" class="control-label right">TURN RIGHT</div>
           <div class="axis horizontal"></div><div class="axis vertical"></div><div id="torpedo-dot" class="thumb"></div>
-        </div><p>Release to hold · center to brake</p>
+        </div><p id="guided-hint">Release to hold · center to brake</p>
       </div>
     </div>
-    <div id="carpenter" hidden><h3>Hull condition</h3><div class="health-track"><div id="carpenter-hp"></div></div><p id="carpenter-number"></p><p>Repair controls will arrive in a later prototype.</p></div>
+
     <p id="controller-status"></p>
   </section>
   <section id="success-phone" class="transition-phone" hidden><h2 id="success-phone-title" role="status"></h2></section>
   <section id="sinking-phone" hidden><h2 role="status">Ship sinking…</h2><p>All hands, abandon ship!</p></section>
-  <section id="upgrade-panel" class="panel" hidden><h1 id="upgrade-title">Encounter complete</h1><p id="upgrade-reward"></p><p id="upgrade-hull" class="log-compact"></p><h2 id="upgrade-status"></h2><div id="upgrade-choices"></div><p id="upgrade-last-report" class="log-compact"></p><h3>Crew upgrades</h3><div id="upgrade-crew"></div></section>
+  <section id="upgrade-panel" class="panel" hidden><h1 id="upgrade-title">Encounter complete</h1><p id="upgrade-reward"></p><p id="upgrade-gold" class="log-compact"></p><p id="upgrade-hull" class="log-compact"></p><h2 id="upgrade-status"></h2><div id="upgrade-choices"></div><p id="upgrade-last-report" class="log-compact"></p><h3>Crew upgrades</h3><div id="upgrade-crew"></div></section>
   <section id="log-panel" class="panel voyage-card" hidden>
     <p id="log-kicker" class="voyage-kicker"></p><h1 id="log-title"></h1><p id="log-subtitle" class="voyage-subtitle"></p>
     <div id="log-advance" class="log-advance" hidden><strong id="log-reward"></strong><span id="log-countdown"></span></div>

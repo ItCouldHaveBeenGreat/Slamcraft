@@ -4,7 +4,7 @@ import {createEncounter,defaults,minefieldMap,minefieldRows,clamp,mineGapWaypoin
 import {createRoomCore} from '../games/sailing/room-core.mjs';
 import {createLocalSession} from '../games/sailing/local-session.mjs';
 const neutral={x:0,y:0};
-const mineOnly={...minefieldMap,reefs:[],enemies:[],pursuit:null};
+const mineOnly={...minefieldMap,harpoonBots:false,reefs:[],enemies:[],pursuit:null};
 function run(course,route){
   let id=0,now=0,g;
   const core=createRoomCore({secret:()=>String(++id),makeInvite:()=>({}),RoomError:Error,countdownMs:0,clock:()=>now,encounterFactory:()=>g=createEncounter({...defaults,sight:14},course)});

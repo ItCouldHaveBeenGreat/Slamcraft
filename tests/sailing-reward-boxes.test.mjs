@@ -21,9 +21,9 @@ for(const [name,course] of [['Chase',map],['Minefield',minefieldMap]])test(name+
     assert.ok(!g.pickups.some(p=>p.id===box.id));assert.equal(g.ship.hp,defaults.maxHp);
   }
   assert.equal(g.collected,course.pickups.length);g.step(neutral);assert.equal(g.collected,course.pickups.length);
-  const fresh=createEncounter(defaults,course);assert.equal(fresh.collected,0);assert.equal(fresh.pickups.length,course.pickups.length);
+  const fresh=createEncounter(defaults,course);assert.equal(fresh.collected,0);assert.equal(fresh.pickups.filter(p=>p.kind==='upgrade').length,course.pickups.length);
 });
-test('boss arena has no floating reward boxes while a separate reward mechanic is deferred',()=>{
+test('boss arena starts without floating reward boxes',()=>{
   assert.equal(createEncounter(defaults,battleMap).pickups.length,0);
 });
 for(const [mode,course] of [['chase',map],['minefield',minefieldMap]])test(mode+' reward box counter does not reveal hidden locations and each new box grants all roles a roll',()=>{

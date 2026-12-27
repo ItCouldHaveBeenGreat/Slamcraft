@@ -14,8 +14,8 @@ const helmLever=createHelmLever(),torpedoLever=createHelmLever();
 let activeTorpedoId=null,helmMode='direction';
 let lastDraft='',lastRound,lastLog='';
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
-const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','carpenter':'Carpenter'})[r]||r;
-const roles=['helm','gunner-1','gunner-2','gunner-3','carpenter'];
+const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','harpooner':'Harpooner'})[r]||r;
+const roles=['helm','gunner-1','gunner-2','gunner-3','harpooner'];
 const show=(id,on)=>{$(id).hidden=!on;};
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cues=createCueTracker();
@@ -137,7 +137,8 @@ function render(){
     $('upgrade-last-report').textContent=s.report?'Round '+s.report.round+' complete':'';
     $('upgrade-reward').textContent=s.reward.base+' completion + '+s.reward.pickups+' treasure = '+s.reward.total+' rolls per active role';
     $('upgrade-hull').textContent='Next encounter · '+s.nextHull.maxHp+' maximum HP · '+s.nextHull.armor+' armor'+(s.nextHull.regeneration?' · '+s.nextHull.regeneration+' HP/s regeneration':'');
-    $('upgrade-status').textContent=s.phase==='next'?'Starting in '+Math.ceil(s.remaining/1000)+'…':s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':me?.role==='carpenter'?'Carpenter upgrades coming later':'Waiting for crew';
+    $('upgrade-gold').textContent='Gold: '+(s.gold??0);
+    $('upgrade-status').textContent=s.phase==='next'?'Starting in '+Math.ceil(s.remaining/1000)+'…':s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':'Waiting for crew';
     const key=JSON.stringify([s.phase,s.draft,s.upgrades]);
     if(key!==lastDraft){
       lastDraft=key;
@@ -172,6 +173,7 @@ function render(){
     show('hull-armor',s.hullArmor>0);$('hull-armor').textContent='Armor: '+s.hullArmor;
     show('hull-regeneration',s.hullRegeneration>0);$('hull-regeneration').textContent='Regeneration: '+s.hullRegeneration+' HP/s';
     show('juice-display',s.ship.juiceRemaining>0);$('juice-display').textContent='The Juice is Loose! · '+Math.ceil(s.ship.juiceRemaining)+' s';
+    $('gold-count').textContent='Gold: '+(s.gold??0);
     show('treasure-count',s.pickupTotal>0);$('treasure-count').textContent='Treasure: '+s.collected+' / '+s.pickupTotal;
     show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const dx=t.x-s.ship.x,dz=t.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;return '◆ '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+' '+Math.round(Math.hypot(dx,dz))+' m';}).join(' · ');
     show('goal',!!s.goal||s.objective==='defeat-boss');
@@ -187,26 +189,29 @@ function render(){
     $('controller-role').textContent=roleLabel(me.role);
     show('helm-speed',me.role==='helm');if(me.role==='helm')$('helm-speed').textContent=(s.ship.speed*3600/1852).toFixed(1)+' knots';
     show('juice-helm',me.role==='helm'&&s.ship.juiceRemaining>0);$('juice-helm').textContent='The Juice is Loose! · '+Math.ceil(s.ship.juiceRemaining)+' s';
-    show('helm-mode',me.role==='helm');show('helm',me.role==='helm');if(me.role==='helm')$('helm-ship').style.transform='translate(-50%,-50%) rotate('+s.ship.heading+'deg)';show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
+    show('helm-mode',me.role==='helm');show('helm',me.role==='helm');if(me.role==='helm')$('helm-ship').style.transform='translate(-50%,-50%) rotate('+s.ship.heading+'deg)';show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-')||me.role==='harpooner');
     if(s.weapon){
-      const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
+      const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo??w.guided,ready=w.remaining===0&&!w.active,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
       $('weapon-name').textContent=w.name+(w.salvoCount===3?' · Triple salvo':'');
-      const laser=kind==='laser',charging=laser&&activeMode==='gunner'&&aim.power>.02&&ready,charge=Math.round((w.charge??0)*100);
-      $('weapon-ready').textContent=charging?'Charge '+charge+'%':guided?'In flight':kind==='rapid'?(activeMode==='gunner'&&aim.power?'Firing':'Hold to fire'):ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
+      const harpoon=kind.startsWith('harpoon'),laser=kind==='laser',charging=laser&&activeMode==='gunner'&&aim.power>.02&&ready,charge=Math.round((w.charge??0)*100);
+      $('weapon-ready').textContent=w.retrieving?'Reeling in':charging?'Charge '+charge+'%':guided||w.active?'In flight':kind==='rapid'?(activeMode==='gunner'&&aim.power?'Firing':'Hold to fire'):ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
       $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
-      $('weapon-meter').setAttribute('aria-valuetext',ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');
+      $('weapon-meter').setAttribute('aria-valuetext',w.retrieving?'Reeling in':w.active?'In flight':ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');
       $('weapon-fill').style.width=pct+'%';$('weapon-fill').style.background=ready?'#78d791':'#ffcc65';
       $('weapon-damage').textContent=(w.salvoCount===3?'3 × ':'')+Number(w.damage.toFixed(1));
       $('weapon-speed').textContent=laser?'Instant':(w.minSpeed===w.maxSpeed?w.maxSpeed:w.minSpeed+'–'+w.maxSpeed)+' m/s';
       show('weapon-meter',kind!=='rapid');show('weapon-extra',kind!=='cannon');
-      $('weapon-extra').textContent=laser?w.range+' m · '+w.chargeTime+' s charge':kind==='rapid'?(1/w.reload).toFixed(1)+'/s':w.blastRadius?'Splash '+w.blastRadius+' m':'';
-      show('aim-area',kind!=='torpedo');show('aim-hint',kind!=='torpedo');
+      $('weapon-extra').textContent=harpoon?w.range+' m range':laser?w.range+' m · '+w.chargeTime+' s charge':kind==='rapid'?(1/w.reload).toFixed(1)+'/s':w.blastRadius?'Splash '+w.blastRadius+' m':'';
+      show('aim-area',kind!=='torpedo'&&!guided&&!w.active);show('aim-hint',kind!=='torpedo'&&!guided&&!w.active);
       show('torpedo-panel',!!guided);show('torpedo-launch-panel',kind==='torpedo'&&!guided);
       $('torpedo-launch').disabled=!ready||!!guided||s.phase!=='playing';
       show('aim-cooldown-x',kind==='mortar'&&!ready);show('power',laser||kind==='cannon'||kind==='mortar');if(laser)$('power').textContent=charge+'% charge';$('pull').style.display=kind==='rapid'?'none':'';
-      $('aim-hint').textContent=laser?'Pull back to aim; hold to charge, release to fire.':kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Launch, then steer your torpedo.':kind==='mortar'?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
+      $('aim-hint').textContent=harpoon?'Pull back to aim, then release.':laser?'Pull back to aim; hold to charge, release to fire.':kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Launch, then steer your torpedo.':kind==='mortar'?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
       $('aim-pad').setAttribute('aria-label',$('aim-hint').textContent+(kind==='mortar'&&!ready?' Weapon reloading.':''));
       if(guided){
+        const markII=kind==='harpoon-ii';
+        for(const [id,label] of [['guided-top',markII?'NORTH':'ACCELERATE'],['guided-bottom',markII?'SOUTH':'BRAKE'],['guided-left',markII?'WEST':'TURN LEFT'],['guided-right',markII?'EAST':'TURN RIGHT'],['guided-hint',markII?'Drag toward a heading · release to hold':'Release to hold · center to brake']])$(id).textContent=label;
+        $('torpedo-steer').setAttribute('aria-label',kind==='harpoon-ii'?'Harpoon steering: drag towards desired heading':'Torpedo steering: release to hold the setting');
         $('torpedo-info').textContent=guided.speed.toFixed(1)+' m/s · '+Math.ceil(guided.remaining)+' s remaining';
         if(activeTorpedoId!==guided.id){
           if(activeMode==='gunner'){activePointer=null;activeMode=null;}
@@ -219,7 +224,7 @@ function render(){
       }
     }
     $('ship-outline').setAttribute('transform','translate(150 150) rotate('+s.ship.heading+')');
-    health($('carpenter-hp'),s.ship);$('carpenter-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp+' HP';
+
     $('controller-status').textContent=s.phase==='paused'?'Paused — waiting for helmsperson.':go?'GO!':'';
   }
   if(finished||s.phase==='paused'){
@@ -292,7 +297,7 @@ function release(fire){
   }
 }
 function bindPointer(el,mode,update){
-  el.addEventListener('pointerdown',e=>{if(state?.phase!=='playing'||activePointer!==null)return;if(mode==='gunner'){const p=aimCoords(e);if(Math.hypot(p.x-150,p.y-150)>(state?.weapon?.type==='rapid'?145:43))return;}
+  el.addEventListener('pointerdown',e=>{if(state?.phase!=='playing'||activePointer!==null)return;if(mode==='gunner'){if(state?.weapon?.active)return;const p=aimCoords(e);if(Math.hypot(p.x-150,p.y-150)>(state?.weapon?.type==='rapid'?145:43))return;}
     e.preventDefault();activePointer=e.pointerId;activeMode=mode;el.setPointerCapture(e.pointerId);update(e);renew();
   });
   el.addEventListener('pointermove',e=>{if(e.pointerId===activePointer)update(e)});

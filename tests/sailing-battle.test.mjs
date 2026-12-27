@@ -87,7 +87,7 @@ test('solo Battle uses the standard ready lobby; developer Battle starts directl
   assert.equal(solo.state.objective,'defeat-boss');assert.equal(solo.state.goal,null);
   const dev=local('dev-battle');assert.equal(dev.state.phase,'playing');assert.equal(dev.state.elapsed,0);assert.equal(dev.state.enemies[0].hp,1200);
   const initialShots=structuredClone(dev.state.shots);
-  assert.deepEqual(dev.state.bots,['gunner-1','gunner-2','gunner-3','carpenter']);
+  assert.deepEqual(dev.state.bots,['gunner-1','gunner-2','gunner-3','harpooner']);
   for(let i=0;i<120;i++)dev.tick();
   assert.ok(dev.state.elapsed>0);dev.session.close();
   const reset=local('dev-battle');assert.equal(reset.state.enemies[0].hp,1200);assert.equal(reset.state.elapsed,0);assert.deepEqual(reset.state.shots,initialShots);

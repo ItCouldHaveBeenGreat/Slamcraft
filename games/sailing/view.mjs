@@ -125,11 +125,18 @@ function makeReef(r,kind='rock') {
 }
 // Compact, emissive sparkles are children of the visible pickup; removing the
 // pickup also removes and disposes every particle. No world-position leaks.
-function makeTreasure(){
+function makeTreasure(p={}){
   const g=new THREE.Group();
+  if(p.kind==='repair'){
+    box(g,.8,.55,.65,0,.3,0,mat(0x608967));box(g,.42,.11,.14,0,.60,0,mat(0xf6f5df));box(g,.14,.11,.42,0,.60,0,mat(0xf6f5df));
+  }else if(p.kind==='gold'){
+    box(g,.8,.40,.55,0,.21,0,mat(0x965829));box(g,.85,.45,.10,0,.56,.28,mat(0x9f6a32));
+    for(let i=0;i<7;i++)cylinder(g,.11,.11,.08,(i%3-1)*.20,.45+((i%2)*.07),Math.floor(i/3)*.14-.14,mat(0xffd64a),8);
+  }else{
   box(g,.80,.55,.55,0,.3,0,mat(0xb37a2d));box(g,.86,.15,.60,0,.58,0,mat(0xffdb72));
   box(g,.16,.28,.035,0,.42,.29,mat(0xffe7a0));
   for(const x of [-.27,.27])box(g,.08,.12,.62,x,.59,0,mat(0xfff0b4));
+  }
   const sparks=[];
   for(let i=0;i<7;i++){
     const o=new THREE.Mesh(new THREE.OctahedronGeometry(.12,0),new THREE.MeshBasicMaterial({color:i%2?0xfff8c5:0xffd462,transparent:true,depthWrite:false}));
@@ -138,9 +145,10 @@ function makeTreasure(){
   g.userData.sparks=sparks;return g;
 }
 function animateTreasure(o,p,t){
-  o.position.set(p.x,.1+.12*Math.sin(t/400+p.id),p.z);o.rotation.y=t/1350;
+  const seed=String(p.id).split('').reduce((a,c)=>a+c.charCodeAt(0),0);
+  o.position.set(p.x,.1+.12*Math.sin(t/400+seed),p.z);o.rotation.y=t/1350;
   for(const [i,spark] of o.userData.sparks.entries()){
-    const phase=((t/1550+i/7+p.id*.13)%1+1)%1,a=i*2.4+t/2400,fade=Math.sin(Math.PI*phase);
+    const phase=((t/1550+i/7+seed*.13)%1+1)%1,a=i*2.4+t/2400,fade=Math.sin(Math.PI*phase);
     spark.position.set(Math.cos(a)*(.38+phase*.37),.43+phase*.91,Math.sin(a)*(.38+phase*.37));
     spark.scale.set(.65*fade,1.35*fade,.65*fade);spark.material.opacity=fade*.96;
     spark.rotation.y=t/700+i;
@@ -193,10 +201,10 @@ function paintTracer(group,segments){
 }
 function makeProjectile(p){
   const group=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:p.kind==='rapid'?0xffbd3e:0x33383d});
-  const rapid=p.kind==='rapid',body=p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
+  const harpoon=p.kind?.startsWith('harpoon'),rapid=p.kind==='rapid',body=harpoon?new THREE.Mesh(new THREE.ConeGeometry(.11,.55,6),new THREE.MeshBasicMaterial({color:0xe1c397})):p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
     rapid?new THREE.Mesh(new THREE.CapsuleGeometry(.055,.19,3,6),dark):
     new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),dark);
-  if(p.kind==='torpedo'||rapid)body.rotation.x=Math.PI/2;
+  if(p.kind==='torpedo'||rapid||harpoon)body.rotation.x=Math.PI/2;
   const hull=new THREE.Group();hull.add(body);group.add(hull);
   if(p.kind==='torpedo')box(hull,.48,.065,.20,0,0,.25,dark);
   const trail=makeTracer(p.color,6,false);group.add(trail);
@@ -205,7 +213,7 @@ function makeProjectile(p){
 function updateProjectile(o,p,t,state,current){
   const y=.28+(p.height??0),pos=new THREE.Vector3(p.x,y,p.z),{hull,trail,history}=o.userData;
   o.position.copy(pos);if(p.kind==='torpedo')hull.rotation.y=-(p.heading??0)*Math.PI/180;
-  else if(p.kind==='rapid')hull.rotation.y=-Math.atan2(p.dx,-p.dz);
+  else if(p.kind==='rapid'||p.kind?.startsWith('harpoon'))hull.rotation.y=-Math.atan2(p.dx,-p.dz);
   // Fog and pause cannot preserve trails through previously hidden water.
   const visible=q=>Math.hypot(q.x-current.x,q.z-current.z)<=state.ship.sight;
   while(history.length&&(t-history[0].time>280||!visible(history[0].pos)))history.shift();
@@ -285,7 +293,7 @@ export function createView(container){
   for(let z=0;z<9;z++)for(let x=0;x<9;x++){
     const l=line(0xa8d7d8,false);points(l,[[-.32,.03,0],[0,.03,-.045],[.32,.03,0]]);scene.add(l);ripples.push({l,x,z});
   }
-  const pickups=new Map(),reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map(),beams=new Map();
+  const walls=new Map(),ropes=new Map(),pickups=new Map(),reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map(),beams=new Map();
   const shotMotion=createShotInterpolator(),enemyMotion=createShotInterpolator(),enemyShips=new Map();
   let state,current=null,mapBuilt=false,snapshotAt=0;
   function resize(){const w=container.clientWidth||1,h=container.clientHeight||1,aspect=w/h,v=27;camera.left=-v*aspect/2;camera.right=v*aspect/2;camera.top=v/2;camera.bottom=-v/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
@@ -293,7 +301,7 @@ export function createView(container){
   function update(s){if(!s.ship)return;
     const now=performance.now();
     if(state&&(s.round!==state.round||s.encounterSerial!==state.encounterSerial)){
-      for(const m of [pickups,reefs,shots,aims,mines,blasts,beams,enemyShips])synchronize(m,[],()=>{},()=>{});
+      for(const m of [walls,ropes,pickups,reefs,shots,aims,mines,blasts,beams,enemyShips])synchronize(m,[],()=>{},()=>{});
       for(const child of [...boundary.children]){boundary.remove(child);child.geometry?.dispose();child.material?.dispose();}
       current=null;mapBuilt=false;shotMotion.update([],0,now,false);enemyMotion.update([],0,now,false);
     }
@@ -363,12 +371,18 @@ export function createView(container){
       l.material.opacity=.21+.14*Math.sin(t/800+x+z);
     }
     synchronize(reefs,state.reefs||[],p=>makeReef(p.r,p.kind),(o,p)=>{o.position.set(p.x,0,p.z);});
-    synchronize(pickups,state.pickups||[],makeTreasure, (o,p)=>animateTreasure(o,p,t));
+    synchronize(walls,state.walls||[],p=>{
+      const g=new THREE.Group();box(g,p.w,1.15,p.d,0,.575,0,mat(0x96918a));
+      box(g,p.w+.08,.14,p.d+.08,0,1.16,0,mat(0xb8b5a7));return g;
+    },(o,p)=>{o.position.set(p.x,0,p.z);o.children[0].material.color.setHex(p.hp/p.maxHp>.5?0x96918a:0x625b53);});
+    const renderedShots=shotMotion.sample(t);
+    synchronize(pickups,state.pickups||[],makeTreasure, (o,p)=>{const rope=renderedShots.find(s=>s.pickupId===p.id);animateTreasure(o,rope?{...p,x:rope.x,z:rope.z}:p,t);});
     synchronize(mines,state.mines||[],p=>makeMine(p.r),(o,p)=>{
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
     });
     synchronize(enemyShips,enemyMotion.sample(t),p=>{
-      const o=p.type==='boss'?makeBoss(p):p.type==='tower'?makeTower():p.type==='chaser'?makeChaser():p.type==='cannon'?makeCannonShip():makeAttacker();
+      const o=p.type==='boss'?makeBoss(p):p.type==='tower'?makeTower():p.type==='chaser'?makeChaser():p.type==='cannon'||p.type==='supply'?makeCannonShip():makeAttacker();
+      if(p.type==='supply'){o.scale.setScalar(.85);const cargo=makeTreasure({kind:p.cargo});cargo.position.set(0,.85,.65);cargo.scale.setScalar(.9);o.add(cargo);}
       const bar=document.createElement('div');bar.className=p.type==='boss'?'enemy-health boss-health':'enemy-health';bar.setAttribute('aria-hidden','true');
       bar.append(document.createElement('div'));container.append(bar);o.userData.healthBar=bar;return o;
     },(o,p)=>{
@@ -417,7 +431,10 @@ export function createView(container){
         }
       }
     });
-    synchronize(shots,shotMotion.sample(t),makeProjectile,(o,p)=>updateProjectile(o,p,t,state,current));
+    synchronize(shots,renderedShots,makeProjectile,(o,p)=>updateProjectile(o,p,t,state,current));
+    synchronize(ropes,renderedShots.filter(p=>p.kind?.startsWith('harpoon')&&p.pickupId!==undefined),p=>makeTracer(p.color,1,false),(o,p)=>{
+      paintTracer(o,[{a:new THREE.Vector3(current.x,.45,current.z),b:new THREE.Vector3(p.x,.38,p.z),width:.065}]);
+    });
     synchronize(beams,state.beams||[],p=>{
       const g=new THREE.Group();g.add(makeTracer(p.color,1,false),makeTracer(0xffffff,1,false));return g;
     },(o,p)=>{

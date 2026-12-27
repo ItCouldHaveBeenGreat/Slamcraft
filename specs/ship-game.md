@@ -7,18 +7,18 @@ An unnamed cooperative naval roguelite for one to five human players. The crew c
 ## Crew and controls
 
 - The helmsperson controls acceleration and turn rate using the [thumb-operated helm control](ship-game-movement.md). This role must always be occupied by a human; a single human player occupies the helm.
-- With multiple humans, players choose their roles, subject to the mandatory human helm. More than one gunner role may be available. The next roster is one Helmsperson, three Gunners and one Harpooner, replacing the currently inactive Carpenter slot (five seats total).
+- With multiple humans, players choose their roles, subject to the mandatory human helm. More than one gunner role may be available. The roster is one Helmsperson, three Gunners and one Harpooner, replacing the original inactive Carpenter slot (five seats total).
 - Simple bots fill unoccupied non-helm roles. Bots operate through the same gameplay commands and mechanical rules as humans.
 - A gunner uses a touch-based slingshot gesture: press and drag to aim and charge, then release to fire. See [gunnery and damage](ship-game-combat.md) for the initial gun and aiming requirements.
-- A planned [Harpooner](ship-game-harpooner.md) retrieves collectibles at range and contributes modest damage; replaces the Carpenter seat; detailed controls remain to be playtested.
-- The future carpenter repairs damage to the ship during encounters and may receive upgrades related to repair and hull/durability. For now, basic shared hull and flat armor upgrades belong to both implemented role decks. The role is intended to be more cerebral; the repair interaction (potentially a minigame) remains to be designed.
+- The [Harpooner](ship-game-harpooner.md) retrieves collectibles at range and contributes modest damage; replaces the Carpenter seat; detailed controls remain to be playtested.
+- The future carpenter repairs damage to the ship during encounters and may receive upgrades related to repair and hull/durability. For now, basic shared hull and flat armor upgrades belong to all three implemented role decks. The role is intended to be more cerebral; the repair interaction (potentially a minigame) remains to be designed.
 
 ## Encounters and progression
 
 - A run consists of successive encounters with defined objectives; see [voyage transitions](ship-game-transitions.md) for finite run length, reports and victory. Players retain their roles between encounters in the initial version. A typical encounter lasts around five minutes; this is a pacing target, not a hard deadline.
 - The initial encounter, [Chase](ship-game-chase.md), requires navigating a hazardous corridor to a marked destination while keeping the ship alive. The next encounter concept is [Battle](ship-game-battle.md): defeat a boss, then sail alive to the goal created at its death location.
 - After an encounter, resolve its outcome and enter a reward and upgrade phase before starting the next encounter.
-- Players individually select available upgrades. The ship and its role-specific capabilities are upgradable; upgrades are associated with specific roles and carry forward within the run. A successful nonfinal encounter grants one roll by default, with an additional roll per collected optional pickup. Each roll presents three random role-specific upgrade options, from which the player chooses one. See [rewards and upgrades](ship-game-upgrades.md) for rules and proposed starter decks; allocation and detailed tuning remain open.
+- Players individually select available upgrades. The ship and its role-specific capabilities are upgradable; upgrades are associated with specific roles and carry forward within the run. A successful nonfinal encounter grants one roll by default, with an additional roll per collected upgrade box. Each roll presents three random role-specific upgrade options, from which the player chooses one. See [rewards and upgrades](ship-game-upgrades.md) for rules and proposed starter decks; allocation and detailed tuning remain open.
 
 ## Visual direction
 

@@ -1,7 +1,10 @@
 import { createRoomCore } from './room-core.mjs';
-import { createEncounter, defaults, battleMap, minefieldMap, courseFor } from './model.mjs';
+import { createEncounter, defaults, battleMap, minefieldMap, courseFor, enclosureWalls } from './model.mjs';
 
 export const scenarios=Object.freeze([
+  Object.freeze({id:'dev-harpoon',name:'Harpooner — retrieval',title:'Harpoon test',role:'harpooner',description:'Retrieve upgrade boxes, gold and repair crates; hit an enemy.'}),
+  Object.freeze({id:'dev-harpoon-ii',name:'Harpooner — Mark II',title:'Guided harpoon test',role:'harpooner',description:'Aim, launch, steer and reel in cargo.'}),
+  Object.freeze({id:'dev-enclosure',name:'Gunner — armored enclosure',title:'Armored enclosure',role:'gunner-1',description:'Destroy an armored wall; the harpoon bot retrieves the loot through the breach.'}),
   Object.freeze({id:'dev-minefield',name:'Helm — Minefield',title:'Minefield',role:'helm',description:'Navigate seven mine barriers or let mortar bots make a safe passage.'}),
   Object.freeze({id:'dev-voyage',name:'Voyage transitions',title:'Voyage test',role:'helm',description:'Preview the intro, captain’s log, draft and final victory in two short test encounters.'}),
   Object.freeze({id:'dev-upgrades',name:'Helm — upgrade draft',title:'Upgrade draft',role:'helm',description:'Collect two tokens and immediately draft three upgrades; continue into Battle.'}),
@@ -50,7 +53,9 @@ const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mor
   stationary(0,0,-14),stationary(1,2.7,-14),stationary(2,-2.7,-14),
 ]});
 const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-19,r:3,kind:'rock'}],towers:[{id:0,reefId:0,bearing:180}]});
-const scenarioCourses={'dev-laser':laserCourse,'dev-juice':juiceCourse,'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-triple-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
+const harpoonCourse={...gunnerCourse,startHp:70,pickups:[{id:0,x:0,z:-9},{id:1,x:8,z:-6,kind:'gold'},{id:2,x:-7,z:-6,kind:'repair'}],enemies:[stationary(0,9,0)]};
+const enclosureCourse={...gunnerCourse,harpoonBots:true,gunnerBots:false,walls:enclosureWalls(0,-10),pickups:[{id:0,x:0,z:-10}]};
+const scenarioCourses={'dev-harpoon':harpoonCourse,'dev-harpoon-ii':{...harpoonCourse,weaponsByRole:{harpooner:'harpoon-ii'}},'dev-enclosure':enclosureCourse,'dev-laser':laserCourse,'dev-juice':juiceCourse,'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-triple-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 class LocalRoomError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
@@ -79,7 +84,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   }
   const member=service.join({invite:room.invite,name:'You'});
   const player=open(member,s=>playerState=s);
-  if(scenario)player.receive({type:'ready',ready:true});
+  if(scenario){player.receive({type:'role',role:scenario.role});player.receive({type:'ready',ready:true});}
   function tick(dt=1/30,broadcast=true){
     if(closed)return;
     service.tick(dt,broadcast);
