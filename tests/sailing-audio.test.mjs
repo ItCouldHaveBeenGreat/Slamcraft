@@ -60,3 +60,36 @@ test('encounter music decodes once, waits for playing, and stops without late or
   ctx.state='suspended';track.set(true,ctx,output);assert.equal(starts,1);
   ctx.state='running';track.set(true,ctx,output);assert.equal(starts,2);assert.equal(loads,1);
 });
+
+test('Battle selects metal, other encounters select folk, and switching ignores stale decodes',async()=>{
+  const {createEncounterMusic,encounterMusicTrack}=await import('../games/sailing/audio.mjs');
+  const folk=encounterMusicTrack('chase'),metal=encounterMusicTrack('battle');
+  assert.equal(folk,'encounter-music.mp3');assert.equal(metal,'battle-music.mp3');
+  assert.equal(encounterMusicTrack('minefield'),folk);assert.equal(encounterMusicTrack(),folk);
+  const resolve=new Map(),loads=[],starts=[],stops=[];
+  const player=createEncounterMusic((_ctx,key)=>{loads.push(key);return new Promise(r=>resolve.set(key,r));});
+  const ctx={state:'running',createBufferSource(){return {connect(){},disconnect(){},start(){assert.equal(this.loop,true);starts.push(this.buffer);},stop(){stops.push(this.buffer);}};}};
+  const flush=()=>new Promise(r=>setImmediate(r)),output={};
+  player.set(true,ctx,output,folk);await flush();
+  player.set(true,ctx,output,metal);await flush();
+  resolve.get(folk)(folk);await flush();assert.deepEqual(starts,[]);
+  resolve.get(metal)(metal);await flush();assert.deepEqual(starts,[metal]);
+  player.set(true,ctx,output,metal);assert.deepEqual(starts,[metal]);
+  player.set(true,ctx,output,folk);assert.deepEqual(stops,[metal]);assert.deepEqual(starts,[metal,folk]);
+  player.set(false,ctx,output);assert.deepEqual(stops,[metal,folk]);
+  player.set(true,ctx,output,metal);assert.deepEqual(starts,[metal,folk,metal]);
+  assert.deepEqual(loads,[folk,metal]);
+});
+
+test('a failed music asset does not prevent another track from playing',async()=>{
+  const {createEncounterMusic}=await import('../games/sailing/audio.mjs');
+  const loads=[],starts=[];
+  const player=createEncounterMusic(async(_ctx,key)=>{loads.push(key);if(key==='battle-music.mp3')throw Error('unavailable');return key;});
+  const ctx={state:'running',createBufferSource(){return {connect(){},disconnect(){},start(){starts.push(this.buffer);},stop(){}};}};
+  const flush=()=>new Promise(r=>setImmediate(r)),output={};
+  player.set(true,ctx,output,'battle-music.mp3');await flush();
+  player.set(true,ctx,output,'battle-music.mp3');await flush();
+  player.set(true,ctx,output,'encounter-music.mp3');await flush();
+  assert.deepEqual(loads,['battle-music.mp3','encounter-music.mp3']);
+  assert.deepEqual(starts,['encounter-music.mp3']);
+});

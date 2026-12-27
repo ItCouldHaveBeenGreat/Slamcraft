@@ -24,31 +24,41 @@ export function createCueTracker(){
   return {update,reset};
 }
 
-// Load once, avoid duplicate sources on repeated authoritative snapshots, and
-// never begin a late decode after the encounter has already ended.
-export function createEncounterMusic(load=async ctx=>{
-  const response=await fetch(new URL('./encounter-music.mp3',import.meta.url));
+// Only Battle changes the soundtrack; the disco asset is reserved for future use.
+export function encounterMusicTrack(encounter){
+  return encounter==='battle'?'battle-music.mp3':'encounter-music.mp3';
+}
+
+// Cache each selected track, keep at most one playing source, and never start
+// a stale decode after the encounter changes or ends.
+export function createEncounterMusic(load=async(ctx,track)=>{
+  const response=await fetch(new URL('./'+track,import.meta.url));
   if(!response.ok)throw Error('Music unavailable');
   return ctx.decodeAudioData(await response.arrayBuffer());
 }){
-  let context,output,wanted=false,buffer,loading,source,failed=false;
+  let context,output,wanted=false,track=encounterMusicTrack(),source;
+  const buffers=new Map(),loading=new Set(),failed=new Set();
   function stop(){if(!source)return;try{source.stop();source.disconnect();}catch{}source=null;}
   function sync(){
-    if(!wanted||failed||context?.state!=='running'){stop();return;}
-    if(buffer){
+    if(!wanted||failed.has(track)||context?.state!=='running'){stop();return;}
+    if(buffers.has(track)){
       if(source)return;
-      try{source=context.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(output);source.start();}catch{failed=true;stop();}
-    }else if(!loading){
-      loading=Promise.resolve().then(()=>load(context)).then(data=>{buffer=data;sync();}).catch(()=>{failed=true;});
+      try{source=context.createBufferSource();source.buffer=buffers.get(track);source.loop=true;source.connect(output);source.start();}catch{failed.add(track);stop();}
+    }else if(!loading.has(track)){
+      const key=track,ctx=context;loading.add(key);
+      Promise.resolve().then(()=>load(ctx,key)).then(data=>{buffers.set(key,data);sync();}).catch(()=>{failed.add(key);if(track===key)stop();});
     }
   }
-  return {set(on,ctx,destination){wanted=!!on;context=ctx;output=destination;sync();}};
+  return {set(on,ctx,destination,nextTrack=track){
+    if(nextTrack!==track){stop();track=nextTrack;}
+    wanted=!!on;context=ctx;output=destination;sync();
+  }};
 }
 
 // Compact non-musical Web Audio effects: filtered noise, pitched transients,
 // and single bell-like cues. Music uses a single decoded, pre-rendered loop.
 export function createSoundPlayer({onChange=()=>{}}={}){
-  let ctx,master,musicGain,noiseBuffer,enabled=true,musicWanted=false;const music=createEncounterMusic();const active=new Set(),last=new Map();
+  let ctx,master,musicGain,noiseBuffer,enabled=true,musicWanted=false,musicTrack=encounterMusicTrack();const music=createEncounterMusic();const active=new Set(),last=new Map();
   try{enabled=localStorage.getItem('sailing:sound')!=='off';}catch{}
   function notify(){onChange({enabled,unlocked:ctx?.state==='running'});}
   async function unlock(){
@@ -68,8 +78,8 @@ export function createSoundPlayer({onChange=()=>{}}={}){
     if(master)master.gain.setValueAtTime(enabled?.48:0,ctx.currentTime);
     syncMusic();if(enabled)void unlock();notify();
   }
-  function syncMusic(){music.set(enabled&&musicWanted,ctx,musicGain);}
-  function setMusic(on){musicWanted=!!on;syncMusic();}
+  function syncMusic(){music.set(enabled&&musicWanted,ctx,musicGain,musicTrack);}
+  function setMusic(on,encounter){musicWanted=!!on;if(encounter!==undefined)musicTrack=encounterMusicTrack(encounter);syncMusic();}
   function voice(source,gain,at,duration){
     active.add(source);source.onended=()=>{active.delete(source);source.disconnect();gain.disconnect();};
     source.start(at);source.stop(at+duration);

@@ -19,7 +19,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   for(const module of ['view','model','room-core','local-session','presentation','helm-input','upgrades','audio'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
   assert.equal((await fetch(origin+'/api/sailing/dev-gunner',{method:'POST'})).status,404);
   assert.equal((await get('/games/sailing/vendor/three.module.js')).status,200);
-  const music=await get('/games/sailing/encounter-music.mp3');assert.equal(music.status,200);assert.equal(music.headers.get('content-type'),'audio/mpeg');assert.ok((await music.arrayBuffer()).byteLength<100000);
+  for(const name of ['encounter','battle','disco']){const music=await get('/games/sailing/'+name+'-music.mp3');assert.equal(music.status,200);assert.equal(music.headers.get('content-type'),'audio/mpeg');const size=(await music.arrayBuffer()).byteLength;assert.ok(size>0&&size<100000);}
   assert.equal((await get('/games/sailing/secret.mjs')).status,404);
   assert.equal((await get('/node_modules/three/package.json')).status,404);
   async function connect(player){const ws=new WebSocket(origin.replace('http:','ws:')+'/api/sailing/socket',{origin});t.after(()=>ws.terminate());await once(ws,'open');

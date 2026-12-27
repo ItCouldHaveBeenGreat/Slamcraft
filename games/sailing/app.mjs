@@ -110,7 +110,7 @@ function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=s.phase==='lobby',finished=['won','failed','victory'].includes(s.phase);
   const sinking=s.phase==='sinking',success=['celebrating','triumph'].includes(s.phase),drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||logging;
   const hasWorld=shared&&!lobby&&!intermission&&!!s.ship,go=s.phase==='playing'&&s.goRemaining>0;
-  show('sound-toggle',shared);sound.setMusic(shared&&s.phase==='playing');if(shared)for(const cue of cues.update(s))sound.play(cue);
+  show('sound-toggle',shared);sound.setMusic(shared&&s.phase==='playing',s.encounter);if(shared)for(const cue of cues.update(s))sound.play(cue);
   show('start',false);show('lobby',lobby);show('display',hasWorld);show('controller',!display&&!lobby&&!finished&&!intermission&&!sinking&&!success&&!intro);
   show('sinking-phone',sinking&&!display);show('sinking-banner',sinking&&shared);show('success-phone',success&&!display);
   show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro&&!display);show('log-panel',logging);
