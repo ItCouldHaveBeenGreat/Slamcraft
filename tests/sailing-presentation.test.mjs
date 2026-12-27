@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createShotInterpolator } from '../games/sailing/presentation.mjs';
+import { createShotInterpolator, sinkingPose } from '../games/sailing/presentation.mjs';
 
 test('cannonball positions smoothly interpolate confirmed snapshots without overshoot',()=>{
   const p=createShotInterpolator(),shot=(x,z)=>({id:1,x,z,color:'#ab1234'});
@@ -32,4 +32,13 @@ test('enemy heading interpolates over the shortest arc without rotating the long
   p.update([enemy(350)],0,0);p.update([enemy(10)],.1,100);
   assert.equal(p.sample(150)[0].heading,0);
   assert.equal(p.sample(200)[0].heading,10);
+});
+
+test('crew wreck starts at the surface, lists and sinks, then leaves empty water before the report',()=>{
+  const start=sinkingPose(0),burst=sinkingPose(600),middle=sinkingPose(2500),gone=sinkingPose(4100),end=sinkingPose(5000);
+  assert.equal(start.depth,0);assert.equal(start.burst,0);assert.equal(start.visible,true);
+  assert.ok(burst.burst>0&&burst.burst<1);assert.ok(burst.smoke>0);
+  assert.equal(middle.burst,1);assert.ok(middle.depth>0&&middle.tilt>0);assert.equal(middle.visible,true);
+  assert.equal(gone.visible,false);assert.ok(gone.depth>2.5);
+  assert.equal(end.smoke,0);assert.equal(end.visible,false);assert.deepEqual(sinkingPose(6000),end);
 });

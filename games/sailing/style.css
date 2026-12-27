@@ -95,3 +95,9 @@ body.local-playing #pursuit-warning{top:12px;padding:6px 12px}
 #helm[data-mode=legacy] #helm-ring,#helm[data-mode=legacy] #helm-vector,#helm[data-mode=legacy] #helm-ship{display:none}
 body.local-playing #helm[data-mode=direction]{width:min(100%,55dvh,450px);height:auto;aspect-ratio:1}
 @media(max-width:700px){body.local-playing #helm[data-mode=direction]{width:min(100%,35dvh,450px);height:auto}}
+
+#sinking-banner{position:absolute;top:64px;left:50%;transform:translateX(-50%);text-align:center;padding:9px 16px;border-radius:10px;background:#163c49e8;color:#ffdfb0;font-weight:700;pointer-events:none;white-space:nowrap}
+body.local-playing #sinking-banner{top:12px}
+#sinking-phone{display:grid;align-content:center;justify-items:center;min-height:calc(100dvh - 64px);padding:24px;text-align:center;color:#ffdfb0}
+body.local-playing #sinking-phone{min-height:0;height:100%}
+#display.sinking-active .hud{display:none}

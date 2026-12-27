@@ -28,3 +28,12 @@ export function createShotInterpolator(){
   }
   return {update,sample};
 }
+
+// Visual timing only; the server decides when to leave the sinking phase.
+export function sinkingPose(elapsedMs,duration=5000){
+  const t=Math.max(0,Math.min(1,elapsedMs/duration));
+  const descend=Math.max(0,Math.min(1,(t-.13)/.67));
+  const eased=descend*descend*(3-2*descend);
+  return {visible:t<.8,depth:3.1*eased,tilt:.65*eased,
+    burst:Math.min(1,t/.24),smoke:Math.max(0,Math.min(1,t/.08,(.94-t)/.36)),progress:t};
+}

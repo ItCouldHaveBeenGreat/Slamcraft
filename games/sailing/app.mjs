@@ -105,9 +105,9 @@ function renderLog(s){
 }
 function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=['lobby','countdown'].includes(s.phase),finished=['won','failed','victory'].includes(s.phase);
-  const drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||intro||logging;
-  show('start',false);show('lobby',lobby&&!intro);show('display',shared&&!lobby&&!intermission);show('controller',!display&&!lobby&&!finished&&!intermission);show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro);show('log-panel',logging);document.body.classList.toggle('local-playing',local&&!lobby&&!intermission);
-  if(intermission&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
+  const sinking=s.phase==='sinking',drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||intro||logging;
+  show('start',false);show('lobby',lobby&&!intro);show('display',shared&&!lobby&&!intermission);show('controller',!display&&!lobby&&!finished&&!intermission&&!sinking);show('sinking-phone',sinking&&!display);show('sinking-banner',sinking&&shared);show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro);show('log-panel',logging);document.body.classList.toggle('local-playing',local&&!lobby&&!intermission);
+  if((intermission||sinking)&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
   if(intro){
     const next=s.phase==='next',mode=next?s.nextEncounter:s.encounter;
     $('intro-round').textContent='Round '+((s.round??1)+(next?1:0))+(s.roundTotal?' of '+s.roundTotal:'');
@@ -151,9 +151,10 @@ function render(){
   }
   if(!s.ship)return;
   if(shared){
-    show('pursuit-warning',!!s.pursuit&&!finished);$('display').classList.toggle('pursuit-active',!!s.pursuit&&!finished);
+    show('pursuit-warning',!!s.pursuit&&!finished&&!sinking);$('display').classList.toggle('pursuit-active',!!s.pursuit&&!finished&&!sinking);
     if(s.pursuit)$('pursuit-countdown').textContent=Math.ceil(Math.max(0,s.pursuit.remaining-1e-8));
-    show('crew-cards',!local);if(!local)cards(s.players);
+    $('display').classList.toggle('sinking-active',sinking);
+    show('crew-cards',!local&&!sinking);if(!local&&!sinking)cards(s.players);
     health($('hp'),s.ship);$('health-number').textContent=Math.ceil(s.ship.hp)+' / '+s.ship.maxHp;
     if(!local||s.round)$('encounter-title').textContent=encounterName(s.encounter)+(s.round?' · Round '+s.round:'');
     show('hull-armor',s.hullArmor>0);$('hull-armor').textContent='Armor: '+s.hullArmor;

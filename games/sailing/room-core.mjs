@@ -8,6 +8,7 @@ const validNumber=v=>typeof v==='number'&&Number.isFinite(v);
 const neutral=()=>({x:0,y:0,until:0});
 const botColor='#b6d7d2';
 const safeName=v=>typeof v==='string'?v.trim().slice(0,24):'';
+const sinkingMs=5000;
 export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now(),maxRooms=64,countdownMs=5000,roomLifetimeMs=7200000,encounterFactory,progression=!encounterFactory,rng=Math.random,debriefMs=8000,itineraries={chase:['chase','minefield','battle'],battle:['battle','chase','minefield'],minefield:['minefield','chase','battle']}}={}) {
   const factory=encounterFactory??((mode,config)=>createEncounter(config,courseFor(mode)));
   const rooms=new Map(), sessions=new Map();
@@ -52,6 +53,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const players=room.players.map(({id,name,color,role,ready,link})=>({id,name,color,role,ready,connected:!!link}));
     const state={type:'state',phase:room.phase,encounter:room.encounter,players,you:member.id,remaining:Math.max(0,room.deadline-now),
       bots:roles.filter(role=>!players.some(p=>p.role===role)&&role!=='helm')};
+    if(room.phase==='sinking')state.sinking={duration:sinkingMs,elapsed:Math.max(0,sinkingMs-state.remaining)};
     if(member===room.display) state.invite=room.invite;
     if(progression){state.round=room.round;state.roundTotal=room.itinerary.length;}
     if(room.phase==='next')state.nextEncounter=room.itinerary[room.round];
@@ -191,7 +193,8 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   }
   function finishEncounter(r,now){
     recordReport(r);r.aims.clear();cancelBots(r);r.input=neutral();
-    if(!progression||r.game.phase==='failed'){r.phase=r.game.phase;return;}
+    if(r.game.phase==='failed'){r.phase='sinking';r.deadline=now+sinkingMs;return;}
+    if(!progression){r.phase=r.game.phase;return;}
     if(r.round>=r.itinerary.length){r.phase='victory';return;}
     if(debriefMs<=0){beginDraft(r);return;}
     r.phase='debrief';r.deadline=now+debriefMs;
@@ -265,6 +268,8 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         if(!validCrew(r)){r.phase='lobby';r.deadline=0;}
         else if(r.phase==='lobby'){r.phase='countdown';r.deadline=now+countdownMs;}
         else if(now>=r.deadline)startEncounter(r);
+      } else if(r.phase==='sinking'){
+        if(now>=r.deadline){r.phase='failed';r.deadline=0;}
       } else if(r.phase==='debrief'){
         if(now>=r.deadline)beginDraft(r);
       } else if(r.phase==='upgrading'&&Object.values(r.drafts).every(d=>!d.remaining)){

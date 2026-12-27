@@ -1,4 +1,4 @@
-import { createShotInterpolator } from './presentation.mjs';
+import { createShotInterpolator, sinkingPose } from './presentation.mjs';
 // Hosted edition serves a pinned local module. GitHub Pages has no Node asset route.
 const THREE=await import(document.body.dataset.hosted==='true'
   ? './vendor/three.module.js'
@@ -230,6 +230,11 @@ export function createView(container){
   const sun=new THREE.DirectionalLight(0xffefd8,2.5);sun.position.set(-20,30,14);scene.add(sun);
   const water=new THREE.Mesh(new THREE.PlaneGeometry(110,1100),mat(0x4594a2));water.rotation.x=-Math.PI/2;water.position.set(0,-.01,-480);scene.add(water);
   const ship=makeShip();scene.add(ship);
+  const wreckSmoke=new THREE.Group();scene.add(wreckSmoke);wreckSmoke.visible=false;
+  for(let i=0;i<6;i++){
+    const puff=new THREE.Mesh(new THREE.IcosahedronGeometry(.3,0),new THREE.MeshBasicMaterial({color:i%2?0x777d7c:0x444d51,transparent:true,depthWrite:false}));
+    wreckSmoke.add(puff);
+  }
   const shadow=new THREE.Mesh(new THREE.CircleGeometry(.95,32),new THREE.MeshBasicMaterial({color:0x265d6b,transparent:true,opacity:.25,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.025;scene.add(shadow);
   const ownershipRing=new THREE.Mesh(new THREE.RingGeometry(1.4,1.49,64),
     new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,depthWrite:false}));
@@ -250,7 +255,7 @@ export function createView(container){
   }
   const pickups=new Map(),reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map();
   const shotMotion=createShotInterpolator(),enemyMotion=createShotInterpolator(),enemyShips=new Map();
-  let state,current=null,mapBuilt=false;
+  let state,current=null,mapBuilt=false,snapshotAt=0;
   function resize(){const w=container.clientWidth||1,h=container.clientHeight||1,aspect=w/h,v=27;camera.left=-v*aspect/2;camera.right=v*aspect/2;camera.top=v/2;camera.bottom=-v/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
   new ResizeObserver(resize).observe(container);resize();
   function update(s){if(!s.ship)return;
@@ -261,7 +266,7 @@ export function createView(container){
       current=null;mapBuilt=false;shotMotion.update([],0,now,false);enemyMotion.update([],0,now,false);
     }
     shotMotion.update(s.shots||[],s.elapsed,now,s.phase==='playing');
-    enemyMotion.update(s.enemies||[],s.elapsed,now,s.phase==='playing');state=s;
+    enemyMotion.update(s.enemies||[],s.elapsed,now,s.phase==='playing');state=s;snapshotAt=now;
     if(!mapBuilt&&s.bounds){
       mapBuilt=true;
       const {left,right,start,end}=s.bounds,length=start-end;
@@ -284,14 +289,26 @@ export function createView(container){
     if(!state)return;
     const s=state.ship;
     if(!current)current={...s};
-    const alpha=.22;
+    const alpha=state.phase==='sinking'?1:.22;
     current.x+=(s.x-current.x)*alpha;current.z+=(s.z-current.z)*alpha;
     current.heading+=(((s.heading-current.heading+540)%360)-180)*alpha;
-    ship.position.set(current.x,0,current.z);ship.rotation.y=-current.heading*Math.PI/180;
-    ship.visible=shadow.visible=ownershipRing.visible=s.hp>0;
+    const sink=state.phase==='sinking'&&state.sinking?sinkingPose(state.sinking.elapsed+Math.max(0,t-snapshotAt),state.sinking.duration):null;
+    ship.position.set(current.x,-(sink?.depth??0),current.z);
+    ship.rotation.set(0,-current.heading*Math.PI/180,sink?.tilt??0,'YXZ');
+    ship.visible=s.hp>0||!!sink?.visible;
+    shadow.visible=ownershipRing.visible=s.hp>0;
+    wreckSmoke.visible=!!sink&&sink.smoke>0;
+    if(sink){
+      wreckSmoke.position.set(s.x,0,s.z);
+      for(const [i,puff] of wreckSmoke.children.entries()){
+        const age=Math.max(0,sink.progress*1.4-i*.055),a=i*2.4;
+        puff.position.set(Math.cos(a)*(.18+age*.8),.65+age*2.7,Math.sin(a)*(.18+age*.8));
+        puff.scale.setScalar(.5+age*2.6);puff.material.opacity=sink.smoke*.55*Math.min(1,age*8);
+      }
+    }
     shadow.position.set(current.x,.025,current.z);
     ownershipRing.position.set(current.x,.10,current.z);
-    wake.visible=s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
+    wake.visible=s.hp>0&&s.speed>.1;wake.material.opacity=Math.min(.85,.20+s.speed*.19);
     camera.position.set(current.x,30,current.z+24);camera.lookAt(current.x,0,current.z);camera.updateMatrixWorld();
     cloudUniforms.center.value.set(current.x,current.z);cloudUniforms.radius.value=s.sight;cloudUniforms.time.value=t/1000;
     goal.visible=!!state.goal&&Math.hypot(s.x-state.goal.x,s.z-state.goal.z)<=s.sight+(state.goal?.r??3);
@@ -326,7 +343,7 @@ export function createView(container){
     });
     synchronize(blasts,state.explosions||[],makeBlast,(o,p)=>{
       if(o.userData.started===undefined)o.userData.started=t-Math.max(0,state.elapsed-p.startedAt)*1000;
-      const progress=Math.max(0,Math.min(1,Math.max((t-o.userData.started)/1000,state.elapsed-p.startedAt)/p.duration));
+      const progress=p.id==='crew'&&sink?sink.burst:Math.max(0,Math.min(1,Math.max((t-o.userData.started)/1000,state.elapsed-p.startedAt)/p.duration));
       const [ring,flash]=o.children;
       o.position.set(p.x,0,p.z);o.visible=progress<1;
       const shipBurst=!!o.userData.splash;

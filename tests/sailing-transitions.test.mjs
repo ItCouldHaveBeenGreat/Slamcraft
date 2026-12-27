@@ -51,8 +51,16 @@ for(const start of ['chase','battle','minefield'])test('fixed three-encounter it
 });
 test('failed voyage freezes log without a draft',()=>{
   const h=harness('chase',true);h.send({type:'ready',ready:true});h.step();h.step(1000);h.g.ship.hp=1;h.step();
-  assert.equal(h.display.phase,'failed');assert.equal(h.display.voyage.roundsCleared,0);assert.equal(h.display.voyage.hullDamage,1);assert.equal(h.player.draft,undefined);
-  const report=h.display.report;h.step(9999);assert.deepEqual(h.display.report,report);
+  assert.equal(h.display.phase,'sinking');assert.equal(h.player.phase,'sinking');assert.equal(h.display.remaining,5000);
+  assert.equal(h.display.voyage.roundsCleared,0);assert.equal(h.display.voyage.hullDamage,1);assert.equal(h.player.draft,undefined);
+  const report=h.display.report,ship={...h.g.ship};assert.equal(h.g.phase,'failed');
+  assert.ok(h.display.explosions.some(e=>e.id==='crew'));
+  h.send({type:'helm',x:1,y:1});h.step(1000);assert.equal(h.player.sinking.elapsed,1000);
+  h.disconnect();h.step(2000);h.reconnect();h.step();assert.equal(h.display.phase,'sinking');assert.equal(h.player.remaining,2000);
+  h.step(1999);assert.equal(h.display.phase,'sinking');assert.equal(h.display.remaining,1);
+  assert.deepEqual(h.g.ship,ship);assert.equal(h.g.time,report.elapsed);assert.deepEqual(h.display.report,report);
+  h.step(1);assert.equal(h.display.phase,'failed');assert.equal(h.player.phase,'failed');assert.equal(h.display.sinking,undefined);
+  h.step(9999);assert.equal(h.display.phase,'failed');assert.deepEqual(h.display.report,report);assert.equal(h.display.voyage.rounds.length,1);
 });
 test('static voyage test fixture previews every phase, two rounds only',()=>{
   let now=0,state;const s=createLocalSession({mode:'dev-voyage',clock:()=>now,onState:v=>state=v});
