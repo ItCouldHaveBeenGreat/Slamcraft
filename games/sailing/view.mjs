@@ -123,6 +123,29 @@ function makeReef(r,kind='rock') {
   }
   return g;
 }
+// Compact, emissive sparkles are children of the visible pickup; removing the
+// pickup also removes and disposes every particle. No world-position leaks.
+function makeTreasure(){
+  const g=new THREE.Group();
+  box(g,.80,.55,.55,0,.3,0,mat(0xb37a2d));box(g,.86,.15,.60,0,.58,0,mat(0xffdb72));
+  box(g,.16,.28,.035,0,.42,.29,mat(0xffe7a0));
+  for(const x of [-.27,.27])box(g,.08,.12,.62,x,.59,0,mat(0xfff0b4));
+  const sparks=[];
+  for(let i=0;i<7;i++){
+    const o=new THREE.Mesh(new THREE.OctahedronGeometry(.12,0),new THREE.MeshBasicMaterial({color:i%2?0xfff8c5:0xffd462,transparent:true,depthWrite:false}));
+    g.add(o);sparks.push(o);
+  }
+  g.userData.sparks=sparks;return g;
+}
+function animateTreasure(o,p,t){
+  o.position.set(p.x,.1+.12*Math.sin(t/400+p.id),p.z);o.rotation.y=t/1350;
+  for(const [i,spark] of o.userData.sparks.entries()){
+    const phase=((t/1550+i/7+p.id*.13)%1+1)%1,a=i*2.4+t/2400,fade=Math.sin(Math.PI*phase);
+    spark.position.set(Math.cos(a)*(.38+phase*.37),.43+phase*.91,Math.sin(a)*(.38+phase*.37));
+    spark.scale.set(.65*fade,1.35*fade,.65*fade);spark.material.opacity=fade*.96;
+    spark.rotation.y=t/700+i;
+  }
+}
 function makeMine(r){
   const g=new THREE.Group(),metal=mat(0x323d42),accent=mat(0xc87d44);
   const ball=new THREE.Mesh(new THREE.IcosahedronGeometry(r*.68,1),metal);g.add(ball);
@@ -340,7 +363,7 @@ export function createView(container){
       l.material.opacity=.21+.14*Math.sin(t/800+x+z);
     }
     synchronize(reefs,state.reefs||[],p=>makeReef(p.r,p.kind),(o,p)=>{o.position.set(p.x,0,p.z);});
-    synchronize(pickups,state.pickups||[],()=>{const g=new THREE.Group();box(g,.8,.55,.55,0,.3,0,mat(0xd59c35));box(g,.86,.12,.6,0,.56,0,mat(0xffdb72));return g;},(o,p)=>{o.position.set(p.x,.1+.12*Math.sin(t/400+p.id),p.z);o.rotation.y=t/1000;});
+    synchronize(pickups,state.pickups||[],makeTreasure, (o,p)=>animateTreasure(o,p,t));
     synchronize(mines,state.mines||[],p=>makeMine(p.r),(o,p)=>{
       o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
     });

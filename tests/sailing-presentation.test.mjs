@@ -42,3 +42,12 @@ test('crew wreck starts at the surface, lists and sinks, then leaves empty water
   assert.equal(gone.visible,false);assert.ok(gone.depth>2.5);
   assert.equal(end.smoke,0);assert.equal(end.visible,false);assert.deepEqual(sinkingPose(6000),end);
 });
+
+test('compact crew recap selects one stat per active role, uses voyage totals on final results',async()=>{
+  const {crewRecap}=await import('../games/sailing/presentation.mjs');
+  const players=[{role:'helm',name:'Captain',color:'#f00'},{role:'carpenter',name:'Carpenter'}],
+    gunners=[{role:'gunner-2',name:'Bot',misses:5,hits:20,unresolved:7},{role:'gunner-1',name:'Gus',misses:3,hits:7,unresolved:2}];
+  const s={phase:'debrief',players,report:{hullHits:4,gunners},voyage:{hullHits:8,gunners:gunners.map(g=>({...g,misses:g.misses*2}))}};
+  assert.deepEqual(crewRecap(s).map(r=>[r.role,r.name,r.label,r.value]),[['helm','Captain','Hull hits taken',4],['gunner-1','Gus','Shots missed',3],['gunner-2','Bot','Shots missed',5]]);
+  for(const phase of ['victory','failed'])assert.deepEqual(crewRecap({...s,phase}).map(r=>r.value),[8,6,10]);
+});

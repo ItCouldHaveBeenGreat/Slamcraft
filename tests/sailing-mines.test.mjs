@@ -68,7 +68,7 @@ test('hull contact takes priority over a simultaneous projectile',()=>{
 });
 
 test('Chase mine placements are in open water and island variants preserve the solid footprint',()=>{
-  assert.equal(map.mines.length,20);
+  assert.equal(map.mines.length,26);
   assert.deepEqual(new Set(map.reefs.map(r=>r.kind)),new Set(['rock','palm','coral']));
   for(const m of map.mines){
     assert.ok(m.x-defaults.mineRadius>map.left&&m.x+defaults.mineRadius<map.right);

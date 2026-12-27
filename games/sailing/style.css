@@ -123,3 +123,7 @@ body.local-playing #display{grid-column:1;grid-row:1}
 #world-countdown{position:absolute;top:54%;left:50%;translate:-50% -50%}
 .world-intro.go #world-countdown{top:46%}
 @media(prefers-reduced-motion:reduce){.world-intro *{transition:none!important;animation:none!important}}
+
+.log-stats>div{padding:18px 12px;text-align:center;align-items:center;gap:8px}
+.log-stats strong{font-size:clamp(2.4rem,7vw,4.5rem);line-height:1}
+.log-stats .recap-person{font-weight:700;font-size:.87rem;overflow-wrap:anywhere}

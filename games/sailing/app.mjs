@@ -1,4 +1,5 @@
 import { createLocalSession, scenarios } from './local-session.mjs';
+import { crewRecap } from './presentation.mjs';
 import { createCueTracker, createSoundPlayer } from './audio.mjs';
 import { createHelmLever, directionStickPoint } from './helm-input.mjs';
 const $=id=>document.getElementById(id);
@@ -89,29 +90,21 @@ function cards(players){
   }));
 }
 function health(element,ship){const pct=clamp(ship.hp/ship.maxHp*100,0,100);element.style.width=pct+'%';element.style.background=pct>65?'#78d791':pct>25?'#ffcc65':'#ed6667';element.setAttribute('aria-valuenow',String(Math.round(pct)));element.setAttribute('aria-valuetext',Math.ceil(ship.hp)+' of '+ship.maxHp+' hull HP');}
-function duration(seconds){const n=Math.floor(seconds??0);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
 const encounterName=mode=>mode==='battle'?'Battle':mode==='minefield'?'Minefield':'Chase';
-const accuracy=r=>r.hits+r.misses?Math.round(100*r.hits/(r.hits+r.misses))+'%':'—';
-function textRow(label,copy,color){
-  const row=document.createElement('div'),name=document.createElement('strong'),detail=document.createElement('span');
-  name.textContent=label;detail.textContent=copy;if(color)name.style.color=color;row.append(name,detail);return row;
-}
 function renderLog(s){
-  const final=s.phase==='victory'||s.phase==='failed',victory=s.phase==='victory',report=s.report,stats=final?s.voyage:report;
-  $('log-panel').dataset.outcome=victory?'victory':s.phase==='failed'?'failed':'success';
-  $('log-kicker').textContent=victory?'Voyage complete':s.phase==='failed'?'Voyage ended':'Captain’s log · Round '+report.round+(s.roundTotal?' of '+s.roundTotal:'');
-  $('log-title').textContent=victory?'You win!':s.phase==='failed'?'Ship lost':encounterName(report.encounter)+' complete';
-  $('log-subtitle').textContent=victory?'All '+s.roundTotal+' encounters cleared. Fair winds, crew!':s.phase==='failed'?'Cleared '+stats.roundsCleared+(s.roundTotal?' of '+s.roundTotal:'')+' encounters before the ship sank.':'The crew made it through with '+Math.ceil(report.hullHp)+' / '+report.maxHp+' hull HP.';
-  show('log-advance',s.phase==='debrief');show('log-menu',s.phase!=='debrief');show('log-history',final);
+  const victory=s.phase==='victory',failed=s.phase==='failed',report=s.report;
+  $('log-panel').dataset.outcome=victory?'victory':failed?'failed':'success';
+  $('log-kicker').textContent=victory?'Voyage complete':failed?'Voyage ended':'Captain’s log · Round '+report.round+(s.roundTotal?' of '+s.roundTotal:'');
+  $('log-title').textContent=victory?'You win!':failed?'Ship lost':encounterName(report.encounter)+' complete';
+  $('log-subtitle').textContent=victory?'Fair winds, crew!':failed?'The fish have a new home.':'A fine day to be mostly afloat.';
+  show('log-advance',s.phase==='debrief');show('log-menu',s.phase!=='debrief');
   if(s.phase==='debrief'){$('log-reward').textContent=s.reward.total+' upgrade roll'+(s.reward.total===1?'':'s')+' per active role · '+s.reward.base+' completion + '+s.reward.pickups+' treasure';$('log-countdown').textContent='Upgrades in '+Math.ceil(s.remaining/1000)+'…';}
-  const key=JSON.stringify([s.phase,stats,report,s.upgrades]);if(key===lastLog)return;lastLog=key;
-  const metrics=[['Time at sea',duration(stats.elapsed)],['Distance sailed',Math.round(stats.distance)+' m'],['Treasure collected',stats.treasure],['Hull hits taken',stats.hullHits],['Hull damage',Math.round(stats.hullDamage*10)/10+' HP'],['Shots fired',stats.fired],['Shots hit',stats.hits],['Missed shots',stats.misses],['In flight at end',stats.unresolved],['Accuracy',accuracy(stats)],['Enemy ships sunk',stats.shipsSunk],['Towers / mines',stats.towersDestroyed+' / '+stats.minesDetonated]];
-  $('log-stats').replaceChildren(...metrics.map(([label,value])=>{const box=document.createElement('div'),v=document.createElement('strong'),l=document.createElement('small');v.textContent=value;l.textContent=label;box.append(v,l);return box;}));
-  $('log-gunners').replaceChildren(...(stats.gunners.length?stats.gunners.map(g=>textRow(roleLabel(g.role)+' · '+g.name,g.hits+' hit · '+g.misses+' missed · '+g.unresolved+' in flight · '+accuracy(g),g.color)):[textRow('No gunners','No shots recorded')]));
-  if(final){
-    $('log-rounds').replaceChildren(...stats.rounds.map(r=>textRow('Round '+r.round+' · '+encounterName(r.encounter),(r.outcome==='won'?'Cleared':'Lost')+' · '+duration(r.elapsed))));
-    $('log-upgrades').replaceChildren(...(s.upgrades??[]).map(u=>textRow(roleLabel(u.role)+(u.bot?' (bot)':''),u.history.join(', ')||'No upgrades')));
-  }
+  const rows=crewRecap(s),key=JSON.stringify([s.phase,rows]);if(key===lastLog)return;lastLog=key;
+  $('log-stats').replaceChildren(...rows.map(({role,name,color,label,value})=>{
+    const card=document.createElement('div'),person=document.createElement('small'),v=document.createElement('strong'),l=document.createElement('small');
+    person.className='recap-person';person.textContent=roleLabel(role)+' · '+name;if(color)person.style.color=color;
+    v.textContent=value;l.textContent=label;card.append(person,v,l);return card;
+  }));
 }
 function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=s.phase==='lobby',finished=['won','failed','victory'].includes(s.phase);
@@ -141,7 +134,7 @@ function render(){
   if(drafting){
     if(activePointer!==null||helmLever.command()||torpedoLever.command())release(false);
     $('upgrade-title').textContent='Upgrade your ship';
-    $('upgrade-last-report').textContent=s.report?'Round '+s.report.round+' · '+duration(s.report.elapsed)+' at sea · '+s.report.hits+' hits · '+s.report.misses+' misses · '+s.report.treasure+' treasure':'';
+    $('upgrade-last-report').textContent=s.report?'Round '+s.report.round+' complete':'';
     $('upgrade-reward').textContent=s.reward.base+' completion + '+s.reward.pickups+' treasure = '+s.reward.total+' rolls per active role';
     $('upgrade-hull').textContent='Next encounter · '+s.nextHull.maxHp+' maximum HP · '+s.nextHull.armor+' armor';
     $('upgrade-status').textContent=s.phase==='next'?'Starting in '+Math.ceil(s.remaining/1000)+'…':s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':me?.role==='carpenter'?'Carpenter upgrades coming later':'Waiting for crew';

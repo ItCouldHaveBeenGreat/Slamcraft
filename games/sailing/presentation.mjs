@@ -37,3 +37,15 @@ export function sinkingPose(elapsedMs,duration=5000){
   return {visible:t<.8,depth:3.1*eased,tilt:.65*eased,
     burst:Math.min(1,t/.24),smoke:Math.max(0,Math.min(1,t/.08,(.94-t)/.36)),progress:t};
 }
+
+// The UI shows a playful, compact subset of the authoritative report.
+export function crewRecap(state){
+  const totals=state.phase==='victory'||state.phase==='failed'?state.voyage:state.report;
+  if(!totals)return [];
+  const helm=state.players.find(p=>p.role==='helm');
+  const rows=helm?[{role:'helm',name:helm.name,color:helm.color,label:'Hull hits taken',value:totals.hullHits}]:[];
+  for(const g of [...totals.gunners].sort((a,b)=>a.role.localeCompare(b.role))){
+    rows.push({role:g.role,name:g.name,color:g.color,label:'Shots missed',value:g.misses});
+  }
+  return rows;
+}

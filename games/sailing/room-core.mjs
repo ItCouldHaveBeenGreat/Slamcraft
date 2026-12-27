@@ -133,7 +133,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   // Identify the connected blast cluster at the actual predicted landing point.
   function mineAim(room,bot,target){
     const g=room.game,ship=g.ship,w=weaponProfile(weaponType(room,bot),g.config,bot.id);
-    if(!g.course.clearMines||!target||!w.blastRadius)return null;
+    if(!target||(!g.course.clearMines&&!target.rewardCache)||!w.blastRadius)return null;
     const dx=target.x-ship.x,dz=target.z-ship.z,d=direction(ship.heading);
     const forward=dx*d.x+dz*d.z,lateral=Math.abs(dx*d.z-dz*d.x);
     if(forward<=0||lateral>2.5||Math.hypot(dx,dz)>ship.sight+target.r)return null;
@@ -167,7 +167,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         // Deterministic nearest viable target. Reserve a pending shot as soon as aiming begins.
         const candidates=[...g.enemies].sort((a,b)=>Math.hypot(a.x-g.ship.x,a.z-g.ship.z)-Math.hypot(b.x-g.ship.x,b.z-g.ship.z)||a.id-b.id);
         kind='enemy';for(const e of candidates){aim=botAim(room,bot,e);if(aim){target=e;break;}}
-        if(!aim&&g.course.clearMines){kind='mine';for(const m of [...g.mines].sort((a,b)=>Math.hypot(a.x-g.ship.x,a.z-g.ship.z)-Math.hypot(b.x-g.ship.x,b.z-g.ship.z))){aim=mineAim(room,bot,m);if(aim){target=m;break;}}}
+        if(!aim&&(g.course.clearMines||g.mines.some(m=>m.rewardCache))){kind='mine';for(const m of [...g.mines].sort((a,b)=>Math.hypot(a.x-g.ship.x,a.z-g.ship.z)-Math.hypot(b.x-g.ship.x,b.z-g.ship.z))){aim=mineAim(room,bot,m);if(aim){target=m;break;}}}
         if(!aim)continue;
         bot.pending={kind,targetId:target.id,fireAt:g.time+bot.reaction,mineIds:aim.mineIds};
       }

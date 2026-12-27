@@ -1,6 +1,6 @@
 export const defaults = Object.freeze({
   maxSpeed: 3.5, acceleration: 1.2, neutralBrake: .65, activeBrake: 2, turnSpeed: 70,
-  radius: .9, maxHp: 100, armor: 0, sight: 22,
+  radius: .9, terrainRadius: .63, maxHp: 100, armor: 0, sight: 22,
   minRange: 4, maxRange: 30, minShotSpeed: 4, maxShotSpeed: 5.5, reload: 2, shotDamage: 20,
   mineRadius: .65, mineDamage: 30, mineBlastRadius: 4.5, mineChainRadius: 3, blastDuration: .75,
 });
@@ -47,22 +47,29 @@ export function weaponProfile(type,config=defaults,owner){
 export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
 export const map = Object.freeze({
   gunnerBots:true,pursuit:{firstAt:30,interval:20,tripleAt:70},chaserLanes:[-13,13,-16,16],
-  towers:[{id:7,reefId:1,bearing:90},{id:8,reefId:9,bearing:90}],
+  towers:[{id:7,reefId:1,bearing:90},{id:8,reefId:9,bearing:90},
+    {id:9,reefId:21,bearing:15},{id:10,reefId:22,bearing:165}],
   left: -18, right: 18, start: 4, end: -400,
   goal: { x: 0, z: -390, r: 3 },
-  pickups:[{id:0,x:5,z:-46,r:.7},{id:1,x:-12,z:-83,r:.7},{id:2,x:5,z:-219,r:.7},
-    {id:3,x:-15,z:-236,r:.7},{id:4,x:15.6,z:-334,r:.7}],
+  // Inlet: enter from the south and reverse course. Cache: clear ring and survive towers.
+  pickups:[{id:0,x:-15.4,z:-140.5,r:.7},{id:1,x:-12.5,z:-265,r:.7}],
   reefs: [
     [0,-18,2.6],[-8,-37,3.1],[5,-57,3.4],[0,-81,3.8],[-5,-105,2.7],
     [4,-134,4.7],[-3,-158,3.8],[0,-184,4.1],[8,-207,3.5],[-6,-232,3.8],
     [0,-256,4.5],[3,-280,3.2],[-4,-306,4.4],[7,-331,4],[-2,-356,3.8],
     [-8,-377,3.1],
-  ].map(([x,z,r],id)=>({id,x,z,r,kind:['rock','palm','coral'][id%3]})),
+    // Overlapping rocky arm and cap form a single closed-north inlet against the west cliff.
+    [-9.3,-128,3.65],[-9.3,-134,3.65],[-9.3,-140,3.65],[-9.3,-146,3.65],[-15,-147,3.6],
+    // Two high-risk tower islands flanking the fortified cache.
+    [-15,-254,2.4],[-15,-276,2.4],
+  ].map(([x,z,r],id)=>({id,x,z,r,kind:id>=16?'rock':['rock','palm','coral'][id%3]})),
   mines: [
     [4,-9],[-3,-28],[3,-46],[.4,-46],[-2.2,-46],[-2,-68],[5,-92],[2.4,-92],[-.2,-92],[-3,-119],
     [1,-145],[4,-172],[-4,-195],[2,-219],[5,-244],[-4,-268],
     [0,-293],[3,-318],[-4,-344],[5,-368],
-  ].map(([x,z],id)=>({id,x,z})),
+    // Six overlapping hull-contact circles form a closed ring; all chain together.
+    [-10,-265],[-11.25,-267.165],[-13.75,-267.165],[-15,-265],[-13.75,-262.835],[-11.25,-262.835],
+  ].map(([x,z],id)=>({id,x,z,...(id>=20?{rewardCache:true}:{})})),
   enemies:[...[[-8,-48],[-7,-111],[-9,-202],[-7,-299]].map(([x,z],id)=>({id,x,z,type:'explosive',heading:180})),
     ...[[-8,-83],[-9,-172],[-8,-270]].map(([x,z],id)=>({id:id+4,x,z,type:'cannon',heading:180}))],
 });
@@ -285,7 +292,7 @@ export function createEncounter(config=defaults,course=map) {
   const explosions=[],enemyTerrainContacts=new Map(),enemyPairContacts=new Set();
   let time=0,phase='playing',nextShot=0,goal=course.goal??null,goalCreatedAt=-Infinity;
   function resolveTerrain(body,attributes,oldContacts){
-    const impact=body.speed,nextContacts=new Set(),radius=attributes.radius;
+    const impact=body.speed,nextContacts=new Set(),radius=attributes.terrainRadius??attributes.radius;
     function contact(id,nx,nz,depth){
       nextContacts.add(id);
       const fresh=!oldContacts.has(id);

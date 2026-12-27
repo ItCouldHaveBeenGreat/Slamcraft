@@ -18,11 +18,11 @@ test('north heading moves toward negative z; solid reef damage and goal outcome'
   const course={left:-5,right:5,start:2,end:-12,goal:{x:0,z:-10,r:1},reefs:[{id:0,x:0,z:-3,r:1}]};
   const g=createEncounter(defaults,course);
   for(let i=0;i<100;i++)g.step({x:0,y:1});
-  assert.ok(g.ship.z>=-1.1-1e-7);assert.ok(g.ship.hp<100);assert.ok(g.ship.hp>75);
+  assert.ok(g.ship.z>=-3+1+defaults.terrainRadius-1e-7);assert.ok(g.ship.hp<100);assert.ok(g.ship.hp>75);
   assert.ok(g.ship.speed<1);
   g.ship.x=0;g.ship.z=-9.5;g.step({x:0,y:0});assert.equal(g.phase,'won');
   const dead=createEncounter(defaults,course);dead.ship.hp=0;dead.ship.z=-10;dead.step({x:0,y:0});assert.equal(dead.phase,'failed');
-  const wall=createEncounter(defaults,course);wall.ship.x=4;wall.ship.heading=90;wall.ship.speed=3;wall.step({x:0,y:1},.1);assert.ok(wall.ship.x<=4.1);assert.ok(wall.ship.hp<100);
+  const wall=createEncounter(defaults,course);wall.ship.x=4.2;wall.ship.heading=90;wall.ship.speed=3;wall.step({x:0,y:1},.1);assert.ok(wall.ship.x<=5-defaults.terrainRadius);assert.ok(wall.ship.hp<100);
 });
 test('charge controls range separately, shots use world direction and weapon cooldown, hit testing crosses obstacles',()=>{
   const a=shotParameters(.2),b=shotParameters(1);assert.ok(b.range>a.range);assert.ok(b.speed>a.speed);assert.ok(b.range/a.range>b.speed/a.speed);
@@ -80,4 +80,21 @@ test('the shorter Chase course has a collision-free navigation route around two 
   assert.equal(g.phase,'won');
   assert.equal(g.ship.hp,defaults.maxHp);
   assert.ok(g.time>=100&&g.time<=130, 'route took '+g.time+' seconds');
+  assert.equal(g.collected,0);
+});
+
+test('crew terrain radius is 30% smaller without changing combat or pickup radius',()=>{
+  assert.equal(defaults.terrainRadius,defaults.radius*.7);
+  const course={left:-5,right:5,start:4,end:-20,reefs:[{id:0,x:0,z:-4,r:1}],pickups:[{id:0,x:3.1,z:-8,r:.7}]};
+  const g=createEncounter(defaults,course);g.ship.x=1.74;
+  for(let i=0;i<150;i++)g.step({x:0,y:1});
+  assert.ok(g.ship.z<-8);assert.equal(g.ship.hp,100);
+  // 1.36 from the collectible: outside terrain radius + pickup radius (1.33)
+  // but inside the unchanged combat/pickup radius + pickup radius (1.6).
+  assert.equal(g.collected,1);
+  const old=createEncounter({...defaults,terrainRadius:defaults.radius},course);old.ship.x=1.74;
+  for(let i=0;i<150;i++)old.step({x:0,y:1});
+  assert.ok(old.ship.hp<100);
+  const cliff=createEncounter(defaults,{...course,reefs:[],pickups:[]});
+  cliff.ship.x=4.3;cliff.step({x:0,y:1});assert.equal(cliff.ship.x,4.3);assert.equal(cliff.ship.hp,100);
 });
