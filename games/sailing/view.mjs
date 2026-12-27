@@ -285,7 +285,7 @@ export function createView(container){
   for(let z=0;z<9;z++)for(let x=0;x<9;x++){
     const l=line(0xa8d7d8,false);points(l,[[-.32,.03,0],[0,.03,-.045],[.32,.03,0]]);scene.add(l);ripples.push({l,x,z});
   }
-  const pickups=new Map(),reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map();
+  const pickups=new Map(),reefs=new Map(),shots=new Map(),aims=new Map(),mines=new Map(),blasts=new Map(),beams=new Map();
   const shotMotion=createShotInterpolator(),enemyMotion=createShotInterpolator(),enemyShips=new Map();
   let state,current=null,mapBuilt=false,snapshotAt=0;
   function resize(){const w=container.clientWidth||1,h=container.clientHeight||1,aspect=w/h,v=27;camera.left=-v*aspect/2;camera.right=v*aspect/2;camera.top=v/2;camera.bottom=-v/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
@@ -293,7 +293,7 @@ export function createView(container){
   function update(s){if(!s.ship)return;
     const now=performance.now();
     if(state&&(s.round!==state.round||s.encounterSerial!==state.encounterSerial)){
-      for(const m of [pickups,reefs,shots,aims,mines,blasts,enemyShips])synchronize(m,[],()=>{},()=>{});
+      for(const m of [pickups,reefs,shots,aims,mines,blasts,beams,enemyShips])synchronize(m,[],()=>{},()=>{});
       for(const child of [...boundary.children]){boundary.remove(child);child.geometry?.dispose();child.material?.dispose();}
       current=null;mapBuilt=false;shotMotion.update([],0,now,false);enemyMotion.update([],0,now,false);
     }
@@ -418,8 +418,28 @@ export function createView(container){
       }
     });
     synchronize(shots,shotMotion.sample(t),makeProjectile,(o,p)=>updateProjectile(o,p,t,state,current));
+    synchronize(beams,state.beams||[],p=>{
+      const g=new THREE.Group();g.add(makeTracer(p.color,1,false),makeTracer(0xffffff,1,false));return g;
+    },(o,p)=>{
+      if(o.userData.started===undefined)o.userData.started=t-Math.max(0,state.elapsed-p.startedAt)*1000;
+      const age=Math.max(0,(t-o.userData.started)/1000,state.elapsed-p.startedAt),fade=Math.max(0,1-age/p.duration);
+      const len=Math.hypot(p.dx,p.dz),ox=p.x-current.x,oz=p.z-current.z;
+      // Only draw the part of the beam inside the crew's sight circle.
+      const ux=len?p.dx/len:0,uz=len?p.dz/len:0,b=ox*ux+oz*uz,disc=b*b+s.sight*s.sight-ox*ox-oz*oz;
+      const lo=disc>0?Math.max(0,-b-Math.sqrt(disc)):0,hi=disc>0?Math.min(len,-b+Math.sqrt(disc)):0;
+      const a=new THREE.Vector3(p.x+ux*lo,.9,p.z+uz*lo),end=new THREE.Vector3(p.x+ux*hi,.9,p.z+uz*hi);
+      o.visible=fade>0&&hi>lo;
+      for(const [i,part] of o.children.entries()){
+        paintTracer(part,o.visible?[{a,b:end,width:(i?.11:.38)*(.4+.6*p.charge)*(.5+.5*fade)}]:[]);
+        part.children[0].material.opacity=fade;
+      }
+    });
     synchronize(aims,state.aims||[],p=>{
       const g=new THREE.Group(),beam=makeTracer(p.color,64);g.add(beam);
+      if(p.weapon==='laser'){
+        const glow=new THREE.Mesh(new THREE.SphereGeometry(.35,12,8),new THREE.MeshBasicMaterial({color:p.color||0xffffff,transparent:true,depthWrite:false}));
+        g.add(glow);
+      }
       if(p.weapon==='mortar'){
         const cluster=new THREE.Group();
         const count=p.landings?.length??1;
@@ -456,7 +476,12 @@ export function createView(container){
           b:new THREE.Vector3(current.x+dx*end,.15,current.z+dz*end),width:.085});
       }
       paintTracer(o.children[0],segments);
-      const cluster=o.children[1];if(cluster){const landings=p.landings??[{x:dx*intended,z:dz*intended}];
+      if(p.weapon==='laser'){
+        const glow=o.children[1],charge=p.charge??0;
+        glow.position.set(current.x+dx*.55,.95,current.z+dz*.55);
+        glow.scale.setScalar(.3+charge*1.7);glow.material.opacity=.3+charge*.65;glow.visible=charge>0;
+      }
+      const cluster=p.weapon==='mortar'?o.children[1]:null;if(cluster){const landings=p.landings??[{x:dx*intended,z:dz*intended}];
         cluster.children.forEach((ring,i)=>{const point=landings[i];ring.visible=!!point&&Math.hypot(point.x,point.z)<=s.sight;if(ring.userData.cooldown)ring.userData.cooldown.visible=!!p.coolingDown;if(point)ring.position.set(current.x+point.x,.17,current.z+point.z);});}
     });
     renderer.render(scene,camera);

@@ -48,7 +48,7 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Incendiary rounds | Damaging hits add one burn stack (1 HP/s per stack) for 10s; refresh duration, cap 20 | No |
 | Heavy ammunition | +15% weapon damage | Yes |
 | Quick reload | Reduce reload duration by 10% | Yes |
-| Improved powder | +10% projectile speed (torpedo maximum and launch speed if equipped) | Yes |
+| Improved powder | +10% projectile speed (torpedo maximum and launch speed if equipped) | Yes, except laser |
 | Wider blast | +20% splash radius | Yes, only if current weapon has splash |
 | Hull regeneration | +1 shared HP per second | Yes |
 | Reinforced hull | +20 shared maximum HP | Yes |
@@ -63,7 +63,7 @@ Proposed weapon-switch semantics: one equipped weapon per gunner in the first ve
 ### The Juice is Loose
 
 - Single helm card. All mine blast damage to the crew (including chain reactions) is multiplied by 0.25 after normal falloff and flat armor. Enemy damage and non-mine damage are unchanged. Direct swept hull contact with a live mine starts or refreshes a 15-second boost; shooting a mine or getting caught in its blast alone does not grant a boost.
-- While boosted, maximum speed and acceleration are 2.5× their upgraded normal values (+150%); existing steering/braking and collisions still apply. No stacking multiplier or instant speed jump; on expiry cap speed at the normal maximum. Only active simulation time counts, and reset transient boost on new encounter. Show remaining boost time on the display and helm phone.
+- While boosted, maximum speed and acceleration are 2.5× their upgraded normal values (+150%); existing steering/braking and collisions still apply. No stacking multiplier or instant speed jump; on expiry cap speed at the normal maximum. Only active simulation time counts, and reset transient boost on new encounter. Show remaining boost time on the display and helm phone. Provide static Helm — The Juice is Loose fixture with mines and +1 HP/s regeneration for isolated playtesting.
 
 ### Carpenter (future, not implemented)
 

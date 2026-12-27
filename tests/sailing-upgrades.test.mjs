@@ -52,7 +52,7 @@ test('private rolls are stable, replay rejected, bots auto-draft and next round 
     core.tick();
   }
   assert.equal(display.phase,'next');core.tick();assert.equal(display.phase,'playing');assert.equal(display.round,2);assert.equal(display.encounter,'minefield');
-  assert.ok(Math.abs(g.config.maxSpeed-defaults.maxSpeed*1.2**3)<1e-8);assert.equal(pstate.weapon.type,'rapid');assert.equal(display.collected,0);assert.equal(display.pickups.length,0);
+  assert.ok(Math.abs(g.config.maxSpeed-defaults.maxSpeed*1.2**3)<1e-8);assert.equal(pstate.weapon.type,'laser');assert.equal(display.collected,0);assert.equal(display.pickups.length,0);
 });
 test('static upgrade fixture exposes three selectable rolls in local state',()=>{
   let state;const s=createLocalSession({mode:'dev-upgrades',onState:v=>state=v});s.tick();assert.equal(state.phase,'upgrading');assert.equal(state.draft.remaining,3);

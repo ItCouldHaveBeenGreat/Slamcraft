@@ -15,12 +15,12 @@ test('both decks offer repeatable shared hull and armor, including bots and all 
   assert.ok(apply(helm,'iron-bands'));assert.ok(apply(gun,'iron-bands'));assert.ok(apply(bot,'iron-bands'));assert.ok(apply(bot,'iron-bands'));
   assert.ok(apply(gun,'rapid'));assert.ok(apply(gun,'reinforced-hull'));
   const seats={helm,'gunner-1':gun,'gunner-2':bot};
-  assert.deepEqual(sharedHull(seats),{maxHp:180,armor:4});
+  assert.deepEqual(sharedHull(seats),{maxHp:180,armor:4,regeneration:0});
   const config=runConfig(seats,[{role:'gunner-1',id:'human'}]);
   assert.equal(config.maxHp,180);assert.equal(config.armor,4);assert.equal(config.maxSpeed,defaults.maxSpeed);assert.equal(weaponProfile('rapid',config,'human').shotDamage,6);
   const g=createEncounter(config,course({mines:[{id:0,x:0,z:0}]}));
   assert.equal(g.ship.hp,180);g.step(neutral);assert.equal(g.ship.hp,154);assert.equal(g.report().hullDamage,26);
-  assert.deepEqual(sharedHull({helm:makeSeat('helm'),'gunner-1':makeSeat('gunner-1')}),{maxHp:100,armor:0});
+  assert.deepEqual(sharedHull({helm:makeSeat('helm'),'gunner-1':makeSeat('gunner-1')}),{maxHp:100,armor:0,regeneration:0});
 });
 test('authority previews combined shared durability across human and bot choices and applies it only next encounter',()=>{
   let id=0,g,display,hstate,pstate,drawCalls=0;
@@ -31,7 +31,7 @@ test('authority previews combined shared durability across human and bot choices
   const connect=(member,send)=>core.connect(member.key,{send:v=>send(structuredClone(v)),close(){}});
   connect(room,s=>display=s);const h=connect(helm,s=>hstate=s),p=connect(gun,s=>pstate=s);
   h.receive({type:'ready',ready:true});p.receive({type:'ready',ready:true});core.tick(0);core.tick(0);core.tick();
-  assert.equal(display.phase,'upgrading');assert.deepEqual(display.nextHull,{maxHp:100,armor:2});
+  assert.equal(display.phase,'upgrading');assert.deepEqual(display.nextHull,{maxHp:100,armor:2,regeneration:0});
   assert.equal(display.ship.maxHp,100);assert.equal(display.hullArmor,0);assert.equal(display.report.maxHp,100);
   h.receive({type:'upgrade',rollId:hstate.draft.rollId,cardId:'reinforced-hull'});
   p.receive({type:'upgrade',rollId:pstate.draft.rollId,cardId:'iron-bands'});core.tick();

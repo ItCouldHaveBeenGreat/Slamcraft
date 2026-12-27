@@ -1,6 +1,6 @@
 export const defaults = Object.freeze({
   maxSpeed: 3.5, acceleration: 1.2, neutralBrake: .65, activeBrake: 2, turnSpeed: 70,
-  radius: .9, terrainRadius: .63, maxHp: 100, armor: 0, sight: 22,
+  radius: .9, terrainRadius: .63, maxHp: 100, armor: 0, regeneration: 0, juice: false, sight: 22,
   minRange: 4, maxRange: 30, minShotSpeed: 4, maxShotSpeed: 5.5, reload: 2, shotDamage: 20,
   mineRadius: .65, mineDamage: 30, mineBlastRadius: 4.5, mineChainRadius: 3, blastDuration: .75,
 });
@@ -30,6 +30,7 @@ export const towerDefaults=Object.freeze({...cannonDefaults,type:'tower',radius:
 export const specialWeapons=Object.freeze({
   torpedo:Object.freeze({name:'Guided torpedo',minRange:6,maxRange:6,minShotSpeed:2.8,maxShotSpeed:3,shotDamage:65,reload:10,
     radius:.25,maxSpeed:3,acceleration:18,turnSpeed:125,neutralBrake:1,activeBrake:5,lifetime:10,blastRadius:4.5}),
+  laser:Object.freeze({name:'Charge laser',minRange:24,maxRange:24,minShotSpeed:0,maxShotSpeed:0,shotDamage:60,reload:2,chargeTime:2}),
   rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:8,maxShotSpeed:8,shotDamage:6,reload:.3}),
   'heavy-mortar':Object.freeze({name:'Heavy mortar',minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,shotDamage:48,reload:3.5,blastRadius:2.6,peak:3.5}),
   mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,shotDamage:36,reload:3.5,blastRadius:1.9,peak:3.5}),
@@ -244,11 +245,11 @@ export function chaserMovementAttributes(attributes,distance,laneOffset){
     neutralBrake:attributes.neutralBrake+(attributes.pursuitNeutralBrake-attributes.neutralBrake)*f};
 }
 export function createEncounter(config=defaults,course=map) {
-  const ship={x:0,z:0,heading:0,speed:0,hp:config.maxHp,maxHp:config.maxHp,sight:config.sight};
+  const ship={x:0,z:0,heading:0,speed:0,hp:config.maxHp,maxHp:config.maxHp,sight:config.sight,juiceRemaining:0};
   const pickups=(course.pickups??[]).map(p=>({...p,r:p.r??.7}));let collected=0;
   const sounds=[];let soundId=0;
   function sound(kind,body){sounds.push({id:++soundId,kind,x:body.x,z:body.z,at:time});if(sounds.length>128)sounds.shift();}
-  const shots=[],lastFire=new Map(),contacts=new Set();
+  const shots=[],beams=[],lastFire=new Map(),contacts=new Set();
   const statistics={distance:0,hullHits:0,hullDamage:0,shipsSunk:0,towersDestroyed:0,minesDetonated:0},gunners=new Map();
   function gunnerStats(owner){
     if(!gunners.has(owner))gunners.set(owner,{fired:0,hits:0,misses:0});
@@ -334,7 +335,7 @@ export function createEncounter(config=defaults,course=map) {
       if(kind==='enemy'&&target.type!=='explosive'){destructionEffect('enemy:'+target.id,target,target.type==='boss'?target.r*2:2.2);continue;}
       const radius=kind==='mine'?config.mineBlastRadius:target.attrs.blastRadius;
       const maxDamage=kind==='mine'?config.mineDamage:target.attrs.blastDamage;
-      hullDamage(blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor),false);
+      hullDamage(blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor)*(kind==='mine'&&config.juice ? .25 : 1),false);
       sound('explosion',target);
       explosions.push({id:kind==='mine'?target.id:'enemy:'+target.id,kind:kind==='mine'?'mine':'explosive',x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
       for(const enemy of enemies){
@@ -469,6 +470,10 @@ export function createEncounter(config=defaults,course=map) {
   function step(input,dt=1/30) {
     if(phase!=='playing')return;
     time+=dt;
+    if(ship.hp>0)ship.hp=Math.min(ship.maxHp,ship.hp+(config.regeneration??0)*dt);
+    ship.juiceRemaining=Math.max(0,ship.juiceRemaining-dt);
+    if(ship.juiceRemaining<1e-8)ship.juiceRemaining=0;
+    for(let i=beams.length-1;i>=0;i--)if(time-beams[i].startedAt>=beams[i].duration)beams.splice(i,1);
     for(const e of [...enemies])if(e.burn){
       const b=e.burn;while(b.next<=Math.min(time,b.expires)+1e-8&&e.hp>0){e.hp=Math.max(0,e.hp-b.stacks);b.next+=1;}
       if(e.hp<=0)detonate('enemy',e);else if(time>=b.expires-1e-8)delete e.burn;
@@ -478,7 +483,7 @@ export function createEncounter(config=defaults,course=map) {
     }
     for(let i=explosions.length-1;i>=0;i--)if(time-explosions[i].startedAt>=explosions[i].duration)explosions.splice(i,1);
     const previous=point(ship),enemyPrevious=new Map(enemies.map(e=>[e,point(e)]));
-    moveShip(ship,input,dt,config);resolveTerrain(ship,config,contacts);
+    moveShip(ship,input,dt,ship.juiceRemaining>0?{...config,maxSpeed:config.maxSpeed*2.5,acceleration:config.acceleration*2.5}:config);resolveTerrain(ship,config,contacts);
     for(const e of enemies){
       if(Math.hypot(e.x-ship.x,e.z-ship.z)<=e.attrs.activationRadius)e.active=true;
       if(!e.active||e.type==='tower')continue;
@@ -497,7 +502,10 @@ export function createEncounter(config=defaults,course=map) {
     const hullDx=ship.x-previous.x,hullDz=ship.z-previous.z;
     const mineContacts=mines.map(mine=>({mine,t:segmentCircleEntry(previous.x,previous.z,hullDx,hullDz,{...mine,r:mine.r+config.radius})}))
       .filter(contact=>contact.t!==null).sort((a,b)=>a.t-b.t);
-    for(const {mine,t} of mineContacts)detonate('mine',mine,previous.x+hullDx*t,previous.z+hullDz*t);
+    for(const {mine,t} of mineContacts)if(mines.includes(mine)){
+      if(config.juice&&ship.hp>0)ship.juiceRemaining=15;
+      detonate('mine',mine,previous.x+hullDx*t,previous.z+hullDz*t);
+    }
     for(const e of [...enemies]){
       if(!enemies.includes(e)||e.type==='tower')continue;
       const start=enemyPrevious.get(e),dx=e.x-start.x,dz=e.z-start.z;
@@ -626,12 +634,32 @@ export function createEncounter(config=defaults,course=map) {
   function clearTorpedoInput(owner){
     for(const s of shots)if(s.kind==='torpedo'&&(owner===undefined||s.owner===owner)){s.input={x:0,y:0};s.controlUntil=0;}
   }
+  function fireLaser(owner,color,angle,power,w){
+    const d=direction(angle),offset=config.radius+.1,x=ship.x+d.x*offset,z=ship.z+d.z*offset;
+    const range=Math.max(0,Math.min(w.maxRange,
+      d.x>0?(course.right-x)/d.x:d.x<0?(course.left-x)/d.x:Infinity,
+      d.z>0?(course.start-z)/d.z:d.z<0?(course.end-z)/d.z:Infinity));
+    const dx=d.x*range,dz=d.z*range,amount=w.shotDamage*clamp(power,0,1);
+    const targets=enemies.filter(e=>segmentCircleEntry(x,z,dx,dz,e)!==null);
+    const hitMines=mines.filter(m=>segmentCircleEntry(x,z,dx,dz,m)!==null);
+    let hit=hitMines.length>0;const dead=[];
+    for(const e of targets){
+      const loss=damage(amount,e.attrs.armor);if(loss>0&&e.hp>0)hit=true;
+      hitEnemy(e,loss,w);if(e.hp<=0)dead.push(e);
+    }
+    for(const e of dead)detonate('enemy',e);
+    for(const m of hitMines)detonate('mine',m);
+    beams.push({id:++nextShot,owner,color,x,z,dx,dz,charge:clamp(power,0,1),startedAt:time,duration:.35});
+    const stats=gunnerStats(owner);stats.fired++;stats[hit?'hits':'misses']++;
+    lastFire.set(owner,time);sound('laser',ship);return true;
+  }
   function fire(owner,color,angle,power,type='mortar') {
     if(type!=='cannon'&&!Object.hasOwn(specialWeapons,type))type='mortar';
     const w=weaponProfile(type,config,owner),mortar=type==='mortar'||type==='heavy-mortar';
     const count=mortar&&w.salvoCount===3?3:1;
-    if(phase!=='playing'||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||
-        time-(lastFire.get(owner)??-Infinity)<w.reload-1e-8||shots.length+count>100||activeTorpedo(owner)) return false;
+    if(phase!=='playing'||ship.hp<=0||!Number.isFinite(angle)||!Number.isFinite(power)||power<=0||
+        time-(lastFire.get(owner)??-Infinity)<w.reload-1e-8||(type!=='laser'&&shots.length+count>100)||activeTorpedo(owner)) return false;
+    if(type==='laser')return fireLaser(owner,color,angle,power,w);
     const offset=config.radius+.1,d=direction(angle),parameters=shotParameters(power,w);
     const trajectories=mortar?mortarSalvo(angle,power,w,offset):[{dx:d.x,dz:d.z,...parameters}];
     lastFire.set(owner,time);sound(type==='rapid'?'rapid':type==='torpedo'?'torpedo':'cannon',ship);
@@ -649,11 +677,11 @@ export function createEncounter(config=defaults,course=map) {
   function weaponStatus(owner,type='mortar'){
     const w=weaponProfile(type,config,owner),remaining=Math.max(0,w.reload-(time-(lastFire.get(owner)??-Infinity)));
     const status={name:w.name,damage:w.shotDamage,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,reload:w.reload,remaining:remaining<1e-8?0:remaining};
-    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;if(w.salvoCount===3)status.salvoCount=3;}
+    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;if(w.salvoCount===3)status.salvoCount=3;if(type==='laser'){status.chargeTime=w.chargeTime;status.range=w.maxRange;}}
     const torpedo=activeTorpedo(owner);
     if(torpedo)status.torpedo={id:torpedo.id,heading:torpedo.heading,speed:torpedo.speed,remaining:torpedo.ttl,input:torpedo.controlUntil>time?{...torpedo.input}:{x:0,y:0}};
     return status;
   }
-  return {ship,soundEvents:sounds,shots,mines,enemies,explosions,pickups,report,get collected(){return collected},step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
+  return {ship,soundEvents:sounds,shots,beams,mines,enemies,explosions,pickups,report,get collected(){return collected},step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,
     launchTorpedo:(owner,color)=>fire(owner,color,ship.heading,1,'torpedo'),course,get pursuit(){return phase==='playing'&&Number.isFinite(nextPursuitAt)?{remaining:Math.max(0,nextPursuitAt-time),count:pursuitCount()}:null},get goal(){return goal},get objective(){return course.encounter==='battle'&&!goal?'defeat-boss':goal?'reach-goal':null},get time(){return time},get phase(){return phase},config};
 }

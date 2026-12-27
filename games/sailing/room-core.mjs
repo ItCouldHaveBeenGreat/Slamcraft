@@ -48,6 +48,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const type=room.game?.course.weaponsByRole?.[member.role];
     return !member.bot&&Object.hasOwn(specialWeapons,type)?type:'mortar';
   }
+  function laserCharge(g,a,w,now){return a?.weapon==='laser'&&a.until>now&&a.chargeStarted!==null?clamp((g.time-a.chargeStarted)/w.chargeTime,0,1):0;}
   function snapshot(room, member) {
     const g=room.game, now=clock();
     const players=room.players.map(({id,name,color,role,ready,link})=>({id,name,color,role,ready,connected:!!link}));
@@ -70,9 +71,9 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(room.phase==='debrief')state.reward=room.reward;
     if(room.drafts){state.reward=room.reward;state.nextHull=sharedHull(room.seats);if(member!==room.display)state.draft=room.drafts[member.role];}
     if(g) {
-      state.ship={...g.ship};state.hullArmor=g.config.armor;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.length;
+      state.ship={...g.ship};state.hullArmor=g.config.armor;state.hullRegeneration=g.config.regeneration??0;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.length;
       if(g.config.treasureSpotter)state.treasures=g.pickups.map(({id,x,z})=>({id,x,z}));
-      if(member.role?.startsWith("gunner-"))state.weapon=g.weaponStatus(member.id,weaponType(room,member));
+      if(member.role?.startsWith("gunner-")){const type=weaponType(room,member);state.weapon=g.weaponStatus(member.id,type);if(type==='laser')state.weapon.charge=laserCharge(g,room.aims.get(member.id),weaponProfile(type,g.config,member.id),now);}
       if(member===room.display) {
         const visible=c=>Math.hypot(c.x-g.ship.x,c.z-g.ship.z)<=g.ship.sight+(c.r??0);
         state.bounds={left:g.course.left,right:g.course.right,start:g.course.start,end:g.course.end};
@@ -80,12 +81,12 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
         state.shots=g.shots.filter(visible).map(({profile,input,controlUntil,...shot})=>shot);
         state.mines=g.mines.filter(visible);
         state.enemies=g.enemies.filter(visible).map(({id,type,x,z,heading,speed,hp,maxHp,r,active,burn})=>({id,type,x,z,heading,speed,hp,maxHp,r,active,burnStacks:burn?.stacks??0}));
-        state.explosions=g.explosions.filter(visible);
+        state.explosions=g.explosions.filter(visible);state.beams=g.beams.filter(visible);
         state.sounds=g.soundEvents.filter(e=>g.time-e.at<=.35&&visible(e));
         state.aims=[...room.aims].map(([id,a])=>{
           const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id),w=weaponProfile(a.weapon,g.config,id);
           return {id,color:actor?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,w).range,
-            launchOffset:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(['mortar','heavy-mortar'].includes(a.weapon)?{blastRadius:w.blastRadius,landings:mortarSalvo(a.angle,a.power,w,g.config.radius+.1).map(({x,z})=>({x,z})),coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
+            launchOffset:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(a.weapon==='laser'?{charge:laserCharge(g,a,w,now)}:{}),...(['mortar','heavy-mortar'].includes(a.weapon)?{blastRadius:w.blastRadius,landings:mortarSalvo(a.angle,a.power,w,g.config.radius+.1).map(({x,z})=>({x,z})),coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
         });
       }
     }
@@ -106,6 +107,18 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     }
     if((packet.type!=='aim'&&packet.type!=='fire')||!validNumber(packet.angle)||!validNumber(packet.power))return false;
     const angle=normalize(packet.angle),power=clamp(packet.power,0,1);
+    if(weapon==='laser'){
+      const prior=room.aims.get(member.id),w=weaponProfile(weapon,g.config,member.id);
+      if(packet.type==='aim'){
+        if(power<=.02){room.aims.delete(member.id);return true;}
+        const ready=g.weaponStatus(member.id,weapon).remaining===0;
+        const chargeStarted=ready?(prior?.weapon==='laser'&&prior.until>now&&prior.chargeStarted!==null?prior.chargeStarted:g.time):null;
+        room.aims.set(member.id,{angle,power:1,weapon,chargeStarted,until:now+1000});return true;
+      }
+      room.aims.delete(member.id);
+      if(power<=.02)return false;
+      return g.fire(member.id,member.color,angle,laserCharge(g,prior,w,now),weapon);
+    }
     if(packet.type==='aim'){room.aims.set(member.id,{angle,power,weapon,until:now+1000});return true;}
     if(!room.aims.has(member.id)||room.aims.get(member.id).until<=now)return false;
     room.aims.delete(member.id);

@@ -109,6 +109,7 @@ export function createSoundPlayer({onChange=()=>{}}={}){
     if(t-(last.get(kind)??-Infinity)<interval)return;last.set(kind,t);
     switch(kind){
       case 'cannon':noise(t,850,.24,.45);tone(t,120,38,.27,.35,'triangle');break;
+      case 'laser':tone(t,1200,210,.28,.23,'triangle');noise(t,3000,.10,.12,'bandpass');break;
       case 'rapid':noise(t,2400,.08,.20);tone(t,200,100,.07,.12,'triangle');break;
       case 'torpedo':noise(t,1800,.32,.20,'bandpass');tone(t,260,65,.3,.16);break;
       case 'impact':noise(t,500,.19,.32);tone(t,145,75,.14,.22,'triangle');break;
