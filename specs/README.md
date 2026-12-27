@@ -33,3 +33,5 @@ See [AGENTS.md](../AGENTS.md) for the workflow and [mistakes.md](../mistakes.md)
 - [Sailing voyage transitions and statistics](ship-game-transitions.md)
 
 - [Sailing Minefield encounter](ship-game-minefield.md)
+
+- [Sailing sound effects](ship-game-audio.md)
