@@ -1,4 +1,4 @@
-name: Test and deploy Slamcraft
+name: Test Slamcraft
 
 on:
   push:
@@ -36,30 +36,3 @@ jobs:
           npm install --prefix infra --ignore-scripts
           npm run --silent --prefix infra synth > "$RUNNER_TEMP/slamcraft-pipeline.json"
           node -e 'const template = require(process.argv[1]); if (JSON.stringify(template).includes("/cdk-bootstrap/")) throw Error("Template requires a CDK bootstrap stack")' "$RUNNER_TEMP/slamcraft-pipeline.json"
-
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main' && vars.SLAMCRAFT_DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: slamcraft-aws
-      cancel-in-progress: false
-    steps:
-      - name: Deploy the tested commit
-        shell: bash
-        env:
-          DEPLOY_HOST: ${{ vars.SLAMCRAFT_SSH_HOST }}
-          DEPLOY_KEY: ${{ secrets.SLAMCRAFT_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.SLAMCRAFT_KNOWN_HOSTS }}
-        run: |
-          set -euo pipefail
-          test -n "$DEPLOY_HOST" && test -n "$DEPLOY_KEY" && test -n "$DEPLOY_KNOWN_HOSTS"
-          umask 077
-          ssh_files=$(mktemp -d)
-          trap 'rm -rf -- "$ssh_files"' EXIT
-          printf '%s\n' "$DEPLOY_KEY" > "$ssh_files/key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_files/known_hosts"
-          ssh -T -i "$ssh_files/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_files/known_hosts" \
-            -o ConnectTimeout=10 -- "slamcraft@$DEPLOY_HOST" "deploy $GITHUB_SHA"
