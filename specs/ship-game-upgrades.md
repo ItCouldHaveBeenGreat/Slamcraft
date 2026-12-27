@@ -58,7 +58,7 @@ Proposed weapon-switch semantics: one equipped weapon per gunner in the first ve
 
 ### Harpooner (planned)
 
-See [Harpooner specification](ship-game-harpooner.md). Start with the existing repeatable Reinforced hull (+20 shared max HP), Iron bands (+1 shared armor), Hull regeneration (+1 shared HP/s) and Quick reload (−10% Harpoon reload time). Further role-specific cards are deferred; use the existing three-option draft and shared role progression.
+See [Harpooner specification](ship-game-harpooner.md). Start with the existing repeatable Reinforced hull (+20 shared max HP), Iron bands (+1 shared armor), Hull regeneration (+1 shared HP/s) and Quick reload (−20% Harpoon reload time). Add a one-time human-only Harpoon Mark II replacement upgrade (steerable projectile at 80% of normal speed). Further role-specific cards are deferred; use the existing three-option draft and shared role progression.
 
 ### Shared durability
 
@@ -76,7 +76,7 @@ See [Harpooner specification](ship-game-harpooner.md). Start with the existing r
 | Caulked seams | +0.2 HP/s passive regeneration | Yes |
 | Shock bracing | Reduce terrain/hull impact damage by 15% | Yes |
 
-Carpenter remains a placeholder and has no draft until its mechanics are implemented. Homing and further build-changing trade-offs are future card ideas.
+Carpenter is deferred and is replaced in the five-seat roster by Harpooner; no Carpenter draft until its mechanics are implemented. Homing and further build-changing trade-offs are future card ideas.
 
 For initial repeatable percentage cards, multiply the existing stat by the stated factor each time; additive flat bonuses accumulate. Keep tuning limits/caps open (especially armor and cooldown). The shared durability cards are recorded in the selecting role’s history; their effects apply to the crew ship, not to individual gunners or enemies. Ownership can be revisited when Carpenter is implemented.
 
