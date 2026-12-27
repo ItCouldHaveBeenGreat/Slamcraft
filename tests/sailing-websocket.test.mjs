@@ -16,7 +16,23 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const get=path=>fetch(origin+path);
   assert.match(await (await get('/')).text(),/games\/sailing\//);
   assert.match(await (await get('/games/sailing/')).text(),/data-hosted="true"/);
-  for(const module of ['view','model','room-core','local-session','presentation','helm-input','upgrades','audio'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
+  // Follow browser-relative module imports recursively so a new dependency
+  // cannot silently work on Pages but be missing from the hosted allowlist.
+  const seen=new Set();
+  async function checkModule(path){
+    if(seen.has(path))return;
+    seen.add(path);
+    const response=await get(path);
+    assert.equal(response.status,200,path);
+    assert.equal(response.headers.get('content-type'),'text/javascript',path);
+    const source=await response.text();
+    for(const match of source.matchAll(/(?:from\s*|import\s*\(\s*)['"](\.\/[^'"]+\.mjs)['"]/g)){
+      await checkModule(new URL(match[1],origin+path).pathname);
+    }
+  }
+  await checkModule('/games/sailing/app.mjs');
+  assert.ok(seen.has('/games/sailing/view.mjs'));
+  assert.ok(seen.has('/games/sailing/model.mjs'));
   assert.equal((await fetch(origin+'/api/sailing/dev-gunner',{method:'POST'})).status,404);
   assert.equal((await get('/games/sailing/vendor/three.module.js')).status,200);
   for(const name of ['encounter','battle','disco']){const music=await get('/games/sailing/'+name+'-music.mp3');assert.equal(music.status,200);assert.equal(music.headers.get('content-type'),'audio/mpeg');const size=(await music.arrayBuffer()).byteLength;assert.ok(size>0&&size<100000);}

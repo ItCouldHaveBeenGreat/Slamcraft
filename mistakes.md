@@ -31,3 +31,7 @@ Room invites use URL fragments, which browsers omit from HTTP requests. The init
 ## Sailing reconnect assertion assumed every tick was broadcast
 
 The first live reconnect test asserted that the first resumed snapshot had exactly the paused elapsed time. At a 30 Hz simulation and 15 Hz snapshot cadence, a valid resumed snapshot may already contain a tick. Verify elapsed time remains fixed across paused snapshots, then bound the first resumed snapshot by the broadcast cadence.
+
+## 2026-12-27 — Supply ship ram could lack terrain contact bookkeeping
+
+Supply ships intentionally skip the ordinary enemy terrain movement pass, but a crew/supply collision still resolves terrain contact for both hulls. The old lookup assumed the supply ship already had a contact set and could throw. Initialize contact bookkeeping lazily for any body passed to terrain resolution; verify a ram against a noncombat supply ship.

@@ -1,5 +1,7 @@
+import {roles,roleLabel,weaponRole} from './crew.mjs';
+import {clamp} from './geometry.mjs';
 import { createLocalSession, scenarios } from './local-session.mjs';
-import { crewRecap } from './presentation.mjs';
+import { crewRecap, compassMarker } from './presentation.mjs';
 import { createCueTracker, createSoundPlayer, soundtrackForState } from './audio.mjs';
 import { createHelmLever, directionStickPoint } from './helm-input.mjs';
 const $=id=>document.getElementById(id);
@@ -14,10 +16,7 @@ const helmLever=createHelmLever(),torpedoLever=createHelmLever();
 let activeTorpedoId=null,helmMode='direction';
 let lastDraft='',lastRound,lastLog='';
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
-const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','harpooner':'Harpooner'})[r]||r;
-const roles=['helm','gunner-1','gunner-2','gunner-3','harpooner'];
 const show=(id,on)=>{$(id).hidden=!on;};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const cues=createCueTracker();
 const sound=createSoundPlayer({onChange:({enabled,unlocked})=>{
   const b=$('sound-toggle');b.textContent=enabled?(unlocked?'Sound on':'Enable sound'):'Sound off';b.setAttribute('aria-pressed',String(enabled&&unlocked));
@@ -138,11 +137,11 @@ function render(){
     $('upgrade-reward').textContent=s.reward.base+' completion + '+s.reward.pickups+' treasure = '+s.reward.total+' rolls per active role';
     $('upgrade-hull').textContent='Next encounter · '+s.nextHull.maxHp+' maximum HP · '+s.nextHull.armor+' armor'+(s.nextHull.regeneration?' · '+s.nextHull.regeneration+' HP/s regeneration':'');
     $('upgrade-gold').textContent='Gold: '+(s.gold??0);
-    $('upgrade-status').textContent=s.phase==='next'?'Starting in '+Math.ceil(s.remaining/1000)+'…':s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':'Waiting for crew';
+    $('upgrade-status').textContent=s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':'Waiting for crew';
     const key=JSON.stringify([s.phase,s.draft,s.upgrades]);
     if(key!==lastDraft){
       lastDraft=key;
-      $('upgrade-choices').replaceChildren(...(s.phase==='upgrading'?s.draft?.options??[]:[]).map(c=>{
+      $('upgrade-choices').replaceChildren(...(s.draft?.options??[]).map(c=>{
         const b=document.createElement('button'),title=document.createElement('strong'),desc=document.createElement('small');title.textContent=c.name;desc.textContent=c.description;b.append(title,desc);b.onclick=()=>{send('upgrade',{cardId:c.id,rollId:s.draft.rollId});for(const choice of $('upgrade-choices').children)choice.disabled=true;};return b;
       }));
       $('upgrade-crew').replaceChildren(...s.upgrades.map(u=>{const line=document.createElement('div');line.textContent=roleLabel(u.role)+(u.bot?' (bot)':'')+' · '+u.remaining+' left — '+(u.history.join(', ')||'No upgrades yet');return line;}));
@@ -153,7 +152,7 @@ function render(){
 
   if(lobby){
     roster(s);$('lobby-encounter').textContent=encounterName(s.encounter)+(s.encounter==='battle'?' · Defeat the boss':' · Reach the destination');show('invite',display);show('player-lobby',!display);show('role-choice',!local);
-    $('lobby-status').textContent=s.phase==='countdown'?'Starting in '+Math.ceil(s.remaining/1000)+'…':local?'You steer; the other seats are bots. Ready when you are.':'Choose roles. All human players must be ready.';
+    $('lobby-status').textContent=local?'You steer; the other seats are bots. Ready when you are.':'Choose roles. All human players must be ready.';
     if(display){if($('qr').getAttribute('src')!==session.qr)$('qr').src=session.qr;$('link').value=session.url;}
     else if(me){
       const key=JSON.stringify([me.role,s.players.map(p=>p.role)]);
@@ -175,11 +174,11 @@ function render(){
     show('juice-display',s.ship.juiceRemaining>0);$('juice-display').textContent='The Juice is Loose! · '+Math.ceil(s.ship.juiceRemaining)+' s';
     $('gold-count').textContent='Gold: '+(s.gold??0);
     show('treasure-count',s.pickupTotal>0);$('treasure-count').textContent='Treasure: '+s.collected+' / '+s.pickupTotal;
-    show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const dx=t.x-s.ship.x,dz=t.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;return '◆ '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+' '+Math.round(Math.hypot(dx,dz))+' m';}).join(' · ');
+    show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const {arrow,distance}=compassMarker(s.ship,t);return '◆ '+arrow+' '+distance+' m';}).join(' · ');
     show('goal',!!s.goal||s.objective==='defeat-boss');
     if(s.objective==='defeat-boss')$('goal').textContent='Defeat the boss';
-    if(s.goal){const dx=s.goal.x-s.ship.x,dz=s.goal.z-s.ship.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;
-      $('goal').textContent='Destination '+['↑','↗','→','↘','↓','↙','←','↖'][dir]+' · '+Math.round(Math.hypot(dx,dz))+' m';}
+    if(s.goal){const {arrow,distance}=compassMarker(s.ship,s.goal);
+      $('goal').textContent='Destination '+arrow+' · '+distance+' m';}
     $('elapsed').textContent=Math.floor(s.elapsed/60)+':'+String(Math.floor(s.elapsed%60)).padStart(2,'0');
     if(!view&&!viewLoading){viewLoading=true;import('./view.mjs').then(m=>{view=m.createView($('world'));view.update(state);}).catch(e=>{error('3D display unavailable: '+e.message);});}
     view?.update(s);
@@ -189,7 +188,7 @@ function render(){
     $('controller-role').textContent=roleLabel(me.role);
     show('helm-speed',me.role==='helm');if(me.role==='helm')$('helm-speed').textContent=(s.ship.speed*3600/1852).toFixed(1)+' knots';
     show('juice-helm',me.role==='helm'&&s.ship.juiceRemaining>0);$('juice-helm').textContent='The Juice is Loose! · '+Math.ceil(s.ship.juiceRemaining)+' s';
-    show('helm-mode',me.role==='helm');show('helm',me.role==='helm');if(me.role==='helm')$('helm-ship').style.transform='translate(-50%,-50%) rotate('+s.ship.heading+'deg)';show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-')||me.role==='harpooner');
+    show('helm-mode',me.role==='helm');show('helm',me.role==='helm');if(me.role==='helm')$('helm-ship').style.transform='translate(-50%,-50%) rotate('+s.ship.heading+'deg)';show('helm-hint',me.role==='helm');show('gunner',weaponRole(me.role));
     if(s.weapon){
       const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo??w.guided,ready=w.remaining===0&&!w.active,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
       $('weapon-name').textContent=w.name+(w.salvoCount===3?' · Triple salvo':'');

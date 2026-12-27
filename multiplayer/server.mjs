@@ -8,7 +8,18 @@ import { createSailingRooms } from './sailing-rooms.mjs';
 import { createSiteAccess } from './site-access.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const staticFiles = /^(?:index\.html|style\.css|[a-z-]+\.mjs|spaceship\/index\.html|solar\/[a-z-]+\.(?:mjs|css)|games\/sailing\/(?:index\.html|app\.mjs|view\.mjs|style\.css|model\.mjs|room-core\.mjs|local-session\.mjs|presentation\.mjs|helm-input\.mjs|upgrades\.mjs|audio\.mjs|(?:encounter|battle|disco)-music\.mp3))$/;
+const staticFiles = /^(?:index\.html|style\.css|[a-z-]+\.mjs|spaceship\/index\.html|solar\/[a-z-]+\.(?:mjs|css))$/;
+// Explicitly public browser modules. Do not broaden this to arbitrary files.
+const sailingFiles = new Set([
+  'index.html', 'style.css',
+  'app.mjs', 'audio.mjs', 'helm-input.mjs', 'presentation.mjs',
+  'view.mjs', 'visual-assets.mjs', 'three-runtime.mjs',
+  'local-session.mjs', 'scenarios.mjs', 'room-core.mjs', 'room-snapshot.mjs',
+  'crew.mjs', 'crew-controls.mjs', 'crew-bots.mjs', 'upgrades.mjs',
+  'model.mjs', 'attributes.mjs', 'courses.mjs', 'geometry.mjs', 'movement.mjs',
+  'navigation.mjs', 'ballistics.mjs', 'terrain.mjs', 'projectiles.mjs', 'enemy-director.mjs',
+  'encounter-music.mp3', 'battle-music.mp3', 'disco-music.mp3',
+].map(file => 'games/sailing/' + file));
 const mime = { '.html': 'text/html', '.mjs': 'text/javascript', '.css': 'text/css', '.mp3': 'audio/mpeg' };
 const bind = process.env.HOST ?? '127.0.0.1';
 const publicOrigin = process.env.SLAMCRAFT_ORIGIN || undefined;
@@ -104,7 +115,7 @@ const server = createServer(async (req, res) => {
   }
   let file = path.slice(1);
   if (!file || file.endsWith('/')) file += 'index.html';
-  if (!staticFiles.test(file)) return res.writeHead(404).end();
+  if (!staticFiles.test(file) && !sailingFiles.has(file)) return res.writeHead(404).end();
   try {
     const raw = await readFile(join(root, file));
     let content = raw;

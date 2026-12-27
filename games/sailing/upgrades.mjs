@@ -1,4 +1,5 @@
-import {defaults} from './model.mjs';
+import {defaults,isMortar} from './attributes.mjs';
+import {defaultWeapon,weaponRole} from './crew.mjs';
 
 const card=(id,name,description,effect,eligible=()=>true)=>({id,name,description,effect,eligible});
 const mul=(key,factor)=>s=>{s.mods[key]=(s.mods[key]??1)*factor;};
@@ -23,7 +24,7 @@ export const gunnerCards=[
   branch('rapid','Rapid-fire gun','Switch permanently to a hold-to-fire weapon'),
   card('laser','Charge laser','Switch Rapid-fire to a piercing laser · charge up to 2 s, release to fire',s=>{s.weapon='laser';},(s,bot)=>s.weapon==='rapid'&&!bot),
   branch('heavy-mortar','Heavy mortar','Switch permanently to 48 damage and 2.6 m splash radius'),
-  card('triple-salvo','Triple salvo','Fire 3 tightly clustered full-damage mortar shells · 2× reload; mortar family only',s=>{s.salvo=true;},s=>!s.salvo&&['mortar','heavy-mortar'].includes(s.weapon)),
+  card('triple-salvo','Triple salvo','Fire 3 tightly clustered full-damage mortar shells · 2× reload; mortar family only',s=>{s.salvo=true;},s=>!s.salvo&&isMortar(s.weapon)),
   card('incendiary','Incendiary rounds','Hits add 1 burn stack (1 HP/s each, 10 s, max 20)',s=>{s.burn=true;},s=>!s.burn),
   card('heavy-ammo','Heavy ammunition','+15% weapon damage',mul('shotDamage',1.15)),
   card('reload','Quick reload','−10% reload time',mul('reload',.9)),
@@ -37,7 +38,7 @@ export const harpoonCards=[
   ...durabilityCards,
 ];
 const deckFor=role=>role==='helm'?helmCards:role==='harpooner'?harpoonCards:gunnerCards;
-export function makeSeat(role,bot=false){return {role,bot,weapon:role==='harpooner'?'harpoon':'mortar',mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,juice:false};}
+export function makeSeat(role,bot=false){return {role,bot,weapon:defaultWeapon(role),mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,juice:false};}
 export function draw(seat,rng=Math.random){
   const deck=deckFor(seat.role).filter(c=>c.eligible(seat,seat.bot));
   const options=[];
@@ -59,7 +60,7 @@ export function sharedHull(seats){
 export function runConfig(seats,players){
   const helm=seats.helm,config={...defaults,...sharedHull(seats),sight:14,treasureSpotter:helm.treasure,juice:helm.juice,weaponModifiers:{}};
   for(const [key,factor] of Object.entries(helm.mods))config[key]*=factor;
-  for(const [role,seat] of Object.entries(seats))if(role.startsWith('gunner-')||role==='harpooner'){
+  for(const [role,seat] of Object.entries(seats))if(weaponRole(role)){
     const id=players.find(p=>p.role===role)?.id??'bot:'+role;
     config.weaponModifiers[id]={...seat.mods,burn:seat.burn,salvo:seat.salvo};
   }
