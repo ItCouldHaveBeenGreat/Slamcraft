@@ -15,12 +15,12 @@
 
 ## Chase and developer mode
 
-- Place four dormant attackers at hand-authored spots along the initial Chase route. Put them nearer the central/left hazards, maintaining a viable safe outer route and approximately two-minute solo traversal with gunner bots defending the crew. Clearing all enemies is not required.
+- Place four dormant attackers at hand-authored spots along the initial Chase route. Put them nearer the central/left hazards, maintaining a viable safe outer route and approximately 80–90 second solo traversal with gunner bots defending the crew. Clearing all enemies is not required.
 - Add a static-only **Gunner — explosive attacker** scenario with stationary human-crew fixture, one incoming enemy in clear water (starting at roughly 19 units, with an activation override so it pursues immediately), full hull health, real gunner UI and no time limit or destination. Spawn another identical attacker every 20 simulation seconds from the same starting position, with a fresh ID. Reset restores the initial enemy, spawn schedule, ship health and cooldown. The existing open-water and mine scenarios stay unchanged.
 - Repairs, upgrades and reward drops follow separately.
 
 ## Acceptance checks
 
 - Verify dormant/active transitions, movement/turn limits, convergence on stationary and moving crew, terrain collision/avoidance, and enemy visibility. Verify first-hit projectile collision against moving enemies, direct ram, lethal hit and armor, mine/enemy blast interactions, exactly-once detonation and safe-range destruction.
-- Verify the dev fixture can destroy the incoming attacker before damage; doing nothing causes a ram. Reset restores state; the solo clear route remains possible around two minutes. Re-run hosted multiplayer and prior gameplay tests.
+- Verify the dev fixture can destroy the incoming attacker before damage; doing nothing causes a ram. Reset restores state; the solo clear route remains possible around 80–90 seconds. Re-run hosted multiplayer and prior gameplay tests.
 - Verify enemies are visually smaller than the crew and clearly identifiable by the barrel, red sticks and smoke. Tune movement, blast damage, durability and activation range in playtesting.
