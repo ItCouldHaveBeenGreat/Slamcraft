@@ -45,3 +45,18 @@ test('display-only audio respects sight, rejects countdown inputs and does not l
   g.soundEvents.push({id:100,kind:'cannon',x:40,z:40,at:0});core.tick();
   assert.ok(display.sounds.some(e=>e.kind==='explosion'));assert.ok(!display.sounds.some(e=>e.id===100));assert.equal(player.sounds,undefined);
 });
+
+test('encounter music decodes once, waits for playing, and stops without late or duplicate sources',async()=>{
+  const {createEncounterMusic}=await import('../games/sailing/audio.mjs');
+  let resolve,loads=0,starts=0,stops=0;
+  const track=createEncounterMusic(()=>{loads++;return new Promise(r=>resolve=r);});
+  const ctx={state:'running',createBufferSource(){return {connect(){},disconnect(){},start(){assert.equal(this.loop,true);starts++;},stop(){stops++;}};}};
+  const output={};
+  track.set(false,ctx,output);assert.equal(loads,0);
+  track.set(true,ctx,output);track.set(true,ctx,output);await Promise.resolve();assert.equal(loads,1);
+  track.set(false,ctx,output);resolve({duration:16});await new Promise(r=>setImmediate(r));assert.equal(starts,0);
+  track.set(true,ctx,output);track.set(true,ctx,output);assert.equal(starts,1);
+  track.set(false,ctx,output);track.set(false,ctx,output);assert.equal(stops,1);
+  ctx.state='suspended';track.set(true,ctx,output);assert.equal(starts,1);
+  ctx.state='running';track.set(true,ctx,output);assert.equal(starts,2);assert.equal(loads,1);
+});

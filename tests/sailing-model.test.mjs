@@ -67,8 +67,8 @@ test('rooms enforce five human seats, unique roles, invalid credentials and cros
   assert.equal(members.length,5);
 });
 
-test('the shorter Chase course has a collision-free navigation route around two minutes',()=>{
-  const g=createEncounter(defaults,{...map,pursuit:null}),waypoints=[[13,-13],[13,-365],[0,-390]];
+test('the shorter Chase course has a collision-free navigation route in about 80–90 seconds',()=>{
+  const g=createEncounter(defaults,{...map,pursuit:null}),waypoints=[[13,-9],[13,-248],[0,-273]];
   let index=0;
   while(g.phase==='playing'&&g.time<140){
     const [x,z]=waypoints[index],dx=x-g.ship.x,dz=z-g.ship.z;
@@ -79,7 +79,7 @@ test('the shorter Chase course has a collision-free navigation route around two 
   }
   assert.equal(g.phase,'won');
   assert.equal(g.ship.hp,defaults.maxHp);
-  assert.ok(g.time>=100&&g.time<=130, 'route took '+g.time+' seconds');
+  assert.ok(g.time>=75&&g.time<=95, 'route took '+g.time+' seconds');
   assert.equal(g.collected,0);
 });
 

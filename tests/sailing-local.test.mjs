@@ -24,7 +24,7 @@ test('local solo starts with one fixed helm, a ready lobby, and identical Chase 
   h.session.send({type:'ready',ready:true});h.step();assert.equal(h.state.phase,'countdown');
   h.step(149);assert.equal(h.state.phase,'countdown');
   h.step(2);assert.equal(h.state.phase,'playing');
-  assert.equal(h.state.goal.z,-390);
+  assert.equal(h.state.goal.z,-273);
   const reference=createEncounter({...defaults,sight:14});
   h.step(60,{type:'helm',x:0,y:1});
   for(let i=0;i<60;i++)reference.step({x:0,y:1});

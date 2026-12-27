@@ -64,10 +64,10 @@ test('Chase inlet physically requires backtracking and can be navigated without 
   // Box must be appreciably inside the arm; no pickup through wall/cap.
   assert.ok(box.z<wall[0].z-10);
   for(const r of wall)assert.ok(Math.hypot(r.x-box.x,r.z-box.z)>r.r+defaults.radius+box.r);
-  Object.assign(g.ship,{x:box.x,z:-120,heading:0});
+  Object.assign(g.ship,{x:box.x,z:-77.85,heading:0});
   pilotTo(g,box.x,box.z);assert.equal(g.collected,1);assert.equal(g.ship.hp,100);
-  pilotTo(g,box.x,-122);assert.equal(g.ship.hp,100);assert.ok(g.ship.z>-123);
-  pilotTo(g,-3,-122);assert.equal(g.ship.hp,100);
+  pilotTo(g,box.x,-79.85);assert.equal(g.ship.hp,100);assert.ok(g.ship.z>-80.85);
+  pilotTo(g,-3,-79.85);assert.equal(g.ship.hp,100);
 });
 test('fortified cache has a closed chain-connected ring, two covering towers and a safe ranged clear',()=>{
   const box=map.pickups[1],ring=map.mines.filter(m=>m.rewardCache);assert.equal(ring.length,6);
@@ -109,17 +109,17 @@ test('full Chase with unupgraded solo bots: both challenge boxes are attainable 
       const s=g.ship,dx=x-s.x,dz=z-s.z,d=Math.hypot(dx,dz);
       if(d<.25&&s.speed<.12)return;
       const error=((Math.atan2(dx,-dz)*180/Math.PI-s.heading+540)%360)-180;
-      step(Math.max(-1,Math.min(1,error/(defaults.turnSpeed/30))),Math.abs(error)>8||d<=s.speed*s.speed/(2*defaults.activeBrake)+.15?-1:s.speed>2.8?0:1);
+      step(Math.max(-1,Math.min(1,error/(defaults.turnSpeed/30))),Math.abs(error)>8||d<=s.speed*s.speed/(2*defaults.activeBrake)+.15?-1:s.speed>defaults.maxSpeed?0:1);
     }
     assert.equal(g.phase,'won','could not safely reach '+x+','+z);
   }
-  for(const [x,z] of [[13,-13],[13,-113],[-15.4,-114],[-15.4,-120],[-15.4,-140.5],[-15.4,-122],[-3,-122],[13,-122],[13,-264],[-1.5,-265]])sail(x,z);
+  for(const [x,z] of [[13,-9],[13,-68.5],[-15.4,-68.5],[-15.4,-77.85],[-15.4,-98.35],[-15.4,-79.85],[-3,-79.85],[13,-79.85],[13,-185.5],[-1.5,-185.5]])sail(x,z);
   assert.equal(g.collected,1);
   for(let i=0;i<600&&g.mines.some(m=>m.rewardCache)&&g.phase==='playing';i++){
     const error=((270-g.ship.heading+540)%360)-180;
     step(Math.max(-1,Math.min(1,error/(defaults.turnSpeed/30))),-1);
   }
   assert.equal(g.mines.filter(m=>m.rewardCache).length,0);
-  for(const [x,z] of [[-12.5,-265],[-1.5,-265],[13,-265],[13,-365],[0,-390]])sail(x,z);
-  assert.equal(g.phase,'won');assert.equal(g.collected,2);assert.ok(g.ship.hp>0);assert.ok(g.time>130);
+  for(const [x,z] of [[-12.5,-185.5],[-1.5,-185.5],[13,-185.5],[13,-248],[0,-273]])sail(x,z);
+  assert.equal(g.phase,'won');assert.equal(g.collected,2);assert.ok(g.ship.hp>0);assert.ok(g.time>95);
 });

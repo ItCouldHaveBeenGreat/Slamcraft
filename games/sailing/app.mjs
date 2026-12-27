@@ -68,7 +68,7 @@ function connect(){
     if(m.type==='error')error(m.message);
     if(m.type==='state'){state=m;render();}
   };
-  socket.onclose=e=>{if(socket!==ws||stopped)return;cues.reset();release(false);$('connection').textContent='Disconnected';if(e.code===1008){show('reset',true);error('Room expired or session unavailable. Return to the menu to reconnect.');return;}retry=setTimeout(connect,700);};
+  socket.onclose=e=>{if(socket!==ws||stopped)return;sound.setMusic(false);cues.reset();release(false);$('connection').textContent='Disconnected';if(e.code===1008){show('reset',true);error('Room expired or session unavailable. Return to the menu to reconnect.');return;}retry=setTimeout(connect,700);};
   socket.onerror=()=>{$('connection').textContent='Connection interrupted';};
 }
 function roster(s){
@@ -110,7 +110,7 @@ function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=s.phase==='lobby',finished=['won','failed','victory'].includes(s.phase);
   const sinking=s.phase==='sinking',success=['celebrating','triumph'].includes(s.phase),drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||logging;
   const hasWorld=shared&&!lobby&&!intermission&&!!s.ship,go=s.phase==='playing'&&s.goRemaining>0;
-  show('sound-toggle',shared);if(shared)for(const cue of cues.update(s))sound.play(cue);
+  show('sound-toggle',shared);sound.setMusic(shared&&s.phase==='playing');if(shared)for(const cue of cues.update(s))sound.play(cue);
   show('start',false);show('lobby',lobby);show('display',hasWorld);show('controller',!display&&!lobby&&!finished&&!intermission&&!sinking&&!success&&!intro);
   show('sinking-phone',sinking&&!display);show('sinking-banner',sinking&&shared);show('success-phone',success&&!display);
   show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro&&!display);show('log-panel',logging);
@@ -306,7 +306,7 @@ function renew(){
   }
 }
 bindPointer($('helm'),'helm',updateHelm);bindPointer($('torpedo-steer'),'torpedo',updateTorpedo);bindPointer($('aim-pad'),'gunner',updateAim);
-setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});window.addEventListener('pagehide',()=>release(false));
+setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});window.addEventListener('pagehide',()=>{sound.setMusic(false);release(false);});
 if(['solo','solo-battle','solo-minefield'].includes(fragment)||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
 else if(hosted&&session)connect();
 else if(hosted&&invite){show('mode-options',false);show('join-form',true);}

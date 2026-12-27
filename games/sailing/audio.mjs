@@ -24,10 +24,31 @@ export function createCueTracker(){
   return {update,reset};
 }
 
+// Load once, avoid duplicate sources on repeated authoritative snapshots, and
+// never begin a late decode after the encounter has already ended.
+export function createEncounterMusic(load=async ctx=>{
+  const response=await fetch(new URL('./encounter-music.mp3',import.meta.url));
+  if(!response.ok)throw Error('Music unavailable');
+  return ctx.decodeAudioData(await response.arrayBuffer());
+}){
+  let context,output,wanted=false,buffer,loading,source,failed=false;
+  function stop(){if(!source)return;try{source.stop();source.disconnect();}catch{}source=null;}
+  function sync(){
+    if(!wanted||failed||context?.state!=='running'){stop();return;}
+    if(buffer){
+      if(source)return;
+      try{source=context.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(output);source.start();}catch{failed=true;stop();}
+    }else if(!loading){
+      loading=Promise.resolve().then(()=>load(context)).then(data=>{buffer=data;sync();}).catch(()=>{failed=true;});
+    }
+  }
+  return {set(on,ctx,destination){wanted=!!on;context=ctx;output=destination;sync();}};
+}
+
 // Compact non-musical Web Audio effects: filtered noise, pitched transients,
-// and single bell-like cues. No downloads or music.
+// and single bell-like cues. Music uses a single decoded, pre-rendered loop.
 export function createSoundPlayer({onChange=()=>{}}={}){
-  let ctx,master,noiseBuffer,enabled=true;const active=new Set(),last=new Map();
+  let ctx,master,musicGain,noiseBuffer,enabled=true,musicWanted=false;const music=createEncounterMusic();const active=new Set(),last=new Map();
   try{enabled=localStorage.getItem('sailing:sound')!=='off';}catch{}
   function notify(){onChange({enabled,unlocked:ctx?.state==='running'});}
   async function unlock(){
@@ -35,18 +56,20 @@ export function createSoundPlayer({onChange=()=>{}}={}){
     try{
       if(!ctx){
         const Audio=globalThis.AudioContext??globalThis.webkitAudioContext;if(!Audio)return;
-        ctx=new Audio();master=ctx.createGain();master.gain.value=.48;master.connect(ctx.destination);
+        ctx=new Audio();master=ctx.createGain();master.gain.value=.48;master.connect(ctx.destination);musicGain=ctx.createGain();musicGain.gain.value=.42;musicGain.connect(master);
         noiseBuffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.95),ctx.sampleRate);
         const data=noiseBuffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
       }
-      await ctx.resume();notify();
+      await ctx.resume();syncMusic();notify();
     }catch{notify();}
   }
   function toggle(){
     enabled=!enabled;try{localStorage.setItem('sailing:sound',enabled?'on':'off');}catch{}
     if(master)master.gain.setValueAtTime(enabled?.48:0,ctx.currentTime);
-    if(enabled)void unlock();notify();
+    syncMusic();if(enabled)void unlock();notify();
   }
+  function syncMusic(){music.set(enabled&&musicWanted,ctx,musicGain);}
+  function setMusic(on){musicWanted=!!on;syncMusic();}
   function voice(source,gain,at,duration){
     active.add(source);source.onended=()=>{active.delete(source);source.disconnect();gain.disconnect();};
     source.start(at);source.stop(at+duration);
@@ -83,5 +106,5 @@ export function createSoundPlayer({onChange=()=>{}}={}){
       case 'success':case 'victory':tone(t,660,990,.55,.23,'triangle');noise(t+.08,2700,.45,.13,'highpass');break;
     }
   }
-  notify();return {unlock,toggle,play};
+  notify();return {unlock,toggle,play,setMusic};
 }

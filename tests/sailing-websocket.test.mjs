@@ -19,6 +19,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   for(const module of ['view','model','room-core','local-session','presentation','helm-input','upgrades','audio'])assert.equal((await get('/games/sailing/'+module+'.mjs')).headers.get('content-type'),'text/javascript');
   assert.equal((await fetch(origin+'/api/sailing/dev-gunner',{method:'POST'})).status,404);
   assert.equal((await get('/games/sailing/vendor/three.module.js')).status,200);
+  const music=await get('/games/sailing/encounter-music.mp3');assert.equal(music.status,200);assert.equal(music.headers.get('content-type'),'audio/mpeg');assert.ok((await music.arrayBuffer()).byteLength<100000);
   assert.equal((await get('/games/sailing/secret.mjs')).status,404);
   assert.equal((await get('/node_modules/three/package.json')).status,404);
   async function connect(player){const ws=new WebSocket(origin.replace('http:','ws:')+'/api/sailing/socket',{origin});t.after(()=>ws.terminate());await once(ws,'open');
@@ -31,7 +32,7 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   bh.send(JSON.stringify({type:'ready',ready:true}));
   const send=(ws,type,data)=>ws.send(JSON.stringify({type,...data}));
   const countdown=wait(d,m=>m.phase==='countdown');send(h,'ready',{ready:true});send(g,'ready',{ready:true});const preview=await countdown;assert.ok(preview.ship&&preview.bounds);assert.equal(preview.elapsed,0);
-  const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);assert.equal(playing.encounter,'chase');assert.equal(playing.pursuit.count,2);assert.ok(playing.pursuit.remaining>29.8&&playing.pursuit.remaining<=30);
+  const playing=await wait(d,m=>m.phase==='playing');assert.equal(playing.ship.speed,0);assert.equal(playing.encounter,'chase');assert.equal(playing.pursuit.count,2);assert.ok(playing.pursuit.remaining>17.8&&playing.pursuit.remaining<=18);
   const bossStart=await battlePlaying;assert.equal(bossStart.encounter,'battle');assert.equal(bossStart.objective,'defeat-boss');
   assert.equal(bossStart.goal,null);assert.equal(bossStart.pursuit,null);assert.deepEqual(bossStart.enemies.map(e=>[e.type,e.hp]),[['boss',1200]]);
   assert.equal(playing.weapon,undefined);

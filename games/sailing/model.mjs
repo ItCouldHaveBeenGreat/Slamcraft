@@ -46,48 +46,48 @@ export function weaponProfile(type,config=defaults,owner){
 }
 export const chaserWave=(delay=30)=>[-1.8,1.8].map(x=>({at:delay,spawn:{type:'chaser',lane:x<0?0:1,x,z:0,heading:0}}));
 export const map = Object.freeze({
-  gunnerBots:true,pursuit:{firstAt:30,interval:20,tripleAt:70},chaserLanes:[-13,13,-16,16],
+  gunnerBots:true,pursuit:{firstAt:18,interval:13,tripleAt:44,lateInterval:24},chaserLanes:[-13,13,-16,16],
   towers:[{id:7,reefId:1,bearing:90},{id:8,reefId:9,bearing:90},
     {id:9,reefId:21,bearing:15},{id:10,reefId:22,bearing:165}],
-  left: -18, right: 18, start: 4, end: -400,
-  goal: { x: 0, z: -390, r: 3 },
+  left: -18, right: 18, start: 4, end: -283,
+  goal: { x: 0, z: -273, r: 3 },
   // Inlet: enter from the south and reverse course. Cache: clear ring and survive towers.
-  pickups:[{id:0,x:-15.4,z:-140.5,r:.7},{id:1,x:-12.5,z:-265,r:.7}],
+  pickups:[{id:0,x:-15.4,z:-98.35,r:.7},{id:1,x:-12.5,z:-185.5,r:.7}],
   reefs: [
-    [0,-18,2.6],[-8,-37,3.1],[5,-57,3.4],[0,-81,3.8],[-5,-105,2.7],
-    [4,-134,4.7],[-3,-158,3.8],[0,-184,4.1],[8,-207,3.5],[-6,-232,3.8],
-    [0,-256,4.5],[3,-280,3.2],[-4,-306,4.4],[7,-331,4],[-2,-356,3.8],
-    [-8,-377,3.1],
+    [0,-12.6,2.6],[-8,-25.9,3.1],[5,-39.9,3.4],[0,-56.7,3.8],[-5,-73.5,2.7],
+    [4,-93.8,4.7],[-3,-110.6,3.8],[0,-128.8,4.1],[8,-144.9,3.5],[-6,-162.4,3.8],
+    [0,-179.2,4.5],[3,-196,3.2],[-4,-214.2,4.4],[7,-231.7,4],[-2,-249.2,3.8],
+    [-8,-263.9,3.1],
     // Overlapping rocky arm and cap form a single closed-north inlet against the west cliff.
-    [-9.3,-128,3.65],[-9.3,-134,3.65],[-9.3,-140,3.65],[-9.3,-146,3.65],[-15,-147,3.6],
+    [-9.3,-85.85,3.65],[-9.3,-91.85,3.65],[-9.3,-97.85,3.65],[-9.3,-103.85,3.65],[-15,-104.85,3.6],
     // Two high-risk tower islands flanking the fortified cache.
-    [-15,-254,2.4],[-15,-276,2.4],
+    [-15,-174.5,2.4],[-15,-196.5,2.4],
   ].map(([x,z,r],id)=>({id,x,z,r,kind:id>=16?'rock':['rock','palm','coral'][id%3]})),
   mines: [
-    [4,-9],[-3,-28],[3,-46],[.4,-46],[-2.2,-46],[-2,-68],[5,-92],[2.4,-92],[-.2,-92],[-3,-119],
-    [1,-145],[4,-172],[-4,-195],[2,-219],[5,-244],[-4,-268],
-    [0,-293],[3,-318],[-4,-344],[5,-368],
+    [4,-6.3],[-3,-19.6],[3,-32.2],[.4,-32.2],[-2.2,-32.2],[-2,-47.6],[5,-64.4],[2.4,-64.4],[-.2,-64.4],[-3,-83.3],
+    [1,-101.5],[4,-120.4],[-4,-136.5],[2,-153.3],[5,-170.8],[-4,-187.6],
+    [0,-205.1],[3,-222.6],[-4,-240.8],[5,-257.6],
     // Six overlapping hull-contact circles form a closed ring; all chain together.
-    [-10,-265],[-11.25,-267.165],[-13.75,-267.165],[-15,-265],[-13.75,-262.835],[-11.25,-262.835],
+    [-10,-185.5],[-11.25,-187.665],[-13.75,-187.665],[-15,-185.5],[-13.75,-183.335],[-11.25,-183.335],
   ].map(([x,z],id)=>({id,x,z,...(id>=20?{rewardCache:true}:{})})),
-  enemies:[...[[-8,-48],[-7,-111],[-9,-202],[-7,-299]].map(([x,z],id)=>({id,x,z,type:'explosive',heading:180})),
-    ...[[-8,-83],[-9,-172],[-8,-270]].map(([x,z],id)=>({id:id+4,x,z,type:'cannon',heading:180}))],
+  enemies:[...[[-8,-33.6],[-7,-77.7],[-9,-141.4],[-7,-209.3]].map(([x,z],id)=>({id,x,z,type:'explosive',heading:180})),
+    ...[[-8,-58.1],[-9,-120.4],[-8,-189]].map(([x,z],id)=>({id:id+4,x,z,type:'cannon',heading:180}))],
 });
 // The row positions and openings are hand-authored; expansion merely assigns mine IDs.
 export const minefieldRows=Object.freeze([
-  {z:-38,side:1},{z:-84,side:-1},{z:-130,side:1},{z:-176,side:-1},
-  {z:-222,side:1},{z:-268,side:-1},{z:-314,side:1},
+  {z:-26.6,side:1},{z:-58.8,side:-1},{z:-91,side:1},{z:-123.2,side:-1},
+  {z:-155.4,side:1},{z:-187.6,side:-1},{z:-219.8,side:1},
 ]);
 const mineString=[-17,-14.4,-11.8,-8.75,-6.15,-3.55,-.5,2.1,4.7];
 export const minefieldMap=Object.freeze({
-  encounter:'minefield',gunnerBots:true,clearMines:true,pursuit:{firstAt:30,interval:20,tripleAt:70},
-  left:-18,right:18,start:4,end:-360,goal:{x:0,z:-350,r:3},mineRows:minefieldRows,
+  encounter:'minefield',gunnerBots:true,clearMines:true,pursuit:{firstAt:18,interval:13,tripleAt:44,lateInterval:24},
+  left:-18,right:18,start:4,end:-255,goal:{x:0,z:-245,r:3},mineRows:minefieldRows,
   mines:minefieldRows.flatMap(({z,side},row)=>mineString.map((x,i)=>({id:row*mineString.length+i,x:x*side,z}))),
-  reefs:[[-9,-61,2.2],[8,-108,2.4],[-8,-196,2.4],[8,-289,2.6]].map(([x,z,r],id)=>({id,x,z,r,kind:['palm','coral','rock'][id%3]})),
-  pickups:[{id:0,x:-11,z:-43,r:.7},{id:1,x:11,z:-181,r:.7},{id:2,x:11,z:-273,r:.7},
-    {id:3,x:14.5,z:-89,r:.7},{id:4,x:-14.5,z:-319,r:.7}],
-  enemies:[{id:0,type:'cannon',x:-9,z:-65,heading:180},{id:1,type:'explosive',x:10,z:-151,heading:180},
-    {id:2,type:'cannon',x:10,z:-240,heading:180},{id:3,type:'explosive',x:-10,z:-335,heading:180}],
+  reefs:[[-9,-42.7,2.2],[8,-75.6,2.4],[-8,-137.2,2.4],[8,-202.3,2.6]].map(([x,z,r],id)=>({id,x,z,r,kind:['palm','coral','rock'][id%3]})),
+  pickups:[{id:0,x:-11,z:-31.6,r:.7},{id:1,x:11,z:-128.2,r:.7},{id:2,x:11,z:-192.6,r:.7},
+    {id:3,x:14.5,z:-63.8,r:.7},{id:4,x:-14.5,z:-224.8,r:.7}],
+  enemies:[{id:0,type:'cannon',x:-9,z:-46.2,heading:180},{id:1,type:'explosive',x:10,z:-105.7,heading:180},
+    {id:2,type:'cannon',x:10,z:-168,heading:180},{id:3,type:'explosive',x:-10,z:-234.5,heading:180}],
 });
 export const courseFor=mode=>mode==='battle'?battleMap:mode==='minefield'?minefieldMap:map;
 export const battleMap=Object.freeze({
@@ -287,6 +287,7 @@ export function createEncounter(config=defaults,course=map) {
   const pursuit=course.pursuit;
   let nextPursuitAt=Number.isFinite(pursuit?.firstAt)&&pursuit.firstAt>=0&&Number.isFinite(pursuit.interval)&&pursuit.interval>0?pursuit.firstAt:Infinity;
   let pursuitWaves=0;
+  const lateInterval=Number.isFinite(pursuit?.lateInterval)&&pursuit.lateInterval>0?pursuit.lateInterval:pursuit?.interval;
   const pursuitCount=()=>nextPursuitAt>=(pursuit?.tripleAt??Infinity)?3:2;
   const crewEnemyContacts=new Set();
   const explosions=[],enemyTerrainContacts=new Map(),enemyPairContacts=new Set();
@@ -612,7 +613,7 @@ export function createEncounter(config=defaults,course=map) {
         const formation=chaserWave(nextPursuitAt).map(f=>f.spawn);
         if(pursuitCount()===3)formation.push({type:'chaser',x:0,z:0,heading:0,lane:2+pursuitWaves%2});
         for(const spawn of formation)enemies.push(spawnEnemy({...spawn,id:nextEnemy++,pursuitWave:pursuitWaves+1}));
-        pursuitWaves++;nextPursuitAt+=pursuit.interval;
+        pursuitWaves++;nextPursuitAt+=(pursuitCount()===3?lateInterval:pursuit.interval);
       }
     }
   }
