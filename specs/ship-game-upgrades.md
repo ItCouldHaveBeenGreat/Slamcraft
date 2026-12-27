@@ -4,7 +4,7 @@
 
 - A successful nonfinal encounter awards one upgrade roll by default. Each optional collectible picked up during the encounter grants one additional roll at the end. A roll means three randomly selected upgrade options from a deck appropriate to the player's role, not an automatic random upgrade: the player chooses one of the three.
 - Upgrades are permanent within the current run and affect future encounters. Role assignments remain fixed for now. Do not require a shop or currency for the initial version; money and shops may supplement or replace parts of this system later. No real-money purchase or monetization.
-- Gunners can be offered weapons that change how they play, e.g. a guided torpedo instead of a mortar, and effects that augment their attacks, e.g. a burning debuff dealing one damage per second for ten seconds. Helm upgrades affect ship handling and navigation; carpenter upgrades affect hull durability and repair. Repair minigame effects remain deferred.
+- Gunners can be offered weapons that change how they play, e.g. a guided torpedo instead of a mortar, and effects that augment their attacks, e.g. a burning debuff dealing one damage per second for ten seconds. Helm upgrades affect ship handling and navigation; both helm and gunner decks include basic shared hull durability upgrades until the carpenter role is implemented. Repair minigame effects remain deferred.
 - Optional pickups should cost time, navigation risk, or combat effort. They are not required for victory. See [Chase](ship-game-chase.md) for challenge placement ideas. Increasing rewards for detours should interact with increasing pursuit pressure rather than make the reward free.
 
 ## First playable draft
@@ -31,6 +31,8 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Sea brake | +20% passive and active braking | Yes |
 | Crow's nest | +15% sight radius | Yes |
 | Treasure spotter | Reveal direction and distance to all remaining optional collectibles, even outside sight range | No |
+| Reinforced hull | +20 shared maximum HP | Yes |
+| Iron bands | +1 shared flat armor | Yes |
 
 ### Gunner (each gunner has an independent weapon/loadout and upgrade record)
 
@@ -45,21 +47,25 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Quick reload | Reduce reload duration by 10% | Yes |
 | Improved powder | +10% projectile speed (torpedo maximum and launch speed if equipped) | Yes |
 | Wider blast | +20% splash radius | Yes, only if current weapon has splash |
+| Reinforced hull | +20 shared maximum HP | Yes |
+| Iron bands | +1 shared flat armor | Yes |
 
 Proposed weapon-switch semantics: one equipped weapon per gunner in the first version; weapon changes replace it, not add a second control interface. Persistent gunner stat/effect upgrades apply to the equipped weapon even after switching; splash upgrades are dormant on weapons without splash. The starting Mortar branches once into Heavy mortar, Rapid-fire gun or Guided torpedo; no downgrade or cross-branch switching. Incendiary rounds apply on damaging direct or splash hits to enemies only, not the crew or mines. Each damaging projectile adds one shared burn stack on the enemy (maximum 20), refreshes the ten-second lifetime without resetting the one-second tick cadence, and deals 1 HP per stack per tick (bypassing armor). Stop burn when target dies; pause freezes timers. The stack cap avoids unbounded rapid-fire or salvo stacks. Burn can destroy a target through normal death logic. Triple salvo is a single nonrepeatable card, eligible only while using Mortar or Heavy mortar; it persists when upgrading to Heavy mortar and becomes dormant if switching to Rapid-fire gun or Guided torpedo. Its cooldown multiplier combines with Quick reload and other weapon modifiers. Each shell retains existing damage, splash, and on-hit effects. See [salvo behavior](ship-game-special-weapons.md#triple-salvo-upgrade).
+
+### Shared durability
+
+- Reinforced hull and Iron bands appear in both implemented role decks, with equal ordinary card eligibility for humans and bots. Each selection adds its fixed bonus to the shared ship, regardless of seat; multiple selections from any seats stack additively, independent of weapon progression. Start a fresh voyage at 100 HP and 0 armor. E.g. two hull cards and three armor cards yield 140 maximum HP and 3 armor. The next encounter begins at full upgraded HP; the just-completed encounter and its report are not changed. Armor subtracts its value from each incoming damage event after falloff, floored at zero, using existing combat rules. No regeneration or mid-encounter repair is introduced. Display projected shared durability in the draft, and current armor in the shared HUD when nonzero. Keep armor caps open for balance testing.
 
 ### Carpenter (future, not implemented)
 
 | Card | Effect | Repeatable |
 |---|---|---|
-| Reinforced hull | +20 maximum HP | Yes |
-| Iron bands | +1 flat armor | Yes |
 | Caulked seams | +0.2 HP/s passive regeneration | Yes |
 | Shock bracing | Reduce terrain/hull impact damage by 15% | Yes |
 
 Carpenter remains a placeholder and has no draft until its mechanics are implemented. Homing and further build-changing trade-offs are future card ideas.
 
-For initial repeatable percentage cards, multiply the existing stat by the stated factor each time; additive flat bonuses accumulate. Keep tuning limits/caps open (especially armor and cooldown). Carpenter effects are visible to all because they affect the shared hull, but belong to the carpenter's upgrade record.
+For initial repeatable percentage cards, multiply the existing stat by the stated factor each time; additive flat bonuses accumulate. Keep tuning limits/caps open (especially armor and cooldown). The shared durability cards are recorded in the selecting role’s history; their effects apply to the crew ship, not to individual gunners or enemies. Ownership can be revisited when Carpenter is implemented.
 
 ## Difficulty and playtesting
 
@@ -76,5 +82,6 @@ For initial repeatable percentage cards, multiply the existing stat by the state
 
 - Completing with zero, one and several collected pickups grants respectively one, two and the corresponding number of additional drafts according to the selected allocation rule. No credit on failure, no duplicate pickup credit, no repeated credit on reconnect.
 - Three eligible distinct options per roll; reject another role's choices, unoffered cards, stale/duplicate selections and reroll-by-refresh. Select one card per roll; only start the next encounter when the draft phase resolves. Test deterministic seeded draws.
+- Verify shared durability cards can be drawn and selected by both role decks, including bots; bonuses stack across seats, apply only to subsequent encounters, reduce real incoming damage, and reset with a fresh voyage.
 - Verify each card's numerical effect in the next encounter, persistence on weapon swaps, periodic burn timing/pause/death, role-specific weapon authority and UI, new encounter reset, and run reset removing upgrades.
 - Verify solo and hosted flows share rules, bot selections are legal, and developer draft fixture is isolated from production rooms. Check phone-width cards, explicit roll count, and shared progress summary.

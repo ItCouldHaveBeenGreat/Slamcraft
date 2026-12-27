@@ -27,7 +27,7 @@ The ship has the following attributes:
 | Armor | Flat reduction of incoming damage, floored at zero; see [gunnery and damage](ship-game-combat.md). |
 | Passive regeneration | Automatic restoration of durability over time. Initial value is zero. |
 
-The carpenter repairs damage sustained during an active encounter. The role is intended to be more cerebral than steering or firing. A dedicated repair minigame is a candidate; its mechanics, constraints, and interaction with damage and repair rates require their own iteration. Carpenter upgrades cover repair capabilities and hull or durability improvements. The exact mapping from upgrades to attributes is open. As with other non-helm roles, an unoccupied carpenter role is filled by a simple bot using the same gameplay command interface and rules as a human.
+The carpenter repairs damage sustained during an active encounter. The role is intended to be more cerebral than steering or firing. A dedicated repair minigame is a candidate; its mechanics, constraints, and interaction with damage and repair rates require their own iteration. Carpenter upgrades may eventually cover repair capabilities and hull or durability improvements. For now, basic shared hull and armor upgrades are offered to helm and gunner roles, as described in [encounter rewards and upgrades](ship-game-upgrades.md#shared-durability). Carpenter is still a placeholder. As with other non-helm roles, an unoccupied carpenter role is filled by a simple bot using the same gameplay command interface and rules as a human.
 
 ## Sight
 

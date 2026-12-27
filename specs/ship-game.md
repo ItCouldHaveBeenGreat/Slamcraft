@@ -10,7 +10,7 @@ An unnamed cooperative naval roguelite for one to five human players. The crew c
 - With multiple humans, players choose their roles, subject to the mandatory human helm. More than one gunner role may be available. The complete roster and number of each role remain open.
 - Simple bots fill unoccupied non-helm roles. Bots operate through the same gameplay commands and mechanical rules as humans.
 - A gunner uses a touch-based slingshot gesture: press and drag to aim and charge, then release to fire. See [gunnery and damage](ship-game-combat.md) for the initial gun and aiming requirements.
-- The carpenter repairs damage to the ship during encounters and receives upgrades related to repair and hull/durability. The role is intended to be more cerebral; the repair interaction (potentially a minigame) remains to be designed.
+- The future carpenter repairs damage to the ship during encounters and may receive upgrades related to repair and hull/durability. For now, basic shared hull and flat armor upgrades belong to both implemented role decks. The role is intended to be more cerebral; the repair interaction (potentially a minigame) remains to be designed.
 
 ## Encounters and progression
 
