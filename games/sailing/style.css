@@ -78,3 +78,20 @@ body.local-playing #pursuit-warning{top:12px;padding:6px 12px}
 .log-compact{padding:10px;background:#173a46;border-radius:8px;font-size:.9rem;color:#d1e4df}
 @media(max-width:580px){.log-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.log-gunners>div{display:grid;gap:5px}.voyage-card{padding:18px}}
 @media(prefers-reduced-motion:no-preference){.voyage-card:not([hidden]){animation:voyage-in .32s ease-out both}@keyframes voyage-in{from{opacity:.2;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
+
+/* Compass steering is square so drag angle corresponds to world heading. */
+.helm-mode{display:flex;width:min(100%,440px);gap:6px;justify-content:center}
+.helm-mode button{flex:1;min-height:38px;padding:6px 9px;font-size:.88rem;background:#244f58;color:#e2eee3}
+.helm-mode button[aria-pressed=true]{background:var(--accent);color:var(--ink)}
+#helm[data-mode=direction]{width:min(88vw,58dvh,560px);height:auto;aspect-ratio:1;flex:none}
+#helm-ring{position:absolute;inset:5%;border:2px solid #8ab3b58c;border-radius:50%;pointer-events:none}
+#helm-vector{position:absolute;left:50%;top:50%;height:2px;width:0;background:var(--player);transform-origin:left center;pointer-events:none}
+#helm-ship{position:absolute;left:50%;top:50%;width:48px;height:62px;transform:translate(-50%,-50%);fill:#e2c089;stroke:#fff2cf;stroke-width:1.6;pointer-events:none;z-index:1}
+#helm[data-mode=direction] .control-label{font-size:13px;color:#eef1dc;z-index:2}
+#helm[data-mode=direction] .control-label.left,#helm[data-mode=direction] .control-label.right{top:50%;transform:translateY(-50%)}
+#helm[data-mode=direction] .control-label.top{top:8px}#helm[data-mode=direction] .control-label.bottom{bottom:8px}
+#helm[data-mode=direction] .thumb{width:30px;height:30px;z-index:3}
+#helm[data-mode=direction].helm-centered .thumb{opacity:.3}
+#helm[data-mode=legacy] #helm-ring,#helm[data-mode=legacy] #helm-vector,#helm[data-mode=legacy] #helm-ship{display:none}
+body.local-playing #helm[data-mode=direction]{width:min(100%,55dvh,450px);height:auto;aspect-ratio:1}
+@media(max-width:700px){body.local-playing #helm[data-mode=direction]{width:min(100%,35dvh,450px);height:auto}}

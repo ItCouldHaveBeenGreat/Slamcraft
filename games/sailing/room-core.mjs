@@ -1,4 +1,4 @@
-import { createEncounter, defaults, courseFor, direction, shotParameters, mortarSalvo, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
+import { createEncounter, defaults, courseFor, direction, normalizeHelmVector, directionalHelmInput, shotParameters, mortarSalvo, clamp, normalize, leadMortar, damage, specialWeapons, weaponProfile } from './model.mjs';
 
 import {makeSeat,draw,apply,runConfig,sharedHull} from './upgrades.mjs';
 
@@ -238,8 +238,9 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       } else if(packet.type==='ready'&&lobby&&typeof packet.ready==='boolean') member.ready=packet.ready;
       else if(packet.type==='upgrade'&&room.phase==='upgrading')resolveDraft(room,member.role,packet.cardId,packet.rollId);
       else if(room.phase==='playing') {
-        if(packet.type==='helm'&&member.role==='helm'&&validNumber(packet.x)&&validNumber(packet.y)) {
-          room.input={x:clamp(packet.x,-1,1),y:clamp(packet.y,-1,1),until:now+500};
+        if(['helm','helm-direction'].includes(packet.type)&&member.role==='helm'&&validNumber(packet.x)&&validNumber(packet.y)) {
+          const directional=packet.type==='helm-direction';
+          room.input={...(directional?normalizeHelmVector(packet.x,packet.y):{x:clamp(packet.x,-1,1),y:clamp(packet.y,-1,1)}),directional,until:now+500};
         } else gunnerCommand(room,member,packet,now);
       }
     }
@@ -276,7 +277,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
       } else if(r.phase==='playing') {
         if(r.input.until<=now)r.input=neutral();
         for(const [id,a] of r.aims)if(a.until<=now)r.aims.delete(id);
-        r.game.step(r.input,dt);
+        r.game.step(r.input.directional?directionalHelmInput(r.game.ship,r.input,dt,r.game.config):r.input,dt);
         if(r.game.phase!=='playing')finishEncounter(r,now);
         else {
           for(const [id,a] of r.aims)if(a.auto){

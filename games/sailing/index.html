@@ -43,8 +43,14 @@
   </section>
   <section id="controller" hidden>
     <div class="controller-title"><h2 id="controller-role"></h2><span id="helm-speed" hidden>0.0 knots</span><span id="player-chip"></span></div>
-    <div id="helm" hidden aria-label="Latching helm control: releasing holds the setting; center to brake"><div class="control-label top">ACCELERATE</div><div class="control-label bottom">BRAKE</div><div class="control-label left">TURN LEFT</div><div class="control-label right">TURN RIGHT</div><div class="axis horizontal"></div><div class="axis vertical"></div><div id="helm-dot" class="thumb"></div></div>
-    <p id="helm-hint" hidden>Release to hold · center to brake</p>
+    <div id="helm-mode" class="helm-mode" role="group" aria-label="Steering mode" hidden><button id="helm-direction-mode" type="button" aria-pressed="true">Direction</button><button id="helm-legacy-mode" type="button" aria-pressed="false">Turn + throttle</button></div>
+    <div id="helm" class="helm-centered" data-mode="direction" hidden aria-label="Directional helm: drag toward a compass heading; farther accelerates, center brakes, release holds">
+      <div class="control-label top" id="helm-top">N</div><div class="control-label bottom" id="helm-bottom">S</div><div class="control-label left" id="helm-left">W</div><div class="control-label right" id="helm-right">E</div><div class="axis horizontal"></div><div class="axis vertical"></div>
+      <div id="helm-ring" aria-hidden="true"></div><div id="helm-vector" aria-hidden="true"></div>
+      <svg id="helm-ship" viewBox="-25 -35 50 70" aria-hidden="true"><path d="M-14 21 L-17 -12 L0 -31 L17 -12 L14 21 L0 28 Z"/><path d="M-11 -12 H11 L8 5 H-8 Z"/></svg>
+      <div id="helm-dot" class="thumb"></div>
+    </div>
+    <p id="helm-hint" hidden>Drag toward a heading · farther accelerates · release to hold</p>
     <div id="gunner" hidden>
       <div class="weapon-status">
         <div class="weapon-heading"><strong id="weapon-name">Mortar</strong><span id="weapon-ready">Ready</span></div>

@@ -1,5 +1,5 @@
 import { createLocalSession, scenarios } from './local-session.mjs';
-import { createHelmLever } from './helm-input.mjs';
+import { createHelmLever, directionStickPoint } from './helm-input.mjs';
 const $=id=>document.getElementById(id);
 const hosted=document.body.dataset.hosted==='true';
 const fragment=location.hash.slice(1);
@@ -9,7 +9,7 @@ const storageKey='sailing:'+ (invite||'display');
 const saved=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null')}catch{return null}};
 let session=saved(),ws,state,view,viewLoading=false,retry=0,stopped=false,activePointer=null,activeMode=null;
 const helmLever=createHelmLever(),torpedoLever=createHelmLever();
-let activeTorpedoId=null;
+let activeTorpedoId=null,helmMode='direction';
 let lastDraft='',lastRound,lastLog='';
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const roleLabel=r=>({'helm':'Helmsperson','gunner-1':'Gunner 1','gunner-2':'Gunner 2','gunner-3':'Gunner 3','carpenter':'Carpenter'})[r]||r;
@@ -171,7 +171,7 @@ function render(){
     document.documentElement.style.setProperty('--player',me.color);
     $('controller-role').textContent=roleLabel(me.role);
     show('helm-speed',me.role==='helm');if(me.role==='helm')$('helm-speed').textContent=(s.ship.speed*3600/1852).toFixed(1)+' knots';
-    show('helm',me.role==='helm');show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
+    show('helm-mode',me.role==='helm');show('helm',me.role==='helm');if(me.role==='helm')$('helm-ship').style.transform='translate(-50%,-50%) rotate('+s.ship.heading+'deg)';show('helm-hint',me.role==='helm');show('gunner',me.role.startsWith('gunner-'));show('carpenter',me.role==='carpenter');
     if(s.weapon){
       const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo,ready=w.remaining===0,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
       $('weapon-name').textContent=w.name+(w.salvoCount===3?' · Triple salvo':'');
@@ -221,13 +221,32 @@ $('intro-cancel').onclick=()=>send('ready',{ready:false});
 $('log-menu').onclick=()=>localMode?localMenu():reset();
 $('ready').onclick=()=>{const me=state?.players.find(p=>p.id===state.you);if(me)send('ready',{ready:!me.ready});};
 
+function sendHelm(value){send(helmMode==='direction'?'helm-direction':'helm',value);}
 function updateHelm(e){
   const r=$('helm').getBoundingClientRect();
-  paintHelm(helmLever.set((e.clientX-r.left-r.width/2)/(r.width*.45),(r.top+r.height/2-e.clientY)/(r.height*.45)));
+  const v=helmMode==='direction'?directionStickPoint(e.clientX,e.clientY,r):{x:(e.clientX-r.left-r.width/2)/(r.width*.45),y:(r.top+r.height/2-e.clientY)/(r.height*.45)};
+  paintHelm(helmLever.set(v.x,v.y));
 }
 function paintHelm(value){
-  $('helm-dot').style.left=(50+value.x*45)+'%';$('helm-dot').style.top=(50-value.y*45)+'%';
+  const r=$('helm').getBoundingClientRect(),radius=Math.min(r.width,r.height)*.45;
+  const xScale=helmMode==='direction'&&r.width>0?100*radius/r.width:45,yScale=helmMode==='direction'&&r.height>0?100*radius/r.height:45;
+  $('helm-dot').style.left=(50+value.x*xScale)+'%';$('helm-dot').style.top=(50-value.y*yScale)+'%';
+  const magnitude=Math.hypot(value.x,value.y);
+  $('helm-vector').style.width=(xScale*magnitude)+'%';$('helm-vector').style.transform='rotate('+Math.atan2(-value.y,value.x)*180/Math.PI+'deg)';
+  $('helm').classList.toggle('helm-centered',magnitude<=.06);
 }
+function setHelmMode(mode){
+  if(mode===helmMode)return;
+  release(false);helmMode=mode;
+  const directional=mode==='direction';$('helm').dataset.mode=mode;
+  $('helm-direction-mode').setAttribute('aria-pressed',String(directional));$('helm-legacy-mode').setAttribute('aria-pressed',String(!directional));
+  for(const [id,label] of [['helm-top',directional?'N':'ACCELERATE'],['helm-bottom',directional?'S':'BRAKE'],['helm-left',directional?'W':'TURN LEFT'],['helm-right',directional?'E':'TURN RIGHT']])$(id).textContent=label;
+  $('helm').setAttribute('aria-label',directional?'Directional helm: drag toward a compass heading; farther accelerates, center brakes, release holds':'Turn and throttle helm: release holds; down brakes');
+  $('helm-hint').textContent=directional?'Drag toward a heading · farther accelerates · release to hold':'Release to hold · center to brake';
+  const value=helmLever.cancel();paintHelm(value);sendHelm(value);
+}
+$('helm-direction-mode').onclick=()=>setHelmMode('direction');
+$('helm-legacy-mode').onclick=()=>setHelmMode('legacy');
 function paintTorpedo(value){
   $('torpedo-dot').style.left=(50+value.x*45)+'%';$('torpedo-dot').style.top=(50-value.y*45)+'%';
 }
@@ -247,8 +266,8 @@ function updateAim(e){
 }
 function release(fire){
   const mode=activeMode;activePointer=null;activeMode=null;
-  if(mode==='helm'&&fire){const value=helmLever.release();paintHelm(value);send('helm',value);}
-  else if(!fire&&(mode==='helm'||helmLever.command())){const value=helmLever.cancel();paintHelm(value);send('helm',value);}
+  if(mode==='helm'&&fire){const value=helmLever.release();paintHelm(value);sendHelm(value);}
+  else if(!fire&&(mode==='helm'||helmLever.command())){const value=helmLever.cancel();paintHelm(value);sendHelm(value);}
   if(mode==='torpedo'&&fire&&activeTorpedoId!==null){const value=torpedoLever.release();paintTorpedo(value);send('torpedo',value);}
   else if(!fire&&(mode==='torpedo'||torpedoLever.command())){paintTorpedo(torpedoLever.cancel());send('cancel');}
   if(mode==='gunner'){if(fire&&aim.power>.02&&state?.weapon?.type!=='rapid'&&activeTorpedoId===null)send('fire',{angle:aim.angle,power:aim.power});else send('cancel');aim={angle:0,power:0,dx:0,dy:0};
@@ -266,7 +285,7 @@ function bindPointer(el,mode,update){
 function renew(){
   if(state?.phase!=='playing'||document.hidden)return;
   const command=helmLever.command(),torpedo=torpedoLever.command();
-  if(command)send('helm',command);
+  if(command)sendHelm(command);
   else if(torpedo&&activeTorpedoId!==null)send('torpedo',torpedo);
   else if(activeMode==='gunner'){
     if(state?.weapon?.type==='rapid'){if(aim.power)send('hold',{angle:aim.angle});else send('cancel');}
