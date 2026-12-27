@@ -4,6 +4,7 @@
 
 - Simulate ships and their interactions in a continuous two-dimensional plane on the authoritative Node.js server. Use Three.js to render the world in isometric 3D; decorative vertical geometry does not require a fully 3D physics simulation.
 - The crew ship and enemy sailing ships share a movement model and configurable attributes: maximum speed, acceleration, turning speed and braking rate (see [attributes](ship-game-attributes.md)). The human helm and enemy AI provide movement intentions; the model advances actual position, heading and speed over time.
+- Crew terrain-only collision radius is 0.63 world units (30% below the previous 0.9); apply to reefs, islands and cliff bounds. Keep the 0.9 combat/ship-contact, mine, pickup and weapon launch radius unchanged, as well as rendered hull, enemy radii, damage and bounce response.
 - Start with a hand-authored test corridor. Do not require wind, currents or procedural levels for the first movement prototype.
 
 ## Helm phone controller

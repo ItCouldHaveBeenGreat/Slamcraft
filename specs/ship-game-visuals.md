@@ -14,6 +14,10 @@ Define simple, readable visual effects and ship silhouettes for the [cooperative
 
 - Use the fixed rock, sandy palm island and colorful low coral variants described in [sea mines and island variety](ship-game-mines.md). Their decorations do not extend the collision footprint.
 
+## Treasure boxes
+
+- Visible floating gold reward boxes have a few bright golden-white sparkles that rise and twinkle around the box, plus an unmistakable gold latch/band. Keep the effect compact, inexpensive, cosmetic-only, and subject to sight/fog of war. Remove it with the collected or hidden box.
+
 ## Water effects
 
 - **Shoreline waves:** near beaches, islands and shores, animate simple white or pale foam lines moving toward the shore and dissipating on arrival. No complex wave meshing or fluid simulation is required.
