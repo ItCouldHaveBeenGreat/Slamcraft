@@ -1,8 +1,12 @@
 # Slamcraft
 
-## Solar system prototype
+## Sailing
 
-Choose **Play vs. Bot** or **Host Multiplayer** from the landing lobby. In a game, pull back from Earth and release to launch. Drag elsewhere to pan. Pinch on touchscreens or use the mouse wheel to zoom. Use **Full system** to see the outer orbits and **Center Earth** to return to the launch site.
+The shared game menu currently lists only **Sailing**. Open it to host a multiplayer crew or play solo. The original Planet Ball prototype is retained but temporarily hidden from the menu.
+
+## Solar system prototype (Planet Ball)
+
+Planet Ball’s retained mode menu provides **Play vs. Bot** and **Host Multiplayer**; existing direct room invites continue to work. In a game, pull back from Earth and release to launch. Drag elsewhere to pan. Pinch on touchscreens or use the mouse wheel to zoom. Use **Full system** to see the outer orbits and **Center Earth** to return to the launch site.
 
 The map uses a planar approximation of J2000 mean orbits with Mercury moved outward and the outer system compressed and integrates boosted projectile gravity from the moving bodies. The asteroid belt includes Ceres, Vesta, Pallas, and Hygiea as individual targets. Display sizes and hit radii are scaled independently. The default clock runs at 220,000×. The [prototype spec](specs/solar-system.md) defines the Earth-to-Mars pacing benchmark and launch settings. [NASA JPL orbital elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) · [NASA JPL physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html)
 
@@ -14,7 +18,7 @@ The AWS edition serves the game, room API and WebSocket relay from one HTTPS ori
 
 ### Local development
 
-With Node.js 22 or newer, run `npm install`, then `npm start`. Open `http://127.0.0.1:8787/` in two browser sessions. Select **Host Multiplayer** in the first, follow its invite link in the second, and mark the guest **Ready**. The host can then select **Start Game**. Run `npm test` for model and live WebSocket integration checks.
+With Node.js 22 or newer, run `npm install`, then `npm start`. Open `http://127.0.0.1:8787/` and choose **Sailing**. Select **Host on this display** to create a crew room and join using its invite on a second browser, or choose **Single player**. Run `npm test` for model and live WebSocket integration checks.
 
 ### AWS deployment
 
