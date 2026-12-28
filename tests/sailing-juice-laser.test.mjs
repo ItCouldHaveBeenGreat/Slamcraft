@@ -17,21 +17,21 @@ test('The Juice is Loose is a unique helm upgrade; regeneration stacks across ro
   assert.equal(sharedHull(seats).regeneration,4);
   const config=runConfig(seats,[]);assert.equal(config.juice,true);assert.equal(config.regeneration,4);
   const g=createEncounter(config,course({mines:[{id:0,x:0,z:0}]}));
-  g.step(neutral);near(g.ship.hp,92.5);assert.equal(g.ship.juiceRemaining,15);
-  g.step(neutral,1);near(g.ship.hp,96.5);g.step(neutral,1);assert.equal(g.ship.hp,100);
+  g.step(neutral);near(g.ship.hp,95);assert.equal(g.ship.juiceRemaining,15);
+  g.step(neutral,1);near(g.ship.hp,99);g.step(neutral,1);assert.equal(g.ship.hp,100);
   const fresh=createEncounter(defaults,course({}));assert.equal(fresh.ship.juiceRemaining,0);assert.equal(fresh.config.regeneration,0);
 });
 
 test('mine boost refreshes without stacking, boosts actual movement, expires and respects armor',()=>{
   const g=createEncounter({...defaults,juice:true,armor:2},course({mines:[{id:0,x:0,z:0}]}));
-  g.step(neutral);near(g.ship.hp,93);
+  g.step(neutral);near(g.ship.hp,95);
   for(let i=0;i<120;i++)g.step(forward);near(g.ship.speed,defaults.maxSpeed*2.5);near(g.ship.juiceRemaining,11);
   g.mines.push({id:1,x:g.ship.x,z:g.ship.z,r:.65});g.step(forward);assert.equal(g.ship.juiceRemaining,15);near(g.ship.speed,defaults.maxSpeed*2.5);
   for(let i=0;i<450;i++)g.step(forward);assert.equal(g.ship.juiceRemaining,0);near(g.ship.speed,defaults.maxSpeed);
   const blast=createEncounter({...defaults,juice:true},course({mines:[{id:0,x:0,z:-3}]}));
   assert.ok(blast.fire('a','#fff',0,1,'laser'));assert.ok(blast.ship.hp<100);assert.equal(blast.ship.juiceRemaining,0);
   const unboosted=createEncounter(defaults,course({mines:[{id:0,x:0,z:-3}]}));unboosted.fire('a','#fff',0,1,'laser');
-  near(100-blast.ship.hp,(100-unboosted.ship.hp)*.25);
+  near(100-blast.ship.hp,Math.min(5,(100-unboosted.ship.hp)*.25));
   const sunk=createEncounter({...defaults,maxHp:1,regeneration:100},course({mines:[{id:0,x:0,z:0}]}));
   sunk.step(neutral);assert.equal(sunk.phase,'failed');sunk.step(neutral,5);assert.equal(sunk.ship.hp,0);
 });
@@ -82,4 +82,15 @@ test('both dedicated local developer scenarios equip the new mechanics',()=>{
   const helm=createLocalSession({mode:'dev-juice',clock:()=>now,onState:s=>state=s});helm.tick(0);
   assert.equal(state.hullRegeneration,1);for(let i=0;i<150;i++){now+=1000/30;helm.send({type:'helm',x:0,y:1});helm.tick();}
   assert.ok(state.ship.juiceRemaining>0);helm.close();
+});
+
+test('Juice caps every mine blast independently while preserving smaller hits and non-mine damage',()=>{
+  const g=createEncounter({...defaults,juice:true},course({mines:[{id:0,x:0,z:0,damage:80},{id:1,x:0,z:1,damage:80}]}));
+  g.step(neutral);near(g.ship.hp,90);assert.equal(g.report().minesDetonated,2);
+  const small=createEncounter({...defaults,juice:true,armor:2},course({mines:[{id:0,x:0,z:0,damage:10}]}));
+  small.step(neutral);near(small.ship.hp,98);
+  for(const juice of [false,true]){
+    const bomb=createEncounter({...defaults,juice},course({enemies:[{id:0,type:'explosive',x:0,z:0,attributes:{activationRadius:0,blastDamage:40}}]}));
+    bomb.step(neutral);near(bomb.ship.hp,60);assert.equal(bomb.ship.juiceRemaining,0);
+  }
 });

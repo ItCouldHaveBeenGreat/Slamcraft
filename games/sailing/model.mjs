@@ -80,7 +80,8 @@ export function createEncounter(config=defaults,course=map) {
       if(kind==='enemy'&&target.type!=='explosive'){destructionEffect('enemy:'+target.id,target,target.type==='boss'?target.r*2:2.2);continue;}
       const radius=kind==='mine'?(target.blastRadius??config.mineBlastRadius):target.attrs.blastRadius;
       const maxDamage=kind==='mine'?(target.damage??config.mineDamage):target.attrs.blastDamage;
-      hullDamage(blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor)*(kind==='mine'&&config.juice ? .25 : 1),false);
+      const crewLoss=blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor);
+      hullDamage(kind==='mine'&&config.juice?Math.min(5,crewLoss*.25):crewLoss,false);
       sound('explosion',target);
       explosions.push({id:kind==='mine'?target.id:'enemy:'+target.id,kind:kind==='mine'?'mine':'explosive',x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
       for(const enemy of enemies){

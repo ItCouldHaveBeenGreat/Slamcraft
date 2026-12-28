@@ -193,7 +193,7 @@ function render(){
     if(s.weapon){
       const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo??w.guided,ready=w.remaining===0&&!w.active,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
       $('weapon-name').textContent=w.name+(w.salvoCount===3?' · Triple salvo':'');
-      const harpoon=kind.startsWith('harpoon'),laser=kind==='laser',mineLayer=kind==='mine-mortar',charging=laser&&activeMode==='gunner'&&aim.power>.02&&ready,charge=Math.round((w.charge??0)*100);
+      const harpoon=kind.startsWith('harpoon'),laser=kind==='laser',mineLayer=!!w.mineLayer,charging=laser&&activeMode==='gunner'&&aim.power>.02&&ready,charge=Math.round((w.charge??0)*100);
       $('weapon-ready').textContent=w.retrieving?'Reeling in':charging?'Charge '+charge+'%':guided||w.active?'In flight':kind==='rapid'?(activeMode==='gunner'&&aim.power?'Firing':'Hold to fire'):ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
       $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
       $('weapon-meter').setAttribute('aria-valuetext',w.retrieving?'Reeling in':w.active?'In flight':ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');

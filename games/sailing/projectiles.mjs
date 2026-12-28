@@ -190,8 +190,8 @@ export function createProjectileSystem(world,effects){
       const shot={id:++nextShot,owner,color,faction:'crew',x:ship.x+dx*offset,z:ship.z+dz*offset,dx,dz,speed,damage:w.shotDamage,burn:!!w.burn,remaining:range};
       if(type==='torpedo')Object.assign(shot,{kind:type,heading:normalize(angle),speed:w.minShotSpeed,ttl:w.lifetime,blastRadius:w.blastRadius,
         input:{x:0,y:1},controlUntil:world.time+.5,profile:w,r:w.radius});
-      if(mortar)Object.assign(shot,{kind:type==='mine-mortar'?type:'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
-      if(type==='mine-mortar')shot.triggerRadius=w.triggerRadius;
+      if(mortar)Object.assign(shot,{kind:w.mineLayer?'mine-mortar':'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
+      if(w.mineLayer)shot.triggerRadius=w.triggerRadius;
       if(type==='rapid')shot.kind=type;
       if(isHarpoon(type))Object.assign(shot,{kind:type,x:ship.x,z:ship.z,heading:normalize(angle),profile:w,ttl:w.lifetime??1,input:{x:0,y:0},controlUntil:0});
       shots.push(shot);gunnerStats(owner).fired++;
@@ -205,7 +205,7 @@ export function createProjectileSystem(world,effects){
   function weaponStatus(owner,type='mortar'){
     const w=weaponProfile(type,config,owner),remaining=Math.max(0,w.reload-(world.time-(lastFire.get(owner)??-Infinity)));
     const status={name:w.name,damage:w.shotDamage,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,reload:w.reload,remaining:remaining<1e-8?0:remaining};
-    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;if(w.triggerRadius)status.triggerRadius=w.triggerRadius;if(w.salvoCount===3)status.salvoCount=3;if(type==='laser'){status.chargeTime=w.chargeTime;status.range=w.maxRange;}}
+    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;if(w.mineLayer){status.mineLayer=true;status.triggerRadius=w.triggerRadius;status.name+=' · Mine Layer';}if(w.salvoCount===3)status.salvoCount=3;if(type==='laser'){status.chargeTime=w.chargeTime;status.range=w.maxRange;}}
     const harpoon=activeHarpoon(owner);
     if(isHarpoon(type)){status.range=w.maxRange;status.active=!!harpoon;status.retrieving=harpoon?.pickupId!==undefined;if(harpoon){status.remaining=w.reload;if(type==='harpoon-ii'&&!status.retrieving)status.guided=guidedStatus(harpoon);}}
     const torpedo=activeTorpedo(owner);

@@ -41,7 +41,6 @@ export const specialWeapons=Object.freeze({
   laser:Object.freeze({name:'Charge laser',minRange:24,maxRange:24,minShotSpeed:0,maxShotSpeed:0,shotDamage:60,reload:2,chargeTime:2}),
   rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:8,maxShotSpeed:8,shotDamage:6,reload:.3}),
   'heavy-mortar':Object.freeze({...mortarFlight,name:'Heavy mortar',shotDamage:48,blastRadius:2.6}),
-  'mine-mortar':Object.freeze({...mortarFlight,name:'Mine Layer',shotDamage:80,blastRadius:4.5,triggerRadius:2.6}),
   mortar:Object.freeze({...mortarFlight,name:'Mortar',shotDamage:36,blastRadius:1.9}),
 });
 export function weaponProfile(type,config=defaults,owner){
@@ -50,8 +49,13 @@ export function weaponProfile(type,config=defaults,owner){
   if(type==='cannon')return {...config,name:'Cannon'};
   const key=Object.hasOwn(specialWeapons,type)?type:'mortar';
   const w={...specialWeapons[key],...config.weaponOverrides?.[key]};
-  for(const [stat,factor] of Object.entries(config.weaponModifiers?.[owner]??{})){if(stat==='burn')w.burn=factor;else if(typeof w[stat]==='number')w[stat]*=factor;}
-  if(key==='mine-mortar')w.triggerRadius*=config.weaponModifiers?.[owner]?.blastRadius??1;
-  if(config.weaponModifiers?.[owner]?.salvo&&isMortar(key)){w.salvoCount=3;w.salvoSpread=.8;w.reload*=2;}
+  const mods=config.weaponModifiers?.[owner]??{};
+  // Delivery perks augment the equipped mortar; stat modifiers then apply to both radii.
+  if(isMortar(key)&&(w.mineLayer||mods.mineLayer)){
+    w.mineLayer=true;w.triggerRadius=w.blastRadius;w.blastRadius+=1;w.shotDamage*=1.5;
+  }
+  for(const [stat,factor] of Object.entries(mods)){if(stat==='burn')w.burn=factor;else if(typeof w[stat]==='number')w[stat]*=factor;}
+  if(w.mineLayer)w.triggerRadius*=mods.blastRadius??1;
+  if(mods.salvo&&isMortar(key)){w.salvoCount=3;w.salvoSpread=.8;w.reload*=2;}
   return w;
 }

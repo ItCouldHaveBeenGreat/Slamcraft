@@ -57,7 +57,7 @@ const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mor
 const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-19,r:3,kind:'rock'}],towers:[{id:0,reefId:0,bearing:180}]});
 const harpoonCourse={...gunnerCourse,startHp:70,pickups:[{id:0,x:0,z:-9},{id:1,x:8,z:-6,kind:'gold'},{id:2,x:-7,z:-6,kind:'repair'}],enemies:[stationary(0,9,0)]};
 const enclosureCourse={...gunnerCourse,harpoonBots:true,gunnerBots:false,walls:enclosureWalls(0,-10),pickups:[{id:0,x:0,z:-10}]};
-const mineMortarCourse={...gunnerCourse,weaponsByRole:{'gunner-1':'mine-mortar'},enemies:[stationary(0,0,-14),stationary(1,7,-12),stationary(2,-10,-8)]};
+const mineMortarCourse={...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},enemies:[stationary(0,0,-14),stationary(1,7,-12),stationary(2,-10,-8)]};
 const scenarioCourses={'dev-mine-mortar':mineMortarCourse,'dev-harpoon':harpoonCourse,'dev-harpoon-ii':{...harpoonCourse,weaponsByRole:{harpooner:'harpoon-ii'}},'dev-enclosure':enclosureCourse,'dev-laser':laserCourse,'dev-juice':juiceCourse,'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-triple-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 // The fixture catalog configures the same authoritative room, not a parallel simulation.
 export function scenarioRoomOptions(mode,scenario){
@@ -71,6 +71,7 @@ export function scenarioRoomOptions(mode,scenario){
   if(!scenario)return {countdownMs};
   const overrides={
     'dev-juice':{juice:true,regeneration:1},
+    'dev-mine-mortar':{weaponOverrides:{mortar:{mineLayer:true}}},
     'dev-minefield':{sight:14},
     'dev-triple-mortar':{weaponOverrides:{mortar:{salvoCount:3,salvoSpread:.8,reload:7}}},
   };

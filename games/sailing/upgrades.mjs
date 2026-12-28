@@ -16,7 +16,7 @@ export const helmCards=[
   card('brake','Sea brake','+20% braking',s=>{mul('neutralBrake',1.2)(s);mul('activeBrake',1.2)(s);}),
   card('crows-nest',"Crow’s nest",'+15% sight radius',mul('sight',1.15)),
   card('treasure','Treasure spotter','Reveal all remaining treasure directions',s=>{s.treasure=true;},s=>!s.treasure),
-  card('juice-is-loose','The Juice is Loose','75% less mine damage · direct mine hit grants +150% speed and acceleration for 15 s',s=>{s.juice=true;},s=>!s.juice),
+  card('juice-is-loose','The Juice is Loose','75% less mine damage (max 5 HP per blast) · direct mine hit grants +150% speed and acceleration for 15 s',s=>{s.juice=true;},s=>!s.juice),
   ...durabilityCards,
 ];
 export const gunnerCards=[
@@ -24,7 +24,7 @@ export const gunnerCards=[
   branch('rapid','Rapid-fire gun','Switch permanently to a hold-to-fire weapon'),
   card('laser','Charge laser','Switch Rapid-fire to a piercing laser · charge up to 2 s, release to fire',s=>{s.weapon='laser';},(s,bot)=>s.weapon==='rapid'&&!bot),
   branch('heavy-mortar','Heavy mortar','Switch permanently to 48 damage and 2.6 m splash radius'),
-  card('mine-mortar','Mine Layer','Lob persistent mines · 80 damage · 2.6 m proximity trigger · friendly fire',s=>{s.weapon='mine-mortar';},(s,bot)=>!bot&&['mortar','heavy-mortar'].includes(s.weapon)),
+  card('mine-mortar','Mine Layer','Mortar shells deploy mines · +50% damage · +1 m blast radius · friendly fire',s=>{s.mineLayer=true;},(s,bot)=>!bot&&!s.mineLayer&&isMortar(s.weapon)),
   card('triple-salvo','Triple salvo','Fire 3 tightly clustered full-damage mortar shells · 2× reload; mortar family only',s=>{s.salvo=true;},s=>!s.salvo&&isMortar(s.weapon)),
   card('incendiary','Incendiary rounds','Hits add 1 burn stack (1 HP/s each, 10 s, max 20)',s=>{s.burn=true;},s=>!s.burn),
   card('heavy-ammo','Heavy ammunition','+15% weapon damage',mul('shotDamage',1.15)),
@@ -39,7 +39,7 @@ export const harpoonCards=[
   ...durabilityCards,
 ];
 const deckFor=role=>role==='helm'?helmCards:role==='harpooner'?harpoonCards:gunnerCards;
-export function makeSeat(role,bot=false){return {role,bot,weapon:defaultWeapon(role),mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,juice:false};}
+export function makeSeat(role,bot=false){return {role,bot,weapon:defaultWeapon(role),mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,mineLayer:false,juice:false};}
 export function draw(seat,rng=Math.random){
   const deck=deckFor(seat.role).filter(c=>c.eligible(seat,seat.bot));
   const options=[];
@@ -63,7 +63,7 @@ export function runConfig(seats,players){
   for(const [key,factor] of Object.entries(helm.mods))config[key]*=factor;
   for(const [role,seat] of Object.entries(seats))if(weaponRole(role)){
     const id=players.find(p=>p.role===role)?.id??'bot:'+role;
-    config.weaponModifiers[id]={...seat.mods,burn:seat.burn,salvo:seat.salvo};
+    config.weaponModifiers[id]={...seat.mods,burn:seat.burn,salvo:seat.salvo,mineLayer:seat.mineLayer};
   }
   return config;
 }
