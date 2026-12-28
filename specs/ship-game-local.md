@@ -29,3 +29,5 @@
 - Start solo on a static subpath with no API/WebSocket service. Ready, wait for countdown, steer, brake, collide and observe server-model snapshots in the shared view. Verify other role commands cannot control the ship.
 - Start the gunner scenario without a lobby; drag in multiple directions, verify world angle and charge, preview, release and projectile motion; verify cancellation/cooldown and the ship remains stationary. Reset the scenario and confirm fresh state. Verify the same role controller markup is used, not a second mock UI.
 - Verify desktop and narrow phone layouts, and that neither local mode can affect a hosted room. Re-run hosted multiplayer, site access and existing tests.
+
+- **Helm — ramming** equips Hard Headed, Need for Speed and The Juice is Loose in a static open-water scenario with spaced mines and stationary targets.

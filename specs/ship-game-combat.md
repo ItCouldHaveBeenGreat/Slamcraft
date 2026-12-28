@@ -17,7 +17,7 @@
 
 - Use scalar hit points and scalar incoming damage. Armor is a flat damage reduction, not a percentage: damage applied is max(0, incoming damage - armor). Armor cannot turn a hit into healing. A high-damage hit can overcome flat armor without a separate armor-piercing damage type.
 - When a ship reaches zero hit points, it sinks. If the crew ship sinks, the encounter fails.
-- Ships can collide with one another. Collision damage depends on impact speed, with higher-speed impacts causing greater damage; precise speed definition, damage equation, armor interaction for collisions, damage to each participant and bounce response remain open. Island/reef contact damages the crew ship and bounces it away as specified in Chase.
+- Ships can collide with one another. Collision damage depends on impact speed, with higher-speed impacts causing greater damage; ordinary ship-to-ship contact uses relative velocity magnitude, with raw damage 5 + 3 × impact speed for both hulls, flat armor applied to each. Fresh positive-speed contacts separate and stop the hulls and do not repeat damage until they separate. Explosive attackers retain their special explosion rules. See [ramming upgrades](ship-game-upgrades.md#ramming-upgrades) for helm-specific modifiers. Island/reef contact damages the crew ship and bounces it away as specified in Chase.
 - Crew weapons can hit sea mines. Surface hits or mortar/torpedo splash detonate mines under the [mine rules](ship-game-mines.md). A nearby mine explosion can damage the crew even when triggered by their own weapon.
 - Friendly fire between enemy ships is enabled: enemy-fired projectiles can collide with and damage other enemy vessels. The crew's own weapons cannot damage the crew ship itself. Other source-ownership and explosion rules remain open.
 - Keep authoritative hit and damage calculations on the server. A phone sends a firing intention, not a hit result or damage amount.
@@ -29,9 +29,9 @@
 - Verify longer mortar pulls increase landing range while travel speed remains fixed; check rate-of-fire limits, unlimited ammunition, ballistic landing damage and surface collision including fast projectile crossings. Resolve detailed aim/range timing before implementing.
 - Verify the mortar landing lead and enemy surface shot dodge benchmarks.
 - Verify flat armor: e.g., an incoming 12 damage against armor 5 applies 7; incoming 3 against armor 5 applies zero. Verify zero hit points sinks the ship and a sunk crew ship fails the encounter.
-- Verify ship-to-ship collision and greater damage for higher impact speed at otherwise identical conditions once collision equations are specified.
+- Verify ship-to-ship collision and greater damage for higher impact speed at otherwise identical conditions including upgraded outgoing damage, incoming mitigation, armor and contact debounce.
 - Verify crew shots can hit mines, enemy shots can damage other enemy ships, and crew shots cannot damage their own ship.
 
 ## Open decisions
 
-Detailed aim gesture geometry, exact press/release timing, preview range and refresh tuning; mortar speed, charge and range tuning, weapon position, cooldowns, multi-weapon UI, ship collision equations, armor applicability to other non-projectile damage, and the details of sinking presentation.
+Detailed aim gesture geometry, exact press/release timing, preview range and refresh tuning; mortar speed, charge and range tuning, weapon position, cooldowns, multi-weapon UI, future collision tuning, armor applicability to other non-projectile damage, and the details of sinking presentation.

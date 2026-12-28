@@ -31,7 +31,9 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Sea brake | +20% passive and active braking | Yes |
 | Crow's nest | +15% sight radius | Yes |
 | Treasure spotter | Reveal direction and distance to all remaining optional collectibles, even outside sight range | No |
-| The Juice is Loose | Take 75% less mine damage (maximum 5 HP per blast); directly striking a mine grants +150% max speed and acceleration for 15 seconds | No |
+| The Juice is Loose | Take 75% less mine damage (maximum 5 HP per blast); directly striking a mine grants a stack of +150% max speed and acceleration for 15 seconds (max 3) | No |
+| Hard Headed | 50% less incoming ship-to-ship impact damage | No |
+| Need for Speed | At least +30% outgoing ship-to-ship impact damage, scaling with actual crew speed | No |
 | Hull regeneration | +1 shared HP per second | Yes |
 | Reinforced hull | +20 shared maximum HP | Yes |
 | Iron bands | +1 shared flat armor | Yes |
@@ -67,8 +69,15 @@ See [Harpooner specification](ship-game-harpooner.md). Start with the existing r
 
 ### The Juice is Loose
 
-- Single helm card. All mine blast damage to the crew (including chain reactions) is multiplied by 0.25 after normal falloff and flat armor, then capped at 5 HP per individual blast. Enemy damage and non-mine damage are unchanged. Direct swept hull contact with a live mine starts or refreshes a 15-second boost; shooting a mine or getting caught in its blast alone does not grant a boost.
-- While boosted, maximum speed and acceleration are 2.5× their upgraded normal values (+150%); existing steering/braking and collisions still apply. No stacking multiplier or instant speed jump; on expiry cap speed at the normal maximum. Only active simulation time counts, and reset transient boost on new encounter. Show remaining boost time on the display and helm phone. Provide static Helm — The Juice is Loose fixture with mines and +1 HP/s regeneration for isolated playtesting.
+- Single helm card. All mine blast damage to the crew (including chain reactions) is multiplied by 0.25 after normal falloff and flat armor, then capped at 5 HP per individual blast. Enemy damage and non-mine damage are unchanged. Direct swept hull contact with a live mine adds one 15-second boost stack (maximum three; at cap replace the oldest stack); shooting a mine or getting caught in its blast alone does not grant a boost.
+- Each active stack adds +150% of the normally upgraded maximum speed and acceleration, additively (1/2/3 stacks = 2.5×/4×/5.5×). Each stack expires independently; at cap the oldest expires and is replaced with a fresh stack. Existing steering/braking and collisions still apply, with no instant speed jump. Clamp actual speed to the new maximum as stacks expire. Only active simulation time counts; reset stacks on new encounter. Show stack count and time to next expiry on the display and helm phone. Provide static Helm — The Juice is Loose fixture with mines and +1 HP/s regeneration for isolated playtesting.
+
+### Ramming upgrades
+
+- Hard Headed and Need for Speed are independent, one-time helm cards. Apply them only to crew collisions with ordinary moving-ship entities, including supply ships and bosses, not reef/cliff or wall contact, mines, tower hits, explosive-attacker blasts or projectile damage. Enemy-to-enemy collisions remain unchanged.
+- Hard Headed halves the crew's ordinary hull impact damage after flat armor. No flat cap: very fast collisions remain a health trade-off.
+- Need for Speed scales the outgoing raw ram impact by `1 + 0.30 × max(1, crew speed / 3.5)`, using actual crew speed immediately before the impact stops the hulls and the unmodified starting maximum (3.5 units/s) as the reference. Apply the enemy's flat armor after this multiplier. A normal-speed ram gets +30%; a single Juice stack at full speed gets +75%; two stacks +120%; three stacks +165%. Speed upgrades also increase the possible bonus. No bonus if a collision would not ordinarily deal impact damage.
+- The two cards combine with each other, armor, normal speed upgrades, and Juice. Preserve collision detection, separation, contact debounce, and ordinary death handling. Supply cargo and boss goals still drop as usual. Add a static Helm — ramming fixture with both perks, Juice, spaced mines and stationary enemy hulls to test the interaction.
 
 ### Carpenter (future, not implemented)
 
