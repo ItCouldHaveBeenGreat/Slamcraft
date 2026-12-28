@@ -226,10 +226,11 @@ export function updateProjectile(o,p,t,state,current){
 }
 export function makeBlast(event){
   const group=new THREE.Group();
-  const ring=new THREE.Mesh(new THREE.RingGeometry(.90,1,40),new THREE.MeshBasicMaterial({color:0xffefd2,side:THREE.DoubleSide,transparent:true,depthWrite:false}));
-  ring.rotation.x=-Math.PI/2;ring.position.y=.12;group.add(ring);
-  const flash=new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:0xffab5c,transparent:true,depthWrite:false}));
-  flash.position.y=.6;group.add(flash);
+  const impact=event.kind==='impact';
+  const ring=new THREE.Mesh(new THREE.RingGeometry(impact ? .84 : .90,1,40),new THREE.MeshBasicMaterial({color:impact?0xdaf8ff:0xffefd2,side:THREE.DoubleSide,transparent:true,depthWrite:false}));
+  ring.rotation.x=-Math.PI/2;ring.position.y=impact ? .22 : .12;group.add(ring);
+  const flash=new THREE.Mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshBasicMaterial({color:impact?0xf3ffff:0xffab5c,transparent:true,depthWrite:false}));
+  flash.position.y=impact ? .38 : .6;group.add(flash);
   if(event.kind==='ship'||event.kind==='explosive'||event.kind==='boss'){
     flash.material.color.set(0xfff3aa);
     const splash=[],fire=[];

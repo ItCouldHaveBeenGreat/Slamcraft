@@ -162,6 +162,11 @@ export function createView(container){
       const boss=p.kind==='boss',progress=p.id==='crew'&&sink?sink.burst:Math.max(0,Math.min(1,age/(boss?1.4:p.duration)));
       const [ring,flash]=o.children;
       o.position.set(p.x,0,p.z);o.visible=boss?age<p.duration:progress<1;
+      if(p.kind==='impact'){
+        ring.scale.setScalar(p.radius*(.22+.78*progress));ring.material.opacity=(1-progress)*.95;
+        flash.scale.setScalar(.2+.3*progress);flash.material.opacity=Math.max(0,1-progress*4);
+        return;
+      }
       if(boss){
         const pose=sinkingPose(age*1000,p.duration*1000),wreck=o.userData.wreck;
         wreck.visible=pose.visible;wreck.position.y=-pose.depth*(p.bodyRadius??2.25)/.9;

@@ -17,7 +17,7 @@ export const helmCards=[
   card('crows-nest',"Crow’s nest",'+15% sight radius',mul('sight',1.15)),
   card('treasure','Treasure spotter','Reveal all remaining treasure directions',s=>{s.treasure=true;},s=>!s.treasure),
   card('juice-is-loose','The Juice is Loose','75% less mine damage (max 5 HP per blast) · direct mine hit: +150% speed and acceleration for 15 s (max 3 stacks)',s=>{s.juice=true;},s=>!s.juice),
-  card('hard-headed','Hard Headed','−50% hull damage received from ship rams',s=>{s.hardHeaded=true;},s=>!s.hardHeaded),
+  card('hard-headed','Hard Headed','−75% hull damage received from ship rams',s=>{s.hardHeaded=true;},s=>!s.hardHeaded),
   card('need-for-speed','Need for Speed','At least +30% ram damage dealt · increases with actual speed',s=>{s.needForSpeed=true;},s=>!s.needForSpeed),
   ...durabilityCards,
 ];

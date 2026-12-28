@@ -14,8 +14,9 @@ export function resolveTerrain(body,attributes,oldContacts,course,walls,onImpact
   function contact(id,nx,nz,depth){
     nextContacts.add(id);
     const fresh=!oldContacts.has(id);
+    const surface={x:body.x+nx*(depth-radius),z:body.z+nz*(depth-radius)};
     body.x+=nx*(depth+(fresh ? .16 : 0));body.z+=nz*(depth+(fresh ? .16 : 0));body.speed=0;
-    if(fresh&&impact>0){onImpact(impactDamage(impact,attributes.armor));}
+    if(fresh&&impact>0){onImpact(impactDamage(impact,attributes.armor),surface,impact);}
   }
   for(const c of course.reefs){
     let dx=body.x-c.x,dz=body.z-c.z,d=Math.hypot(dx,dz),r=c.r+radius;

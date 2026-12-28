@@ -43,6 +43,7 @@ export function createEncounter(config=defaults,course=map) {
   const enemies=[];
   const crewEnemyContacts=new Set();
   const explosions=[],enemyTerrainContacts=new Map(),enemyPairContacts=new Set();
+  let impactEventId=0;
   let time=0,phase='playing',goal=course.goal??null,goalCreatedAt=-Infinity;
   function hitWall(w,amount){
     if(!walls.includes(w))return false;
@@ -55,8 +56,14 @@ export function createEncounter(config=defaults,course=map) {
     if(!enemyTerrainContacts.has(body))enemyTerrainContacts.set(body,new Set());
     return enemyTerrainContacts.get(body);
   }
+  // Reuse the visible, expiring combat-effect stream without adding any damage.
+  function impactShockwaves(a,b,speed){
+    const radius=Math.min(3,1.3+speed*.12);
+    for(const p of [a,b])explosions.push({id:'impact:'+(++impactEventId),kind:'impact',x:p.x,z:p.z,radius,startedAt:time,duration:.45});
+  }
   function resolveBodyTerrain(body,attributes){
-    resolveTerrain(body,attributes,contactsFor(body),course,walls,amount=>{
+    resolveTerrain(body,attributes,contactsFor(body),course,walls,(amount,surface,speed)=>{
+      if(amount>0&&body.hp>0)impactShockwaves(body,surface,speed);
       if(body===ship){hullDamage(amount,false);sound('impact',ship);}
       else body.hp=Math.max(0,body.hp-amount);
     });
@@ -140,8 +147,10 @@ export function createEncounter(config=defaults,course=map) {
         const impact=relativeSpeed(a,b);
         a.x-=nx*depth;a.z-=nz*depth;b.x+=nx*depth;b.z+=nz*depth;a.speed=b.speed=0;
         if(!enemyPairContacts.has(key)&&impact>0){
-          a.hp=Math.max(0,a.hp-impactDamage(impact,a.attrs.armor));
-          b.hp=Math.max(0,b.hp-impactDamage(impact,b.attrs.armor));
+          const lossA=impactDamage(impact,a.attrs.armor),lossB=impactDamage(impact,b.attrs.armor);
+          if((a.hp>0&&lossA>0)||(b.hp>0&&lossB>0))impactShockwaves(a,b,impact);
+          a.hp=Math.max(0,a.hp-lossA);
+          b.hp=Math.max(0,b.hp-lossB);
         }
       }else if(d<r+.25&&enemyPairContacts.has(key))next.add(key);
     }
@@ -234,10 +243,12 @@ export function createEncounter(config=defaults,course=map) {
       ship.x-=nx*depth;ship.z-=nz*depth;e.x+=nx*depth;e.z+=nz*depth;
       ship.speed=e.speed=0;
       if(!crewEnemyContacts.has(e.id)&&impact>0){
-        const incoming=impactDamage(impact,config.armor)*(config.hardHeaded ? .5 : 1);
+        const incoming=impactDamage(impact,config.armor)*(config.hardHeaded ? .25 : 1);
         const outgoing=config.needForSpeed?1+.3*Math.max(1,crewSpeed/defaults.maxSpeed):1;
+        const dealt=impactDamage(impact,e.attrs.armor,outgoing);
+        if((ship.hp>0&&incoming>0)||(e.hp>0&&dealt>0))impactShockwaves(ship,e,impact);
         hullDamage(incoming,false);sound('impact',ship);
-        e.hp=Math.max(0,e.hp-impactDamage(impact,e.attrs.armor,outgoing));
+        e.hp=Math.max(0,e.hp-dealt);
       }
       crewEnemyContacts.add(e.id);
       resolveBodyTerrain(ship,config);resolveBodyTerrain(e,e.attrs);

@@ -138,7 +138,7 @@ test('ordinary cannon ships produce only a cosmetic burst, and fresh hull collis
   step(g,30);assert.equal(g.explosions.length,0);assert.equal(g.ship.hp,100);
   const ram=createEncounter(defaults,course([cannon(0,0,-2,{activationRadius:0})]));
   ram.ship.speed=3;step(ram,10,{x:0,y:1});
-  assert.ok(ram.ship.hp<100&&ram.enemies[0].hp<80);assert.equal(ram.explosions.length,0);
+  assert.ok(ram.ship.hp<100&&ram.enemies[0].hp<80);assert.equal(ram.explosions.length,2);assert.ok(ram.explosions.every(e=>e.kind==='impact'));
   assert.ok(Math.hypot(ram.ship.x-ram.enemies[0].x,ram.ship.z-ram.enemies[0].z)>=defaults.radius+cannonDefaults.radius-1e-8);
 });
 test('both cannon developer scenarios start directly in their respective role',()=>{
