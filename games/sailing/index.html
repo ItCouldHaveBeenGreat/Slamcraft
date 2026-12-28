@@ -3,15 +3,23 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#183f49"><title>Sailing — Slamcraft</title>
-<link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script>
+<link rel="stylesheet" href="./style.css">
+<script type="module">
+  import('./app.mjs').catch(error=>{
+    console.error('Sailing startup failed',error);
+    document.getElementById('connection').textContent='Sailing failed to load. Refresh the page to retry.';
+    document.getElementById('error').textContent='Sailing could not start. Please refresh the page and try again.';
+    document.getElementById('error').hidden=false;
+  });
+</script>
 </head>
 <body data-hosted="false">
-<header><a href="../../" class="back">← Back to games</a><span id="connection" role="status"></span><button id="sound-toggle" type="button" hidden aria-pressed="false">Sound on</button><div id="local-actions" hidden><button id="scenario-reset" hidden>Reset scenario</button><button id="local-menu">Sailing menu</button></div></header>
+<header><a href="../../" class="back">← Back to games</a><span id="connection" role="status">Loading Sailing…</span><button id="sound-toggle" type="button" hidden aria-pressed="false">Sound on</button><div id="local-actions" hidden><button id="scenario-reset" hidden>Reset scenario</button><button id="local-menu">Sailing menu</button></div></header>
 <main>
+  <noscript><p>Sailing requires JavaScript to play.</p></noscript>
   <section id="start" class="panel">
-    <h1>Sailing</h1><p>One ship. One crew.</p>
+    <h1>Sailing</h1><p>One ship. One crew.</p><p>Chase → Minefield → Battle</p>
     <div id="mode-options">
-      <label for="encounter-select">Encounter</label><select id="encounter-select"><option value="chase">Chase</option><option value="minefield">Minefield</option><option value="battle">Battle</option></select>
       <button id="solo" disabled>Single player</button>
       <button id="create" disabled>Host on this display</button>
       <p id="static-notice" hidden>Multiplayer hosting requires the Slamcraft server.</p>

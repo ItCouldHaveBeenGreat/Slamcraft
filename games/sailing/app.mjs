@@ -36,17 +36,17 @@ function reset(){release(false);stopped=true;clearTimeout(retry);ws?.close();ses
 function localMenu(){release(false);localSession?.close();clearInterval(localTimer);sessionStorage.removeItem(storageKey);history.replaceState(null,'',location.pathname+location.search);location.reload();}
 function startLocal(mode){
   const scenario=scenarios.find(s=>s.id===mode);
-  if(!['solo','solo-battle','solo-minefield'].includes(mode)&&(!scenario||hosted))return;
+  if(mode!=='solo'&&(!scenario||hosted))return;
   localMode=mode;document.body.dataset.local=mode;
   history.replaceState(null,'','#'+mode);
   show('start',false);show('dev-picker',false);show('local-actions',true);show('scenario-reset',!!scenario);
   $('connection').textContent='Local session · no server';
-  $('encounter-title').textContent=scenario?.title??encounterName(mode==='solo-battle'?'battle':mode==='solo-minefield'?'minefield':'chase');
+  $('encounter-title').textContent=scenario?.title??encounterName('chase');
   localSession=createLocalSession({mode,onState:s=>{state=s;render();},onError:error});
   let tick=0;localSession.tick(0);
   localTimer=setInterval(()=>localSession.tick(1/30,++tick%2===0),1000/30);
 }
-$('solo').onclick=()=>startLocal($('encounter-select').value==='chase'?'solo':'solo-'+$('encounter-select').value);
+$('solo').onclick=()=>startLocal('solo');
 $('dev').onclick=()=>{show('start',false);show('dev-picker',true);};
 $('dev-back').onclick=()=>{show('dev-picker',false);show('start',true);};
 $('local-menu').onclick=localMenu;
@@ -251,7 +251,7 @@ function render(){
   }
   if(s.phase!=='playing'&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
 }
-$('create').onclick=async()=>{try{$('create').disabled=true;remember(await api('create',{encounter:$('encounter-select').value}));connect();}catch(e){error(e.message);$('create').disabled=false;}};
+$('create').onclick=async()=>{try{$('create').disabled=true;remember(await api('create',{}));connect();}catch(e){error(e.message);$('create').disabled=false;}};
 $('join-form').onsubmit=async e=>{e.preventDefault();const button=e.currentTarget.querySelector('button');button.disabled=true;try{remember(await api('join',{invite,name:$('name').value}));connect();}catch(ex){error(ex.message);button.disabled=false;}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('link').value);$('copy').textContent='Copied';}catch{$('link').select();error('Select and copy the invite link.');}};
 $('role').onchange=()=>send('role',{role:$('role').value});
@@ -333,11 +333,12 @@ function renew(){
 }
 bindPointer($('helm'),'helm',updateHelm);bindPointer($('torpedo-steer'),'torpedo',updateTorpedo);bindPointer($('aim-pad'),'gunner',updateAim);
 setInterval(renew,1000/15);window.addEventListener('blur',()=>release(false));document.addEventListener('visibilitychange',()=>{if(document.hidden)release(false)});window.addEventListener('pagehide',()=>{sound.setMusic(null);release(false);});
-if(['solo','solo-battle','solo-minefield'].includes(fragment)||(!hosted&&scenarios.some(s=>s.id===fragment)))startLocal(fragment);
+if(['solo','solo-battle','solo-minefield'].includes(fragment))startLocal('solo');
+else if(!hosted&&scenarios.some(s=>s.id===fragment))startLocal(fragment);
 else if(hosted&&session)connect();
-else if(hosted&&invite){show('mode-options',false);show('join-form',true);}
+else if(hosted&&invite){$('connection').textContent='Join crew';show('mode-options',false);show('join-form',true);}
 else {
-  $('solo').disabled=false;
+  $('connection').textContent='';$('solo').disabled=false;
   if(hosted)$('create').disabled=false;
   else {show('static-notice',true);show('create',false);show('dev',true);$('dev').disabled=false;}
 }

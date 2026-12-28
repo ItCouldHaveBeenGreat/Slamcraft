@@ -44,7 +44,7 @@ upgrade_status() {
 }
 
 proxy_healthy() {
-  local status
+  local status module
   local -a credentials=()
   if [[ -f $current/multiplayer/site-access.mjs ]]; then
     curl "${https[@]}" --fail "$origin/" | grep -F 'Unlock site' >/dev/null || return 1
@@ -70,6 +70,11 @@ proxy_healthy() {
     status=$(upgrade_status /api/sailing/socket) || return 1
     [[ $status == 401 ]] || return 1
     curl "${https[@]}" "${credentials[@]}" --fail "$origin/games/sailing/" | grep -F 'data-hosted="true"' >/dev/null || return 1
+    # The entry module alone is insufficient: any blocked transitive import
+    # prevents the browser from initializing both lobby buttons.
+    for module in "$current"/games/sailing/*.mjs; do
+      curl "${https[@]}" "${credentials[@]}" --fail "$origin/games/sailing/${module##*/}" -o /dev/null || { echo "Sailing HTTPS module unavailable: ${module##*/}" >&2; return 1; }
+    done
     curl "${https[@]}" "${credentials[@]}" --fail "$origin/games/sailing/vendor/three.module.js" -o /dev/null || return 1
     status=$(upgrade_status /api/sailing/socket "${credentials[@]}") || return 1
     [[ $status == 101 ]] || return 1

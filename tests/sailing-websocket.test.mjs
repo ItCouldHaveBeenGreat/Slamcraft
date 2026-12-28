@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import {readFile,readdir} from 'node:fs/promises';
 import test from 'node:test';
 import WebSocket from 'ws';
 const wait=(ws,predicate,timeout=8000)=>new Promise((resolve,reject)=>{
@@ -16,12 +17,18 @@ test('Sailing hosted entry, actual sockets, live aiming and helm pause/reconnect
   const get=path=>fetch(origin+path);
   assert.match(await (await get('/')).text(),/games\/sailing\//);
   assert.match(await (await get('/games/sailing/')).text(),/data-hosted="true"/);
-  // Follow browser-relative module imports recursively so a new dependency
-  // cannot silently work on Pages but be missing from the hosted allowlist.
+  // Both the Node server and the production HTTPS reverse proxy must serve
+  // the full browser graph. The local server alone does not exercise Caddy.
+  const caddy=await readFile(new URL('../deploy/Caddyfile.ip',import.meta.url),'utf8');
+  const proxyPaths=new Set(caddy.match(/^\s*@game path (.+)$/m)[1].split(/\s+/));
+  for(const name of await readdir(new URL('../games/sailing/',import.meta.url))){
+    if(name.endsWith('.mjs'))assert.ok(proxyPaths.has('/games/sailing/'+name),'Caddy missing '+name);
+  }
   const seen=new Set();
   async function checkModule(path){
     if(seen.has(path))return;
     seen.add(path);
+    assert.ok(proxyPaths.has(path),'Caddy missing ' + path);
     const response=await get(path);
     assert.equal(response.status,200,path);
     assert.equal(response.headers.get('content-type'),'text/javascript',path);

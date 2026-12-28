@@ -43,7 +43,7 @@ Dependencies flow from the room to the encounter to the pure rules/helpers; the 
 2. **Enemy:** add tuning and a spawn placement in the data modules, then define any distinct decisions in the director. Reuse movement, damage and destruction handling. Test spawns, collision behavior and interactions with existing weapons.
 3. **Course:** add hand-authored data and route through `courseFor` and the itinerary; use a separate fixed developer fixture for isolated mechanics.
 4. **Role/upgrade:** change the shared roster or deck as appropriate, use the room command and snapshot boundaries, and test both human and bot cases.
-5. **New browser module:** explicitly add the file to the hosted allowlist in `multiplayer/server.mjs`. The WebSocket integration test recursively checks browser-relative module imports. Keep relative paths compatible with GitHub Pages; never introduce a Node-only dependency in the browser module graph.
+5. **New browser module:** explicitly add the file to both hosted allowlists in `multiplayer/server.mjs` and `deploy/Caddyfile.ip`. The WebSocket integration test recursively checks browser-relative module imports against both layers, and the release health check fetches every shipped Sailing module via authenticated HTTPS. Keep relative paths compatible with GitHub Pages; never introduce a Node-only dependency in the browser module graph.
 
 ## Verification
 

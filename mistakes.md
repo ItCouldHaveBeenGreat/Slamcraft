@@ -35,3 +35,8 @@ The first live reconnect test asserted that the first resumed snapshot had exact
 ## 2026-12-27 — Supply ship ram could lack terrain contact bookkeeping
 
 Supply ships intentionally skip the ordinary enemy terrain movement pass, but a crew/supply collision still resolves terrain contact for both hulls. The old lookup assumed the supply ship already had a contact set and could throw. Initialize contact bookkeeping lazily for any body passed to terrain resolution; verify a ram against a noncombat supply ship.
+
+
+## 2026-12-28 — Sailing refactor omitted Caddy routes
+
+The refactor added browser-relative modules to the Node static allowlist but not to the Caddy HTTPS proxy allowlist. The hosted page could load its HTML while the module graph was blocked with 404 responses; neither start button was initialized. Node-only HTTP/WebSocket tests missed the proxy layer. Check every transitive browser import against both allowlists in CI, fetch all shipped Sailing modules through authenticated HTTPS during release verification, and show a startup error if importing the frontend fails.
