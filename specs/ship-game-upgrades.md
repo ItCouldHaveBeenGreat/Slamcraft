@@ -32,7 +32,7 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Crow's nest | +15% sight radius | Yes |
 | Treasure spotter | Reveal direction and distance to all remaining optional collectibles, even outside sight range | No |
 | The Juice is Loose | Take 75% less mine damage (maximum 5 HP per blast); directly striking a mine grants a stack of +150% max speed and acceleration for 15 seconds (max 3) | No |
-| Hard Headed | 50% less incoming ship-to-ship impact damage | No |
+| Hard Headed | 75% less incoming ship-to-ship impact damage | No |
 | Need for Speed | At least +30% outgoing ship-to-ship impact damage, scaling with actual crew speed | No |
 | Hull regeneration | +1 shared HP per second | Yes |
 | Reinforced hull | +20 shared maximum HP | Yes |
@@ -75,7 +75,7 @@ See [Harpooner specification](ship-game-harpooner.md). Start with the existing r
 ### Ramming upgrades
 
 - Hard Headed and Need for Speed are independent, one-time helm cards. Apply them only to crew collisions with ordinary moving-ship entities, including supply ships and bosses, not reef/cliff or wall contact, mines, tower hits, explosive-attacker blasts or projectile damage. Enemy-to-enemy collisions remain unchanged.
-- Hard Headed halves the crew's ordinary hull impact damage after flat armor. No flat cap: very fast collisions remain a health trade-off.
+- Hard Headed reduces the crew's ordinary hull impact damage by 75% after flat armor (take 25%). No flat cap: very fast collisions remain a health trade-off.
 - Need for Speed scales the outgoing raw ram impact by `1 + 0.30 × max(1, crew speed / 3.5)`, using actual crew speed immediately before the impact stops the hulls and the unmodified starting maximum (3.5 units/s) as the reference. Apply the enemy's flat armor after this multiplier. A normal-speed ram gets +30%; a single Juice stack at full speed gets +75%; two stacks +120%; three stacks +165%. Speed upgrades also increase the possible bonus. No bonus if a collision would not ordinarily deal impact damage.
 - The two cards combine with each other, armor, normal speed upgrades, and Juice. Preserve collision detection, separation, contact debounce, and ordinary death handling. Supply cargo and boss goals still drop as usual. Add a static Helm — ramming fixture with both perks, Juice, spaced mines and stationary enemy hulls to test the interaction.
 
