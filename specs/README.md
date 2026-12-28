@@ -38,3 +38,5 @@ See [AGENTS.md](../AGENTS.md) for the workflow and [mistakes.md](../mistakes.md)
 - [Sailing sound effects](ship-game-audio.md)
 
 - [Sailing Harpooner, supplies and salvage](ship-game-harpooner.md)
+
+- [Sailing mine-launching mortar](ship-game-mine-mortar.md)
