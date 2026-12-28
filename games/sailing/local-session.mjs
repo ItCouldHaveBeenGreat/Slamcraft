@@ -33,7 +33,7 @@ export function createLocalSession({mode='solo',clock=()=>Date.now(),onState=()=
   function tick(dt=1/30,broadcast=true){
     if(closed)return;
     service.tick(dt,broadcast);
-    if(broadcast&&displayState&&playerState)onState({...displayState,you:playerState.you,weapon:playerState.weapon,draft:playerState.draft});
+    if(broadcast&&displayState&&playerState)onState({...displayState,you:playerState.you,weapon:playerState.weapon,draft:playerState.draft,reward:playerState.reward,gold:playerState.gold});
   }
   // A neutral connected fixture occupies the helm only in the private test room.
   // Two ticks advance the zero-duration readiness countdown before the first frame.

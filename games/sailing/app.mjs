@@ -2,7 +2,7 @@ import {isMortar} from './attributes.mjs';
 import {roles,roleLabel,weaponRole} from './crew.mjs';
 import {clamp} from './geometry.mjs';
 import { createLocalSession, scenarios } from './local-session.mjs';
-import { crewRecap, compassMarker } from './presentation.mjs';
+import { crewRecap, compassMarker, redemptionProgress } from './presentation.mjs';
 import { createCueTracker, createSoundPlayer, soundtrackForState } from './audio.mjs';
 import { createHelmLever, directionStickPoint } from './helm-input.mjs';
 const $=id=>document.getElementById(id);
@@ -15,7 +15,7 @@ const saved=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null
 let session=saved(),ws,state,view,viewLoading=false,retry=0,stopped=false,activePointer=null,activeMode=null;
 const helmLever=createHelmLever(),torpedoLever=createHelmLever();
 let activeTorpedoId=null,helmMode='direction';
-let lastDraft='',lastRound,lastLog='';
+let lastDraft='',lastRound,lastLog='',redemptionFrame=0;
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const show=(id,on)=>{$(id).hidden=!on;};
 const juiceLabel=ship=>'The Juice is Loose! · ×'+ship.juiceStacks+' · '+(ship.juiceStacks>1?'Next expires: ':'')+Math.ceil(Math.max(0,ship.juiceRemaining-1e-8))+' s';
@@ -99,7 +99,23 @@ function renderLog(s){
   $('log-title').textContent=victory?'You win!':failed?'Ship lost':encounterName(report.encounter)+' complete';
   $('log-subtitle').textContent=victory?'Fair winds, crew!':failed?'The fish have a new home.':'A fine day to be mostly afloat.';
   show('log-advance',s.phase==='debrief');show('log-menu',s.phase!=='debrief');
-  if(s.phase==='debrief'){$('log-reward').textContent=s.reward.total+' upgrade roll'+(s.reward.total===1?'':'s')+' per active role · '+s.reward.base+' completion + '+s.reward.pickups+' treasure';$('log-countdown').textContent='Upgrades in '+Math.ceil(s.remaining/1000)+'…';}
+  if(s.phase==='debrief'){
+    const r=s.reward,started=performance.now(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('log-gold-breakdown').textContent=(s.you==='display'?'Per crew member: ':'')+(r.carryIn?r.carryIn+' carried + ':'')+r.collectedGold+' gold collected + '+r.completionGold+' completion';
+    $('log-countdown').textContent='Upgrades in '+Math.ceil(s.remaining/1000)+'…';
+    cancelAnimationFrame(redemptionFrame);
+    // Interpolate numbers between authority snapshots, but re-anchor on each snapshot and on reconnect.
+    const draw=now=>{
+      if(state!==s)return;
+      const progress=redemptionProgress(r,reduced?1000:s.redemptionElapsed+Math.max(0,now-started));
+      $('log-gold').textContent=progress.gold;
+      $('log-gold-label').textContent=progress.done?'Gold carried forward':'Gold remaining';
+      $('log-reward').textContent=progress.rolls;
+      $('log-roll-label').textContent='Upgrade roll'+(progress.rolls===1?'':'s')+' redeemed';
+      if(!progress.done)redemptionFrame=requestAnimationFrame(draw);
+    };
+    draw(started);
+  }
   const rows=crewRecap(s),key=JSON.stringify([s.phase,rows]);if(key===lastLog)return;lastLog=key;
   $('log-stats').replaceChildren(...rows.map(({role,name,color,label,value})=>{
     const card=document.createElement('div'),person=document.createElement('small'),v=document.createElement('strong'),l=document.createElement('small');
@@ -136,9 +152,9 @@ function render(){
     if(activePointer!==null||helmLever.command()||torpedoLever.command())release(false);
     $('upgrade-title').textContent='Upgrade your ship';
     $('upgrade-last-report').textContent=s.report?'Round '+s.report.round+' complete':'';
-    $('upgrade-reward').textContent=s.reward.base+' completion + '+s.reward.pickups+' treasure = '+s.reward.total+' rolls per active role';
+    $('upgrade-reward').textContent=s.reward.spent+' gold redeemed · '+s.reward.total+' upgrade roll'+(s.reward.total===1?'':'s');
     $('upgrade-hull').textContent='Next encounter · '+s.nextHull.maxHp+' maximum HP · '+s.nextHull.armor+' armor'+(s.nextHull.regeneration?' · '+s.nextHull.regeneration+' HP/s regeneration':'');
-    $('upgrade-gold').textContent='Gold: '+(s.gold??0);
+    $('upgrade-gold').textContent='Gold carried forward: '+(s.gold??0);
     $('upgrade-status').textContent=s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':'Waiting for crew';
     const key=JSON.stringify([s.phase,s.draft,s.upgrades]);
     if(key!==lastDraft){
@@ -174,7 +190,7 @@ function render(){
     show('hull-armor',s.hullArmor>0);$('hull-armor').textContent='Armor: '+s.hullArmor;
     show('hull-regeneration',s.hullRegeneration>0);$('hull-regeneration').textContent='Regeneration: '+s.hullRegeneration+' HP/s';
     show('juice-display',s.ship.juiceRemaining>0);$('juice-display').textContent=juiceLabel(s.ship);
-    $('gold-count').textContent='Gold: '+(s.gold??0);
+    $('gold-count').textContent='Gold per crew member: '+(s.gold??0);
     show('treasure-count',s.pickupTotal>0);$('treasure-count').textContent='Treasure: '+s.collected+' / '+s.pickupTotal;
     show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const {arrow,distance}=compassMarker(s.ship,t);return '◆ '+arrow+' '+distance+' m';}).join(' · ');
     show('goal',!!s.goal||s.objective==='defeat-boss');

@@ -39,7 +39,7 @@ for(const [mode,course] of [['chase',map],['minefield',minefieldMap]])test(mode+
     assert.equal(display.pickupTotal,course.pickups.length);assert.ok(!display.pickups.some(p=>p.id===box.id));
   }
   assert.equal(display.collected,2);Object.assign(g.ship,course.goal);core.tick();
-  assert.equal(display.phase,'upgrading');assert.deepEqual(display.reward,{base:1,pickups:2,total:3});
+  assert.equal(display.phase,'upgrading');assert.deepEqual(display.reward,{carryIn:0,collectedGold:200,completionGold:100,available:300,spent:300,total:3,carryOver:0});assert.equal(display.gold,0);
   assert.equal(helm.draft.remaining,3);assert.ok(display.upgrades.filter(u=>u.bot).every(u=>u.history.length===3));
 });
 

@@ -41,7 +41,7 @@ export const harpoonCards=[
   ...durabilityCards,
 ];
 const deckFor=role=>role==='helm'?helmCards:role==='harpooner'?harpoonCards:gunnerCards;
-export function makeSeat(role,bot=false){return {role,bot,weapon:defaultWeapon(role),mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,mineLayer:false,juice:false,hardHeaded:false,needForSpeed:false};}
+export function makeSeat(role,bot=false){return {role,bot,gold:0,weapon:defaultWeapon(role),mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,mineLayer:false,juice:false,hardHeaded:false,needForSpeed:false};}
 export function draw(seat,rng=Math.random){
   const deck=deckFor(seat.role).filter(c=>c.eligible(seat,seat.bot));
   const options=[];

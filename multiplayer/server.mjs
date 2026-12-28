@@ -15,7 +15,7 @@ const sailingFiles = new Set([
   'app.mjs', 'audio.mjs', 'helm-input.mjs', 'presentation.mjs',
   'view.mjs', 'visual-assets.mjs', 'three-runtime.mjs',
   'local-session.mjs', 'scenarios.mjs', 'room-core.mjs', 'room-snapshot.mjs',
-  'crew.mjs', 'crew-controls.mjs', 'crew-bots.mjs', 'upgrades.mjs',
+  'crew.mjs', 'crew-controls.mjs', 'crew-bots.mjs', 'upgrades.mjs', 'economy.mjs',
   'model.mjs', 'attributes.mjs', 'courses.mjs', 'geometry.mjs', 'movement.mjs',
   'navigation.mjs', 'ballistics.mjs', 'terrain.mjs', 'projectiles.mjs', 'enemy-director.mjs',
   'encounter-music.mp3', 'battle-music.mp3', 'disco-music.mp3',

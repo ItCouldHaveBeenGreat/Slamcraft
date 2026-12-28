@@ -72,7 +72,10 @@ body.local-playing #pursuit-warning{top:12px;padding:6px 12px}
 .log-gunners{display:grid;gap:6px}
 .log-gunners>div{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;background:#173a46;border-radius:8px;overflow-wrap:anywhere}
 .log-gunners span{color:#d1e4df;font-size:.9rem}
-.log-advance{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:#f8e8b9;background:#274f51;border:1px solid #9eb5a0;border-radius:10px;padding:12px;margin-top:16px}
+.log-advance{display:grid;gap:10px;color:#f8e8b9;background:#274f51;border:1px solid #9eb5a0;border-radius:10px;padding:12px;margin-top:16px}
+.log-redemption{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.log-redemption>div{background:#173a46;border-radius:8px;padding:10px;text-align:center;display:grid;gap:4px}
+.log-redemption strong{font-size:1.65rem;font-variant-numeric:tabular-nums;color:#ffe15a}.log-redemption small{color:#d1e4df}
 #log-menu{margin-top:24px}#log-panel[data-outcome=victory]{background:radial-gradient(ellipse at 80% 0%,#577b68,#214c59 55%,#193d49);border:1px solid #dfc47e}
 #log-panel[data-outcome=failed]{border-color:#b98672}#log-panel[data-outcome=failed] h1{color:#f2bda7}
 .log-compact{padding:10px;background:#173a46;border-radius:8px;font-size:.9rem;color:#d1e4df}

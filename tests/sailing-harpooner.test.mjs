@@ -15,13 +15,13 @@ test('harpoon travels at fixed speed, reels real cargo back once, reloads after 
   assert.ok(fire(g));assert.equal(g.shots[0].speed,14);assert.equal(fire(g),false);
   ticks(g,20);assert.equal(g.shots[0].pickupId,1);assert.equal(g.collected,0);assert.ok(g.weaponStatus('h','harpoon').retrieving);
   assert.ok(g.pickups[0].z>-9);
-  settle(g);assert.equal(g.collected,1);assert.equal(g.pickups.length,0);near(g.weaponStatus('h','harpoon').remaining,12);
+  settle(g);assert.equal(g.collected,1);assert.equal(g.gold,100);assert.equal(g.pickups.length,0);near(g.weaponStatus('h','harpoon').remaining,12);
   ticks(g,359);assert.equal(fire(g),false);ticks(g,1);assert.ok(fire(g));
   settle(g);assert.equal(g.collected,1);near(g.weaponStatus('h','harpoon').remaining,12);
 });
 test('gold and repair are distinct hull or harpoon rewards, capped by upgraded maximum HP',()=>{
   const g=createEncounter({...defaults,maxHp:160},course({startHp:100,pickups:[{id:0,x:0,z:0,kind:'gold'},{id:1,x:0,z:-9,kind:'repair'},{id:2,x:0,z:0}]}));
-  g.step(neutral);assert.equal(g.gold,10);assert.equal(g.collected,1);
+  g.step(neutral);assert.equal(g.gold,110);assert.equal(g.collected,1);
   fire(g);settle(g);near(g.ship.hp,116);assert.equal(g.repairs,1);assert.equal(g.collected,1);
   const cap=createEncounter({...defaults,maxHp:160},course({startHp:155,pickups:[{id:0,x:0,z:0,kind:'repair'}]}));
   cap.step(neutral);assert.equal(cap.ship.hp,160);

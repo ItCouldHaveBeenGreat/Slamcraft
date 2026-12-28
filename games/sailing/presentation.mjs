@@ -1,4 +1,5 @@
 import {clamp,normalize,shortestTurn} from './geometry.mjs';
+import {goldValues} from './economy.mjs';
 
 // Interpolation is presentation only: no extrapolation or collision prediction.
 // On each snapshot, retarget from the last displayed position toward the newest
@@ -56,4 +57,12 @@ export function crewRecap(state){
 export function compassMarker(from,to){
   const dx=to.x-from.x,dz=to.z-from.z,dir=Math.round(((Math.atan2(dx,-dz)*180/Math.PI+360)%360)/45)%8;
   return {arrow:['↑','↗','→','↘','↓','↙','←','↖'][dir],distance:Math.round(Math.hypot(dx,dz))};
+}
+
+
+// Cosmetic redemption: the authoritative wallet and roll totals never depend on animation.
+export function redemptionProgress(reward,elapsedMs){
+  const fraction=clamp(elapsedMs/1000,0,1);
+  const spent=fraction===1?reward.spent:Math.floor(reward.spent*fraction/10)*10;
+  return {gold:reward.available-spent,rolls:Math.floor(spent/goldValues.roll),done:spent===reward.spent};
 }

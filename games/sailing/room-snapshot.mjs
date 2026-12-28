@@ -6,7 +6,7 @@ import {sharedHull} from './upgrades.mjs';
 
 // Convert private simulation state to the role-specific wire representation.
 // Strip private shot controls and room keys; filter world objects by sight.
-export function snapshot(room, member, now, {progression,sinkingMs,celebrationMs,victoryMs}) {
+export function snapshot(room, member, now, {progression,sinkingMs,celebrationMs,victoryMs,debriefMs}) {
   const g=room.game;
   const players=room.players.map(({id,name,color,role,ready,link})=>({id,name,color,role,ready,connected:!!link}));
   const state={type:'state',phase:room.phase,encounter:room.encounter,players,you:member.id,remaining:Math.max(0,room.deadline-now),
@@ -24,11 +24,14 @@ export function snapshot(room, member, now, {progression,sinkingMs,celebrationMs
     state.report=room.reports.at(-1);
     state.voyage=voyageReport(room.reports);
   }
-  if(room.seats){state.round=room.round;state.upgrades=Object.values(room.seats).map(({role,history,bot})=>({role,history,bot,remaining:room.drafts?.[role]?.remaining??0}));}
-  if(room.phase==='debrief')state.reward=room.reward;
-  if(room.drafts){state.reward=room.reward;state.nextHull=sharedHull(room.seats);if(member!==room.display)state.draft=room.drafts[member.role];}
+  const role=member===room.display?'helm':member.role;
+  const wallet=seatRole=>(room.seats?.[seatRole]?.gold??0)+(room.rewards?0:(g?.gold??0));
+  const reward=room.rewards?.[role];
+  if(room.seats){state.round=room.round;state.upgrades=Object.values(room.seats).map(({role,history,bot})=>({role,history,bot,gold:wallet(role),remaining:room.drafts?.[role]?.remaining??0}));}
+  if(room.phase==='debrief'){state.reward=reward;state.redemptionElapsed=Math.max(0,debriefMs-state.remaining);}
+  if(room.drafts){state.reward=reward;state.nextHull=sharedHull(room.seats);if(member!==room.display)state.draft=room.drafts[member.role];}
   if(g) {
-    state.ship={...g.ship};state.hullArmor=g.config.armor;state.hullRegeneration=g.config.regeneration??0;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.filter(p=>p.kind==='upgrade').length;state.gold=room.reports.filter(report=>report.round!==room.round).reduce((total,report)=>total+(report.gold??0),0)+g.gold;
+    state.ship={...g.ship};state.hullArmor=g.config.armor;state.hullRegeneration=g.config.regeneration??0;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.filter(p=>p.kind==='upgrade').length;state.gold=room.phase==='celebrating'&&reward?reward.available:wallet(role);
     if(g.config.treasureSpotter)state.treasures=g.pickups.map(({id,x,z})=>({id,x,z}));
     if(weaponRole(member.role)){const type=weaponType(room,member);state.weapon=g.weaponStatus(member.id,type);if(type==='laser')state.weapon.charge=laserCharge(g,room.aims.get(member.id),weaponProfile(type,g.config,member.id),now);}
     if(member===room.display) {

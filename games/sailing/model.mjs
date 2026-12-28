@@ -1,6 +1,7 @@
 import {blockWalls,resolveTerrain} from './terrain.mjs';
 import {createEnemyDirector} from './enemy-director.mjs';
 import {createProjectileSystem} from './projectiles.mjs';
+import {goldValues} from './economy.mjs';
 // Stable public facade. Subsystems import their dependencies directly, not this facade.
 import {defaults,juiceBoost} from './attributes.mjs';
 import {map} from './courses.mjs';
@@ -22,9 +23,9 @@ export function createEncounter(config=defaults,course=map) {
   function collect(p){
     const i=pickups.indexOf(p);if(i<0||ship.hp<=0)return false;
     pickups.splice(i,1);
-    if(p.kind==='gold')gold+=10;
+    if(p.kind==='gold')gold+=goldValues.pickup;
     else if(p.kind==='repair'){repairs++;ship.hp=Math.min(ship.maxHp,ship.hp+ship.maxHp*.1);}
-    else collected++;
+    else {collected++;gold+=goldValues.box;}
     sound('treasure',ship);return true;
   }
   const sounds=[];let soundId=0;

@@ -68,7 +68,7 @@ export function scenarioRoomOptions(mode,scenario){
     const voyage=mode==='dev-voyage';
     return {countdownMs,progression:true,itineraries:{chase:['chase','battle']},debriefMs:voyage?3500:0,
       encounterFactory:(encounter,config,round)=>createEncounter(config,voyage||round===1?
-        {...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:voyage?[{id:0,x:0,z:0}]:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:courseFor(encounter))};
+        {...gunnerCourse,gunnerBots:true,goal:{x:0,z:0,r:3},pickups:voyage?[{id:0,x:0,z:0},...Array.from({length:5},(_,id)=>({id:'gold:'+id,x:0,z:0,kind:'gold'}))]:[{id:0,x:0,z:0},{id:1,x:1,z:0}]}:courseFor(encounter))};
   }
   if(!scenario)return {countdownMs};
   const overrides={

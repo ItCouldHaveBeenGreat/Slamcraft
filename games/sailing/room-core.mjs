@@ -7,6 +7,7 @@ import {roles,colors,validNumber} from './crew.mjs';
 import {weaponType,gunnerCommand} from './crew-controls.mjs';
 import {startBots,cancelBots,updateBots,updateHarpoonBot} from './crew-bots.mjs';
 import {snapshot,recordReport} from './room-snapshot.mjs';
+import {redeemGold} from './economy.mjs';
 export {roles,colors} from './crew.mjs';
 
 import {makeSeat,draw,apply,runConfig} from './upgrades.mjs';
@@ -32,7 +33,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     const invite=secret(),key=secret(),now=clock();
     const display={key,id:'display',link:null};
     const itinerary=[...itineraries[encounter]];
-    const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],harpoonBot:null,round:1,seats:null,drafts:null,rollSerial:0,reports:[],encounterSerial:0,goUntil:0};
+    const room={invite,display,encounter,itinerary,players:[],phase:'lobby',deadline:0,created:now,lastActive:now,game:null,input:neutral(),aims:new Map(),gunnerBots:[],harpoonBot:null,round:1,seats:null,drafts:null,rewards:null,rollSerial:0,reports:[],encounterSerial:0,goUntil:0};
     rooms.set(invite,room);sessions.set(key,{room,member:display});
     return {key,invite,...makeInvite(origin,invite)};
   }
@@ -53,11 +54,15 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     if(r.game.phase==='failed'){r.phase='sinking';r.deadline=now+sinkingMs;return;}
     if(!progression){r.phase=r.game.phase;return;}
     if(r.round>=r.itinerary.length){
-      r.reward=null;
+      r.rewards=null;
       r.phase=victoryMs>0?'triumph':'victory';r.deadline=victoryMs>0?now+victoryMs:0;return;
     }
+    // Settle once on success, before the cosmetic debrief or any draft choices.
+    r.rewards=Object.fromEntries(Object.entries(r.seats).map(([role,seat])=>{
+      const reward=redeemGold(seat.gold,r.game.gold);seat.gold=reward.carryOver;
+      return [role,reward];
+    }));
     if(debriefMs<=0){beginDraft(r);return;}
-    r.reward={base:1,pickups:r.game.collected,total:1+r.game.collected};
     if(celebrationMs>0){r.phase='celebrating';r.deadline=now+celebrationMs;}
     else beginDebrief(r,now);
   }
@@ -67,7 +72,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
   function prepareEncounter(r){
     if(progression&&!r.seats)r.seats=Object.fromEntries(roles.map(role=>[role,makeSeat(role,!r.players.some(p=>p.role===role))]));
     r.game=factory(r.encounter,r.seats?runConfig(r.seats,r.players):defaults,r.round);
-    r.encounterSerial++;r.input=neutral();r.aims.clear();r.drafts=null;r.reward=null;r.gunnerBots=[];r.harpoonBot=null;
+    r.encounterSerial++;r.input=neutral();r.aims.clear();r.drafts=null;r.rewards=null;r.gunnerBots=[];r.harpoonBot=null;
   }
   function startEncounter(r,now){
     r.phase='playing';r.deadline=0;r.goUntil=countdownMs>0?now+1000:0;startBots(r);
@@ -81,9 +86,9 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
     d.remaining--;nextRoll(r,role,d);return true;
   }
   function beginDraft(r){
-    r.phase='upgrading';r.deadline=0;r.reward={base:1,pickups:r.game.collected,total:1+r.game.collected};r.drafts={};
+    r.phase='upgrading';r.deadline=0;r.drafts={};
     for(const [role,seat] of Object.entries(r.seats)){
-      const d=r.drafts[role]={remaining:r.reward.total,options:[],rollId:0};nextRoll(r,role,d);
+      const d=r.drafts[role]={remaining:r.rewards[role].total,options:[],rollId:0};nextRoll(r,role,d);
       while(seat.bot&&d.remaining){const c=d.options[Math.min(d.options.length-1,Math.floor(rng()*d.options.length))];resolveDraft(r,role,c.id,d.rollId);}
     }
   }
@@ -163,7 +168,7 @@ export function createRoomCore({secret,makeInvite,RoomError,clock=()=>Date.now()
           updateBots(r,now);updateHarpoonBot(r,now);
         }
       }
-      if(broadcast)for(const p of [r.display,...r.players])p.link?.send(snapshot(r,p,now,{progression,sinkingMs,celebrationMs,victoryMs}));
+      if(broadcast)for(const p of [r.display,...r.players])p.link?.send(snapshot(r,p,now,{progression,sinkingMs,celebrationMs,victoryMs,debriefMs}));
     }
   }
   return {create,join,connect,tick};
