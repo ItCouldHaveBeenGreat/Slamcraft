@@ -1,5 +1,5 @@
 // Immutable base tuning; each encounter derives its own weapon profiles.
-export const isMortar=type=>type==='mortar'||type==='heavy-mortar';
+export const isMortar=type=>type==='mortar'||type==='heavy-mortar'||type==='mine-mortar';
 export const isHarpoon=type=>type==='harpoon'||type==='harpoon-ii';
 export const isGuided=type=>type==='torpedo'||type==='harpoon-ii';
 
@@ -32,6 +32,7 @@ export const bossDefaults=Object.freeze({
 });
 export const towerDefaults=Object.freeze({...cannonDefaults,type:'tower',radius:.9,maxHp:130,armor:2,
   maxSpeed:0,activationRadius:26,fireDistance:26,shotRange:32,reload:4});
+const mortarFlight=Object.freeze({minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,reload:3.5,peak:3.5});
 export const specialWeapons=Object.freeze({
   harpoon:Object.freeze({name:'Harpoon',minRange:14,maxRange:14,minShotSpeed:14,maxShotSpeed:14,shotDamage:18,reload:12,retrieveSpeed:14}),
   'harpoon-ii':Object.freeze({name:'Harpoon Mark II',minRange:14,maxRange:14,minShotSpeed:11.2,maxShotSpeed:11.2,shotDamage:18,reload:12,retrieveSpeed:14,lifetime:3,turnSpeed:180}),
@@ -39,8 +40,9 @@ export const specialWeapons=Object.freeze({
     radius:.25,maxSpeed:3,acceleration:18,turnSpeed:125,neutralBrake:1,activeBrake:5,lifetime:10,blastRadius:4.5}),
   laser:Object.freeze({name:'Charge laser',minRange:24,maxRange:24,minShotSpeed:0,maxShotSpeed:0,shotDamage:60,reload:2,chargeTime:2}),
   rapid:Object.freeze({name:'Rapid-fire gun',minRange:20,maxRange:20,minShotSpeed:8,maxShotSpeed:8,shotDamage:6,reload:.3}),
-  'heavy-mortar':Object.freeze({name:'Heavy mortar',minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,shotDamage:48,reload:3.5,blastRadius:2.6,peak:3.5}),
-  mortar:Object.freeze({name:'Mortar',minRange:4,maxRange:24,minShotSpeed:7.125,maxShotSpeed:7.125,shotDamage:36,reload:3.5,blastRadius:1.9,peak:3.5}),
+  'heavy-mortar':Object.freeze({...mortarFlight,name:'Heavy mortar',shotDamage:48,blastRadius:2.6}),
+  'mine-mortar':Object.freeze({...mortarFlight,name:'Mine Layer',shotDamage:80,blastRadius:4.5,triggerRadius:2.6}),
+  mortar:Object.freeze({...mortarFlight,name:'Mortar',shotDamage:36,blastRadius:1.9}),
 });
 export function weaponProfile(type,config=defaults,owner){
   // The surface-cannon profile remains for low-level collision regression tests;
@@ -49,6 +51,7 @@ export function weaponProfile(type,config=defaults,owner){
   const key=Object.hasOwn(specialWeapons,type)?type:'mortar';
   const w={...specialWeapons[key],...config.weaponOverrides?.[key]};
   for(const [stat,factor] of Object.entries(config.weaponModifiers?.[owner]??{})){if(stat==='burn')w.burn=factor;else if(typeof w[stat]==='number')w[stat]*=factor;}
+  if(key==='mine-mortar')w.triggerRadius*=config.weaponModifiers?.[owner]?.blastRadius??1;
   if(config.weaponModifiers?.[owner]?.salvo&&isMortar(key)){w.salvoCount=3;w.salvoSpread=.8;w.reload*=2;}
   return w;
 }

@@ -1,3 +1,4 @@
+import {isMortar} from './attributes.mjs';
 import { createShotInterpolator, sinkingPose } from './presentation.mjs';
 import {THREE} from './three-runtime.mjs';
 import {mat,box,makeShip,makeCannonShip,makeBoss,makeTower,makeChaser,makeAttacker,makeReef,makeTreasure,animateTreasure,makeMine,makeTracer,paintTracer,makeProjectile,updateProjectile,makeBlast,line,points} from './visual-assets.mjs';
@@ -124,8 +125,16 @@ export function createView(container){
     },(o,p)=>{o.position.set(p.x,0,p.z);o.children[0].material.color.setHex(p.hp/p.maxHp>.5?0x96918a:0x625b53);});
     const renderedShots=shotMotion.sample(t);
     synchronize(pickups,state.pickups||[],makeTreasure, (o,p)=>{const rope=renderedShots.find(s=>s.pickupId===p.id);animateTreasure(o,rope?{...p,x:rope.x,z:rope.z}:p,t);});
-    synchronize(mines,state.mines||[],p=>makeMine(p.r),(o,p)=>{
-      o.position.set(p.x,.32+.045*Math.sin(t/550+p.id),p.z);
+    synchronize(mines,state.mines||[],p=>{
+      if(!p.deployed)return makeMine(p.r);
+      const g=new THREE.Group(),body=makeMine(.65,p.color);
+      const ring=new THREE.Mesh(new THREE.RingGeometry(p.r-.045,p.r+.045,48),
+        new THREE.MeshBasicMaterial({color:p.color||0xffffff,side:THREE.DoubleSide,transparent:true,opacity:.7,depthWrite:false}));
+      ring.rotation.x=-Math.PI/2;ring.position.y=.10;g.add(body,ring);return g;
+    },(o,p)=>{
+      const bob=.32+.045*Math.sin(t/550+(p.shotId??p.id));
+      if(p.deployed){o.position.set(p.x,0,p.z);o.children[0].position.y=bob;}
+      else o.position.set(p.x,bob,p.z);
     });
     synchronize(enemyShips,enemyMotion.sample(t),p=>{
       const o=p.type==='boss'?makeBoss(p):p.type==='tower'?makeTower():p.type==='chaser'?makeChaser():p.type==='cannon'||p.type==='supply'?makeCannonShip():makeAttacker();
@@ -204,13 +213,13 @@ export function createView(container){
         const glow=new THREE.Mesh(new THREE.SphereGeometry(.35,12,8),new THREE.MeshBasicMaterial({color:p.color||0xffffff,transparent:true,depthWrite:false}));
         g.add(glow);
       }
-      if(p.weapon==='mortar'){
+      if(isMortar(p.weapon)){
         const cluster=new THREE.Group();
         const count=p.landings?.length??1;
         for(let shell=0;shell<count;shell++){
           const ring=new THREE.Group();
           for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
-            const width=i?.055:.14,part=new THREE.Mesh(new THREE.RingGeometry(p.blastRadius-width/2,p.blastRadius+width/2,64),
+            const width=i?.055:.14,radius=p.triggerRadius??p.blastRadius,part=new THREE.Mesh(new THREE.RingGeometry(radius-width/2,radius+width/2,64),
               new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,transparent:true,opacity:shell===0?.9:.55,depthWrite:false}));
             part.rotation.x=-Math.PI/2;part.position.y=.012*i;part.renderOrder=1+i;ring.add(part);
           }
@@ -218,7 +227,7 @@ export function createView(container){
             const cooldown=new THREE.Group();
             for(const [i,color] of [0x20272b,p.color||0xffffff].entries()){
               for(const angle of [-Math.PI/4,Math.PI/4]){
-                const part=new THREE.Mesh(new THREE.PlaneGeometry(p.blastRadius*.82,i?.09:.18),
+                const part=new THREE.Mesh(new THREE.PlaneGeometry((p.triggerRadius??p.blastRadius)*.82,i?.09:.18),
                   new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide,depthWrite:false}));
                 part.rotation.set(-Math.PI/2,0,angle);part.position.y=.026+.012*i;part.renderOrder=3+i;cooldown.add(part);
               }
@@ -232,7 +241,7 @@ export function createView(container){
       return g;
     },(o,p)=>{
       const a=p.angle*Math.PI/180,dx=Math.sin(a),dz=-Math.cos(a),offset=p.launchOffset??1,
-        intended=p.range+(p.weapon==='mortar'?offset:0),range=Math.max(0,Math.min(intended,s.sight-1.0));
+        intended=p.range+(isMortar(p.weapon)?offset:0),range=Math.max(0,Math.min(intended,s.sight-1.0));
       const segments=[];
       for(let d=offset;d<range&&segments.length<64;d+=.54){
         const end=Math.min(d+.26,range);
@@ -245,7 +254,7 @@ export function createView(container){
         glow.position.set(current.x+dx*.55,.95,current.z+dz*.55);
         glow.scale.setScalar(.3+charge*1.7);glow.material.opacity=.3+charge*.65;glow.visible=charge>0;
       }
-      const cluster=p.weapon==='mortar'?o.children[1]:null;if(cluster){const landings=p.landings??[{x:dx*intended,z:dz*intended}];
+      const cluster=isMortar(p.weapon)?o.children[1]:null;if(cluster){const landings=p.landings??[{x:dx*intended,z:dz*intended}];
         cluster.children.forEach((ring,i)=>{const point=landings[i];ring.visible=!!point&&Math.hypot(point.x,point.z)<=s.sight;if(ring.userData.cooldown)ring.userData.cooldown.visible=!!p.coolingDown;if(point)ring.position.set(current.x+point.x,.17,current.z+point.z);});}
     });
     renderer.render(scene,camera);

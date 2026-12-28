@@ -43,7 +43,7 @@ export function snapshot(room, member, now, {progression,sinkingMs,celebrationMs
       state.aims=[...room.aims].map(([id,a])=>{
         const actor=room.players.find(p=>p.id===id)??room.gunnerBots.find(p=>p.id===id)??(room.harpoonBot?.id===id?room.harpoonBot:null),w=weaponProfile(a.weapon,g.config,id);
         return {id,color:actor?.color,angle:a.angle,power:a.power,range:shotParameters(a.power,w).range,
-          launchOffset:isHarpoon(a.weapon)?0:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(a.weapon==='laser'?{charge:laserCharge(g,a,w,now)}:{}),...(isMortar(a.weapon)?{blastRadius:w.blastRadius,landings:mortarSalvo(a.angle,a.power,w,g.config.radius+.1).map(({x,z})=>({x,z})),coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
+          launchOffset:isHarpoon(a.weapon)?0:g.config.radius+.1,weapon:a.weapon==='heavy-mortar'?'mortar':a.weapon,...(a.weapon==='laser'?{charge:laserCharge(g,a,w,now)}:{}),...(isMortar(a.weapon)?{blastRadius:w.blastRadius,...(w.triggerRadius?{triggerRadius:w.triggerRadius}:{}),landings:mortarSalvo(a.angle,a.power,w,g.config.radius+.1).map(({x,z})=>({x,z})),coolingDown:g.weaponStatus(id,a.weapon).remaining>0}: {})};
       });
     }
   }

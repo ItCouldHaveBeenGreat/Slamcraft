@@ -24,6 +24,7 @@ export const gunnerCards=[
   branch('rapid','Rapid-fire gun','Switch permanently to a hold-to-fire weapon'),
   card('laser','Charge laser','Switch Rapid-fire to a piercing laser · charge up to 2 s, release to fire',s=>{s.weapon='laser';},(s,bot)=>s.weapon==='rapid'&&!bot),
   branch('heavy-mortar','Heavy mortar','Switch permanently to 48 damage and 2.6 m splash radius'),
+  card('mine-mortar','Mine Layer','Lob persistent mines · 80 damage · 2.6 m proximity trigger · friendly fire',s=>{s.weapon='mine-mortar';},(s,bot)=>!bot&&['mortar','heavy-mortar'].includes(s.weapon)),
   card('triple-salvo','Triple salvo','Fire 3 tightly clustered full-damage mortar shells · 2× reload; mortar family only',s=>{s.salvo=true;},s=>!s.salvo&&isMortar(s.weapon)),
   card('incendiary','Incendiary rounds','Hits add 1 burn stack (1 HP/s each, 10 s, max 20)',s=>{s.burn=true;},s=>!s.burn),
   card('heavy-ammo','Heavy ammunition','+15% weapon damage',mul('shotDamage',1.15)),

@@ -21,6 +21,7 @@
 - Additional isolated gunner scenarios: **Guided torpedo**, **Rapid-fire gun**, **Mortar**, and **Island tower** (mortar against a firing tower). Use the real weapon-specific controller and authoritative simulation. Gunner bots remain off in these tests.
 - **Helm — Battle** starts the normal Battle arena immediately with the human helm and three mortar bots and a Harpooner bot. See [Battle](ship-game-battle.md).
 - **Harpooner — retrieval** exposes upgrade, gold and repair pickups and a stationary enemy on a damaged crew ship; **Harpooner — Mark II** equips its guided upgrade. **Gunner — armored enclosure** provides a mortar and a Harpooner bot to collect the reward through a gunner-created breach. See [Harpooner](ship-game-harpooner.md).
+- **Gunner — Mine Layer** uses the actual upgraded mortar with open placement water and stationary targets. See [Mine Layer](ship-game-mine-mortar.md).
 - Offer Reset scenario (same starting state, clears projectiles, aim and cooldown) and return to the Sailing menu. Keep the picker extensible with additional scenarios and roles; exact future fixture controls are open.
 
 ## Acceptance checks

@@ -65,7 +65,7 @@ export function createEncounter(config=defaults,course=map) {
     explosions.push({id,kind:boss?'boss':'ship',x:body.x,z:body.z,radius,heading:body.heading,bodyRadius:body.r,startedAt:time,duration:boss?3.5:config.blastDuration});
     sound(boss?'boss':id==='crew'?'sinking':'explosion',body);
   }
-  function detonate(kind,source,hullX=ship.x,hullZ=ship.z){
+  function detonate(kind,source,hullX=ship.x,hullZ=ship.z,landingPositions=null){
     const queue=[{kind,target:source}],queued=new Set([source]);
     const enqueue=(kind,target)=>{if(!queued.has(target)){queued.add(target);queue.push({kind,target});}};
     for(let i=0;i<queue.length;i++){
@@ -78,16 +78,19 @@ export function createEncounter(config=defaults,course=map) {
         goal={x:target.x,z:target.z,r:course.goalRadius??3};goalCreatedAt=time;
       }
       if(kind==='enemy'&&target.type!=='explosive'){destructionEffect('enemy:'+target.id,target,target.type==='boss'?target.r*2:2.2);continue;}
-      const radius=kind==='mine'?config.mineBlastRadius:target.attrs.blastRadius;
-      const maxDamage=kind==='mine'?config.mineDamage:target.attrs.blastDamage;
+      const radius=kind==='mine'?(target.blastRadius??config.mineBlastRadius):target.attrs.blastRadius;
+      const maxDamage=kind==='mine'?(target.damage??config.mineDamage):target.attrs.blastDamage;
       hullDamage(blastDamage(Math.hypot(hullX-target.x,hullZ-target.z),config.radius,radius,maxDamage,config.armor)*(kind==='mine'&&config.juice ? .25 : 1),false);
       sound('explosion',target);
       explosions.push({id:kind==='mine'?target.id:'enemy:'+target.id,kind:kind==='mine'?'mine':'explosive',x:target.x,z:target.z,radius,startedAt:time,duration:config.blastDuration});
       for(const enemy of enemies){
         if(queued.has(enemy))continue;
-        enemy.hp=Math.max(0,enemy.hp-blastDamage(Math.hypot(enemy.x-target.x,enemy.z-target.z),enemy.r,radius,maxDamage,enemy.attrs.armor));
-        if(enemy.hp<=0)enqueue('enemy',enemy);
+        const pos=landingPositions?.get(enemy)??enemy;
+        const loss=blastDamage(Math.hypot(pos.x-target.x,pos.z-target.z),enemy.r,radius,maxDamage,enemy.attrs.armor);
+        hitEnemy(enemy,loss,kind==='mine'?target:{});
+        if(enemy.hp<=0){Object.assign(enemy,pos);enqueue('enemy',enemy);}
       }
+      if(kind==='mine'&&target.deployed)damageWalls(target.x,target.z,radius,maxDamage);
       if(config.mineChainRadius>0)for(const other of mines){
         if(Math.hypot(other.x-target.x,other.z-target.z)<=config.mineChainRadius)enqueue('mine',other);
       }
@@ -98,6 +101,14 @@ export function createEncounter(config=defaults,course=map) {
     if(amount>0&&shot.burn&&e.hp>0){
       const b=e.burn??{stacks:0,next:time+1};b.stacks=Math.min(20,b.stacks+1);b.expires=time+10;e.burn=b;
     }
+  }
+  function damageWalls(x,z,radius,amount){
+    let hit=false;
+    for(const w of [...walls]){
+      const dist=wallDistance(x,z,w);
+      if(dist<=radius&&hitWall(w,amount*Math.max(0,1-dist/radius)))hit=true;
+    }
+    return hit;
   }
   // Direct crew splash cannot hurt the crew, but secondary mine/ship blasts can.
   function weaponSplash(s,previous,fraction){
@@ -111,7 +122,7 @@ export function createEncounter(config=defaults,course=map) {
       if(amount>0&&e.hp>0)hit=true;hitEnemy(e,amount,s);
       if(e.hp<=0){Object.assign(e,pos);dead.push(e);}
     }
-    for(const w of [...walls]){const dist=wallDistance(s.x,s.z,w);if(dist<=s.blastRadius&&hitWall(w,s.damage*Math.max(0,1-dist/s.blastRadius)))hit=true;}
+    if(damageWalls(s.x,s.z,s.blastRadius,s.damage))hit=true;
     for(const e of dead)detonate('enemy',e);
     for(const m of nearbyMines)detonate('mine',m);
     return hit;
@@ -165,12 +176,30 @@ export function createEncounter(config=defaults,course=map) {
     }
     for(const e of [...enemies])if(e.hp<=0)detonate('enemy',e);
   }
+  function crewMineContact(mine,hull,positions=null){
+    if(config.juice&&ship.hp>0)ship.juiceRemaining=15;
+    detonate('mine',mine,hull.x,hull.z,positions);
+  }
+  // The mine is a normal live hazard from the landing instant onward.
+  function deployMine(shot,enemyPrevious,fraction,previous){
+    const mine={id:'deployed:'+shot.id,shotId:shot.id,x:shot.x,z:shot.z,r:shot.triggerRadius,
+      blastRadius:shot.blastRadius,damage:shot.damage,burn:shot.burn,deployed:true,owner:shot.owner,color:shot.color};
+    mines.push(mine);
+    const hull=at(previous,ship,fraction);
+    const positions=new Map(enemies.map(e=>[e,at(enemyPrevious.get(e)??e,e,fraction)]));
+    if(ship.hp>0&&Math.hypot(hull.x-mine.x,hull.z-mine.z)<=mine.r+config.radius){
+      crewMineContact(mine,hull,positions);
+    }else if(enemies.some(e=>e.hp>0&&Math.hypot(positions.get(e).x-mine.x,positions.get(e).z-mine.z)<=mine.r+e.r)||
+        walls.some(w=>wallDistance(mine.x,mine.z,w)<=mine.r)){
+      detonate('mine',mine,hull.x,hull.z,positions);
+    }
+    return true;
+  }
   function resolveMineContacts(previous,enemyPrevious){
     const hullDx=ship.x-previous.x,hullDz=ship.z-previous.z;
     const mineContacts=sweptCircleContacts(previous,ship,mines,config.radius);
     for(const {target:mine,t} of mineContacts)if(mines.includes(mine)){
-      if(config.juice&&ship.hp>0)ship.juiceRemaining=15;
-      detonate('mine',mine,previous.x+hullDx*t,previous.z+hullDz*t);
+      crewMineContact(mine,{x:previous.x+hullDx*t,z:previous.z+hullDz*t});
     }
     for(const e of [...enemies]){
       if(!enemies.includes(e)||e.type==='tower')continue;
@@ -226,7 +255,7 @@ export function createEncounter(config=defaults,course=map) {
     return course.reefs.some(r=>segmentCircleEntry(x,z,dx,dz,{...r,r:r.r+pad})!==null)||walls.some(w=>wallEntry(x,z,dx,dz,w,pad)!==null);
   }
   const projectiles=createProjectileSystem({config,course,ship,shots,beams,walls,mines,enemies,pickups,get time(){return time},get phase(){return phase}},
-    {sound,hullDamage,detonate,hitWall,hitEnemy,weaponSplash,collect,obstructed});
+    {sound,hullDamage,detonate,hitWall,hitEnemy,weaponSplash,deployMine,collect,obstructed});
   const director=createEnemyDirector({course,ship,shots,mines,enemies,get time(){return time},get phase(){return phase},get goal(){return goal}},projectiles.fireEnemy);
   const {fire,weaponStatus,steerTorpedo,clearTorpedoInput}=projectiles;
   return {ship,soundEvents:sounds,shots,beams,mines,enemies,explosions,pickups,walls,obstructed,report,get collected(){return collected},get gold(){return gold},get repairs(){return repairs},step,fire,weaponStatus,steerTorpedo,clearTorpedoInput,

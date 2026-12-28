@@ -1,3 +1,4 @@
+import {isMortar} from './attributes.mjs';
 import {roles,roleLabel,weaponRole} from './crew.mjs';
 import {clamp} from './geometry.mjs';
 import { createLocalSession, scenarios } from './local-session.mjs';
@@ -192,7 +193,7 @@ function render(){
     if(s.weapon){
       const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo??w.guided,ready=w.remaining===0&&!w.active,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;
       $('weapon-name').textContent=w.name+(w.salvoCount===3?' · Triple salvo':'');
-      const harpoon=kind.startsWith('harpoon'),laser=kind==='laser',charging=laser&&activeMode==='gunner'&&aim.power>.02&&ready,charge=Math.round((w.charge??0)*100);
+      const harpoon=kind.startsWith('harpoon'),laser=kind==='laser',mineLayer=kind==='mine-mortar',charging=laser&&activeMode==='gunner'&&aim.power>.02&&ready,charge=Math.round((w.charge??0)*100);
       $('weapon-ready').textContent=w.retrieving?'Reeling in':charging?'Charge '+charge+'%':guided||w.active?'In flight':kind==='rapid'?(activeMode==='gunner'&&aim.power?'Firing':'Hold to fire'):ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' s';
       $('weapon-meter').setAttribute('aria-valuenow',String(Math.round(pct)));
       $('weapon-meter').setAttribute('aria-valuetext',w.retrieving?'Reeling in':w.active?'In flight':ready?'Ready':(Math.ceil(w.remaining*10)/10).toFixed(1)+' seconds remaining');
@@ -200,13 +201,13 @@ function render(){
       $('weapon-damage').textContent=(w.salvoCount===3?'3 × ':'')+Number(w.damage.toFixed(1));
       $('weapon-speed').textContent=laser?'Instant':(w.minSpeed===w.maxSpeed?w.maxSpeed:w.minSpeed+'–'+w.maxSpeed)+' m/s';
       show('weapon-meter',kind!=='rapid');show('weapon-extra',kind!=='cannon');
-      $('weapon-extra').textContent=harpoon?w.range+' m range':laser?w.range+' m · '+w.chargeTime+' s charge':kind==='rapid'?(1/w.reload).toFixed(1)+'/s':w.blastRadius?'Splash '+w.blastRadius+' m':'';
+      $('weapon-extra').textContent=harpoon?w.range+' m range':laser?w.range+' m · '+w.chargeTime+' s charge':kind==='rapid'?(1/w.reload).toFixed(1)+'/s':mineLayer?'Trigger '+Number(w.triggerRadius.toFixed(2))+' m · Blast '+Number(w.blastRadius.toFixed(2))+' m · Friendly fire':w.blastRadius?'Splash '+w.blastRadius+' m':'';
       show('aim-area',kind!=='torpedo'&&!guided&&!w.active);show('aim-hint',kind!=='torpedo'&&!guided&&!w.active);
       show('torpedo-panel',!!guided);show('torpedo-launch-panel',kind==='torpedo'&&!guided);
       $('torpedo-launch').disabled=!ready||!!guided||s.phase!=='playing';
-      show('aim-cooldown-x',kind==='mortar'&&!ready);show('power',laser||kind==='cannon'||kind==='mortar');if(laser)$('power').textContent=charge+'% charge';$('pull').style.display=kind==='rapid'?'none':'';
-      $('aim-hint').textContent=harpoon?'Pull back to aim, then release.':laser?'Pull back to aim; hold to charge, release to fire.':kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Launch, then steer your torpedo.':kind==='mortar'?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
-      $('aim-pad').setAttribute('aria-label',$('aim-hint').textContent+(kind==='mortar'&&!ready?' Weapon reloading.':''));
+      show('aim-cooldown-x',isMortar(kind)&&!ready);show('power',laser||kind==='cannon'||isMortar(kind));if(laser)$('power').textContent=charge+'% charge';$('pull').style.display=kind==='rapid'?'none':'';
+      $('aim-hint').textContent=harpoon?'Pull back to aim, then release.':laser?'Pull back to aim; hold to charge, release to fire.':kind==='rapid'?'Point outward and hold to fire.':kind==='torpedo'?'Launch, then steer your torpedo.':mineLayer?'Pull back to deploy a mine. Your ship can trigger it too.':isMortar(kind)?'Pull back to choose landing range, then release.':'Pull back from the centre, then release to fire.';
+      $('aim-pad').setAttribute('aria-label',$('aim-hint').textContent+(isMortar(kind)&&!ready?' Weapon reloading.':''));
       if(guided){
         const markII=kind==='harpoon-ii';
         for(const [id,label] of [['guided-top',markII?'NORTH':'ACCELERATE'],['guided-bottom',markII?'SOUTH':'BRAKE'],['guided-left',markII?'WEST':'TURN LEFT'],['guided-right',markII?'EAST':'TURN RIGHT'],['guided-hint',markII?'Drag toward a heading · release to hold':'Release to hold · center to brake']])$(id).textContent=label;

@@ -151,8 +151,8 @@ export function animateTreasure(o,p,t){
     spark.rotation.y=t/700+i;
   }
 }
-export function makeMine(r){
-  const g=new THREE.Group(),metal=mat(0x323d42),accent=mat(0xc87d44);
+export function makeMine(r,color=0xc87d44){
+  const g=new THREE.Group(),metal=mat(0x323d42),accent=mat(color);
   const ball=new THREE.Mesh(new THREE.IcosahedronGeometry(r*.68,1),metal);g.add(ball);
   for(let i=0;i<10;i++){
     const a=i*Math.PI*2/8;
@@ -198,7 +198,7 @@ export function paintTracer(group,segments){
 }
 export function makeProjectile(p){
   const group=new THREE.Group(),dark=new THREE.MeshBasicMaterial({color:p.kind==='rapid'?0xffbd3e:0x33383d});
-  const harpoon=p.kind?.startsWith('harpoon'),rapid=p.kind==='rapid',body=harpoon?new THREE.Mesh(new THREE.ConeGeometry(.11,.55,6),new THREE.MeshBasicMaterial({color:0xe1c397})):p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
+  const harpoon=p.kind?.startsWith('harpoon'),rapid=p.kind==='rapid',body=p.kind==='mine-mortar'?makeMine(.32,p.color):harpoon?new THREE.Mesh(new THREE.ConeGeometry(.11,.55,6),new THREE.MeshBasicMaterial({color:0xe1c397})):p.kind==='torpedo'?new THREE.Mesh(new THREE.CapsuleGeometry(.16,.65,3,8),dark):
     rapid?new THREE.Mesh(new THREE.CapsuleGeometry(.055,.19,3,6),dark):
     new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),dark);
   if(p.kind==='torpedo'||rapid||harpoon)body.rotation.x=Math.PI/2;

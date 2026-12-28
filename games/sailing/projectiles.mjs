@@ -7,7 +7,7 @@ import {damage,shotParameters,mortarSalvo} from './ballistics.mjs';
 // World collections are shared with the simulation; effects own damage and pickup mutations.
 export function createProjectileSystem(world,effects){
   const {config,course,ship,shots,beams,walls,mines,enemies,pickups}=world;
-  const {sound,hullDamage,detonate,hitWall,hitEnemy,weaponSplash,collect,obstructed}=effects;
+  const {sound,hullDamage,detonate,hitWall,hitEnemy,weaponSplash,deployMine,collect,obstructed}=effects;
   const lastFire=new Map(),gunners=new Map();
   let nextShot=0;
   function gunnerStats(owner){
@@ -59,12 +59,14 @@ export function createProjectileSystem(world,effects){
     if(start.z+dz<end)sweep.check((end-start.z)/dz);
     if(start.z+dz>top)sweep.check((top-start.z)/dz);
   }
-  function stepMortar(s,i,dt,enemyPrevious){
+  function stepMortar(s,i,dt,enemyPrevious,previous){
     const distance=Math.min(s.remaining,s.speed*dt);
     s.x+=s.dx*distance;s.z+=s.dz*distance;s.remaining-=distance;
     const progress=clamp(1-s.remaining/s.range,0,1);s.height=4*s.peak*progress*(1-progress);
     if(s.remaining<=1e-8){
-      const hit=s.x>=course.left&&s.x<=course.right&&s.z>=course.end&&s.z<=course.start&&weaponSplash(s,enemyPrevious,dt>0?Math.min(1,distance/(s.speed*dt)):0);
+      const fraction=dt>0?Math.min(1,distance/(s.speed*dt)):0;
+      const inBounds=s.x>=course.left&&s.x<=course.right&&s.z>=course.end&&s.z<=course.start;
+      const hit=inBounds&&(s.kind==='mine-mortar'?deployMine(s,enemyPrevious,fraction,previous):weaponSplash(s,enemyPrevious,fraction));
       finishShot(i,hit);
     }
   }
@@ -104,7 +106,7 @@ export function createProjectileSystem(world,effects){
     for(let i=shots.length-1;i>=0;i--){
       const s=shots[i];
       if(isHarpoon(s.kind))stepHarpoon(s,i,dt,enemyPrevious);
-      else if(s.kind==='mortar')stepMortar(s,i,dt,enemyPrevious);
+      else if(isMortar(s.kind))stepMortar(s,i,dt,enemyPrevious,previous);
       else if(s.kind==='torpedo')stepTorpedo(s,i,dt,enemyPrevious);
       else stepSurface(s,i,dt,enemyPrevious,previous);
     }
@@ -188,7 +190,8 @@ export function createProjectileSystem(world,effects){
       const shot={id:++nextShot,owner,color,faction:'crew',x:ship.x+dx*offset,z:ship.z+dz*offset,dx,dz,speed,damage:w.shotDamage,burn:!!w.burn,remaining:range};
       if(type==='torpedo')Object.assign(shot,{kind:type,heading:normalize(angle),speed:w.minShotSpeed,ttl:w.lifetime,blastRadius:w.blastRadius,
         input:{x:0,y:1},controlUntil:world.time+.5,profile:w,r:w.radius});
-      if(mortar)Object.assign(shot,{kind:'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
+      if(mortar)Object.assign(shot,{kind:type==='mine-mortar'?type:'mortar',range,peak:w.peak,height:0,blastRadius:w.blastRadius});
+      if(type==='mine-mortar')shot.triggerRadius=w.triggerRadius;
       if(type==='rapid')shot.kind=type;
       if(isHarpoon(type))Object.assign(shot,{kind:type,x:ship.x,z:ship.z,heading:normalize(angle),profile:w,ttl:w.lifetime??1,input:{x:0,y:0},controlUntil:0});
       shots.push(shot);gunnerStats(owner).fired++;
@@ -202,7 +205,7 @@ export function createProjectileSystem(world,effects){
   function weaponStatus(owner,type='mortar'){
     const w=weaponProfile(type,config,owner),remaining=Math.max(0,w.reload-(world.time-(lastFire.get(owner)??-Infinity)));
     const status={name:w.name,damage:w.shotDamage,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,reload:w.reload,remaining:remaining<1e-8?0:remaining};
-    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;if(w.salvoCount===3)status.salvoCount=3;if(type==='laser'){status.chargeTime=w.chargeTime;status.range=w.maxRange;}}
+    if(type!=='cannon'){status.type=type==='heavy-mortar'?'mortar':type;if(w.blastRadius)status.blastRadius=w.blastRadius;if(w.triggerRadius)status.triggerRadius=w.triggerRadius;if(w.salvoCount===3)status.salvoCount=3;if(type==='laser'){status.chargeTime=w.chargeTime;status.range=w.maxRange;}}
     const harpoon=activeHarpoon(owner);
     if(isHarpoon(type)){status.range=w.maxRange;status.active=!!harpoon;status.retrieving=harpoon?.pickupId!==undefined;if(harpoon){status.remaining=w.reload;if(type==='harpoon-ii'&&!status.retrieving)status.guided=guidedStatus(harpoon);}}
     const torpedo=activeTorpedo(owner);

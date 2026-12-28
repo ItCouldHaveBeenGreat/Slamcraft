@@ -22,6 +22,7 @@ export const scenarios=Object.freeze([
   Object.freeze({id:'dev-juice',name:'Helm — The Juice is Loose',title:'Mine boost and regeneration',role:'helm',description:'Strike mines to activate a 15-second speed boost; test passive hull recovery.'}),
   Object.freeze({id:'dev-rapid',name:'Gunner — rapid-fire gun',title:'Rapid-fire test',role:'gunner-1',description:'Point and hold to fire at ships without pulling back.'}),
   Object.freeze({id:'dev-triple-mortar',name:'Gunner — triple mortar',title:'Triple mortar',role:'gunner-1',description:'Fire three closely clustered shells with double reload.'}),
+  Object.freeze({id:'dev-mine-mortar',name:'Gunner — Mine Layer',title:'Mine Layer test',role:'gunner-1',description:'Deploy mines in open water or hit ships directly. Mines can damage your own ship.'}),
   Object.freeze({id:'dev-mortar',name:'Gunner — mortar',title:'Mortar test',role:'gunner-1',description:'Lob shells over an island into a cluster of enemy ships.'}),
   Object.freeze({id:'dev-battle',name:'Helm — Battle',title:'Battle',role:'helm',description:'Dodge boss salvos while three mortar bots attack, then sail to the wreck site.'}),
   Object.freeze({id:'dev-tower',name:'Gunner — island tower',title:'Island tower test',role:'gunner-1',description:'Destroy a long-range island cannon with your mortar.'}),
@@ -56,7 +57,8 @@ const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mor
 const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-19,r:3,kind:'rock'}],towers:[{id:0,reefId:0,bearing:180}]});
 const harpoonCourse={...gunnerCourse,startHp:70,pickups:[{id:0,x:0,z:-9},{id:1,x:8,z:-6,kind:'gold'},{id:2,x:-7,z:-6,kind:'repair'}],enemies:[stationary(0,9,0)]};
 const enclosureCourse={...gunnerCourse,harpoonBots:true,gunnerBots:false,walls:enclosureWalls(0,-10),pickups:[{id:0,x:0,z:-10}]};
-const scenarioCourses={'dev-harpoon':harpoonCourse,'dev-harpoon-ii':{...harpoonCourse,weaponsByRole:{harpooner:'harpoon-ii'}},'dev-enclosure':enclosureCourse,'dev-laser':laserCourse,'dev-juice':juiceCourse,'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-triple-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
+const mineMortarCourse={...gunnerCourse,weaponsByRole:{'gunner-1':'mine-mortar'},enemies:[stationary(0,0,-14),stationary(1,7,-12),stationary(2,-10,-8)]};
+const scenarioCourses={'dev-mine-mortar':mineMortarCourse,'dev-harpoon':harpoonCourse,'dev-harpoon-ii':{...harpoonCourse,weaponsByRole:{harpooner:'harpoon-ii'}},'dev-enclosure':enclosureCourse,'dev-laser':laserCourse,'dev-juice':juiceCourse,'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-triple-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 // The fixture catalog configures the same authoritative room, not a parallel simulation.
 export function scenarioRoomOptions(mode,scenario){
   const countdownMs=mode==='dev-voyage'?2000:scenario?0:5000;

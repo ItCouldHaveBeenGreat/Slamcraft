@@ -30,7 +30,7 @@ function botAim(room,bot,target){
 // Identify the connected blast cluster at the actual predicted landing point.
 function mineAim(room,bot,target){
   const g=room.game,ship=g.ship,w=weaponProfile(weaponType(room,bot),g.config,bot.id);
-  if(!target||(!g.course.clearMines&&!target.rewardCache)||!w.blastRadius)return null;
+  if(!target||target.deployed||(!g.course.clearMines&&!target.rewardCache)||!w.blastRadius)return null;
   const dx=target.x-ship.x,dz=target.z-ship.z,d=direction(ship.heading);
   const forward=dx*d.x+dz*d.z,lateral=Math.abs(dx*d.z-dz*d.x);
   if(forward<=0||lateral>2.5||Math.hypot(dx,dz)>ship.sight+target.r)return null;
@@ -47,8 +47,8 @@ function mineAim(room,bot,target){
   const reaction=bot.pending?.kind==='mine'?Math.max(0,bot.pending.fireAt-g.time):bot.reaction;
   const t=aim.time+reaction,accel=g.config.acceleration,cap=g.config.maxSpeed,up=Math.min(t,Math.max(0,(cap-ship.speed)/accel));
   const travel=ship.speed*up+.5*accel*up*up+cap*(t-up);
-  const margin=g.config.mineBlastRadius+g.config.radius+.35+travel;
-  if(cluster.some(m=>Math.hypot(m.x-ship.x,m.z-ship.z)<=margin))return null;
+  const margin=g.config.radius+.35+travel;
+  if(cluster.some(m=>Math.hypot(m.x-ship.x,m.z-ship.z)<=margin+(m.blastRadius??g.config.mineBlastRadius)))return null;
   const reserved=new Set([...room.gunnerBots.filter(b=>b!==bot).flatMap(b=>b.pending?.mineIds??[]),...g.shots.flatMap(s=>s.botMineIds??[])]);
   if(cluster.some(m=>reserved.has(m.id)))return null;
   return {...aim,mineIds:cluster.map(m=>m.id)};
