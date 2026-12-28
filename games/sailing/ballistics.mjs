@@ -3,7 +3,7 @@ import {clamp,normalize,direction} from './geometry.mjs';
 
 // Shared combat math used by previews, bot aiming and authoritative weapons.
 export const damage = (raw,armor) => Math.max(0,raw-armor);
-export const impactDamage=(speed,armor)=>damage(5+3*speed,armor);
+export const impactDamage=(speed,armor,multiplier=1)=>damage((5+3*speed)*multiplier,armor);
 export function shotParameters(power,config=defaults) {
   power=clamp(power,0,1);
   return { range:config.minRange+(config.maxRange-config.minRange)*power,

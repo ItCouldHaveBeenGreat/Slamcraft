@@ -2,7 +2,7 @@ import {blockWalls,resolveTerrain} from './terrain.mjs';
 import {createEnemyDirector} from './enemy-director.mjs';
 import {createProjectileSystem} from './projectiles.mjs';
 // Stable public facade. Subsystems import their dependencies directly, not this facade.
-import {defaults} from './attributes.mjs';
+import {defaults,juiceBoost} from './attributes.mjs';
 import {map} from './courses.mjs';
 import {direction,wallEntry,wallDistance,segmentCircleEntry,point,at,relativeEntry,relativeSpeed,sweptCircleContacts} from './geometry.mjs';
 import {moveShip} from './movement.mjs';
@@ -15,7 +15,8 @@ export * from './ballistics.mjs';
 export * from './navigation.mjs';
 
 export function createEncounter(config=defaults,course=map) {
-  const ship={x:0,z:0,heading:0,speed:0,hp:Math.min(config.maxHp,course.startHp??config.maxHp),maxHp:config.maxHp,sight:config.sight,juiceRemaining:0};
+  const ship={x:0,z:0,heading:0,speed:0,hp:Math.min(config.maxHp,course.startHp??config.maxHp),maxHp:config.maxHp,sight:config.sight,juiceRemaining:0,juiceStacks:0};
+  const juiceExpirations=[];
   const pickups=[...(course.pickups??[]),...(course.salvage??[])].map(p=>({...p,kind:p.kind??'upgrade',r:p.r??.7}));let collected=0,gold=0,repairs=0;
   const walls=(course.walls??[]).map(w=>({...w,hp:w.hp??50,maxHp:w.hp??50,armor:w.armor??10,r:Math.hypot(w.w,w.d)/2}));
   function collect(p){
@@ -146,10 +147,15 @@ export function createEncounter(config=defaults,course=map) {
     }
     enemyPairContacts.clear();for(const key of next)enemyPairContacts.add(key);
   }
+  // Only actual crew contact earns a stack; the clocks advance on simulation ticks.
+  function updateJuice(){
+    while(juiceExpirations.length&&juiceExpirations[0]<=time+1e-8)juiceExpirations.shift();
+    ship.juiceStacks=juiceExpirations.length;
+    ship.juiceRemaining=juiceExpirations.length?juiceExpirations[0]-time:0;
+  }
   function advanceTimers(dt){
     if(ship.hp>0)ship.hp=Math.min(ship.maxHp,ship.hp+(config.regeneration??0)*dt);
-    ship.juiceRemaining=Math.max(0,ship.juiceRemaining-dt);
-    if(ship.juiceRemaining<1e-8)ship.juiceRemaining=0;
+    updateJuice();
     for(let i=beams.length-1;i>=0;i--)if(time-beams[i].startedAt>=beams[i].duration)beams.splice(i,1);
     for(const e of [...enemies])if(e.burn){
       const b=e.burn;while(b.next<=Math.min(time,b.expires)+1e-8&&e.hp>0){e.hp=Math.max(0,e.hp-b.stacks);b.next+=1;}
@@ -159,7 +165,8 @@ export function createEncounter(config=defaults,course=map) {
     for(let i=explosions.length-1;i>=0;i--)if(time-explosions[i].startedAt>=explosions[i].duration)explosions.splice(i,1);
   }
   function moveBodies(input,dt,previous,enemyPrevious){
-    moveShip(ship,input,dt,ship.juiceRemaining>0?{...config,maxSpeed:config.maxSpeed*2.5,acceleration:config.acceleration*2.5}:config);blockWalls(ship,previous,config.terrainRadius??config.radius,walls);resolveBodyTerrain(ship,config);
+    const boost=1+juiceBoost.bonus*ship.juiceStacks;
+    moveShip(ship,input,dt,ship.juiceStacks?{...config,maxSpeed:config.maxSpeed*boost,acceleration:config.acceleration*boost}:config);blockWalls(ship,previous,config.terrainRadius??config.radius,walls);resolveBodyTerrain(ship,config);
     for(const e of enemies){
       if(e.type==='supply'){
         const d=direction(e.heading);e.speed=e.attrs.maxSpeed;e.x+=d.x*e.speed*dt;e.z+=d.z*e.speed*dt;continue;
@@ -178,7 +185,11 @@ export function createEncounter(config=defaults,course=map) {
     for(const e of [...enemies])if(e.hp<=0)detonate('enemy',e);
   }
   function crewMineContact(mine,hull,positions=null){
-    if(config.juice&&ship.hp>0)ship.juiceRemaining=15;
+    if(config.juice&&ship.hp>0){
+      if(juiceExpirations.length>=juiceBoost.maxStacks)juiceExpirations.shift();
+      juiceExpirations.push(time+juiceBoost.duration);
+      updateJuice();
+    }
     detonate('mine',mine,hull.x,hull.z,positions);
   }
   // The mine is a normal live hazard from the landing instant onward.
@@ -219,12 +230,14 @@ export function createEncounter(config=defaults,course=map) {
       Object.assign(ship,hull);
       const dx=e.x-ship.x,dz=e.z-ship.z,d=Math.hypot(dx,dz),nx=d>1e-8?dx/d:1,nz=d>1e-8?dz/d:0;
       const depth=Math.max(0,config.radius+e.r-d)/2+.04;
-      const impact=relativeSpeed(ship,e);
+      const impact=relativeSpeed(ship,e),crewSpeed=ship.speed;
       ship.x-=nx*depth;ship.z-=nz*depth;e.x+=nx*depth;e.z+=nz*depth;
       ship.speed=e.speed=0;
       if(!crewEnemyContacts.has(e.id)&&impact>0){
-        hullDamage(impactDamage(impact,config.armor),false);sound('impact',ship);
-        e.hp=Math.max(0,e.hp-impactDamage(impact,e.attrs.armor));
+        const incoming=impactDamage(impact,config.armor)*(config.hardHeaded ? .5 : 1);
+        const outgoing=config.needForSpeed?1+.3*Math.max(1,crewSpeed/defaults.maxSpeed):1;
+        hullDamage(incoming,false);sound('impact',ship);
+        e.hp=Math.max(0,e.hp-impactDamage(impact,e.attrs.armor,outgoing));
       }
       crewEnemyContacts.add(e.id);
       resolveBodyTerrain(ship,config);resolveBodyTerrain(e,e.attrs);

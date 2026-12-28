@@ -16,7 +16,9 @@ export const helmCards=[
   card('brake','Sea brake','+20% braking',s=>{mul('neutralBrake',1.2)(s);mul('activeBrake',1.2)(s);}),
   card('crows-nest',"Crow’s nest",'+15% sight radius',mul('sight',1.15)),
   card('treasure','Treasure spotter','Reveal all remaining treasure directions',s=>{s.treasure=true;},s=>!s.treasure),
-  card('juice-is-loose','The Juice is Loose','75% less mine damage (max 5 HP per blast) · direct mine hit grants +150% speed and acceleration for 15 s',s=>{s.juice=true;},s=>!s.juice),
+  card('juice-is-loose','The Juice is Loose','75% less mine damage (max 5 HP per blast) · direct mine hit: +150% speed and acceleration for 15 s (max 3 stacks)',s=>{s.juice=true;},s=>!s.juice),
+  card('hard-headed','Hard Headed','−50% hull damage received from ship rams',s=>{s.hardHeaded=true;},s=>!s.hardHeaded),
+  card('need-for-speed','Need for Speed','At least +30% ram damage dealt · increases with actual speed',s=>{s.needForSpeed=true;},s=>!s.needForSpeed),
   ...durabilityCards,
 ];
 export const gunnerCards=[
@@ -39,7 +41,7 @@ export const harpoonCards=[
   ...durabilityCards,
 ];
 const deckFor=role=>role==='helm'?helmCards:role==='harpooner'?harpoonCards:gunnerCards;
-export function makeSeat(role,bot=false){return {role,bot,weapon:defaultWeapon(role),mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,mineLayer:false,juice:false};}
+export function makeSeat(role,bot=false){return {role,bot,weapon:defaultWeapon(role),mods:{},durability:{maxHp:0,armor:0,regeneration:0},history:[],burn:false,treasure:false,salvo:false,mineLayer:false,juice:false,hardHeaded:false,needForSpeed:false};}
 export function draw(seat,rng=Math.random){
   const deck=deckFor(seat.role).filter(c=>c.eligible(seat,seat.bot));
   const options=[];
@@ -59,7 +61,7 @@ export function sharedHull(seats){
   return hull;
 }
 export function runConfig(seats,players){
-  const helm=seats.helm,config={...defaults,...sharedHull(seats),sight:14,treasureSpotter:helm.treasure,juice:helm.juice,weaponModifiers:{}};
+  const helm=seats.helm,config={...defaults,...sharedHull(seats),sight:14,treasureSpotter:helm.treasure,juice:helm.juice,hardHeaded:helm.hardHeaded,needForSpeed:helm.needForSpeed,weaponModifiers:{}};
   for(const [key,factor] of Object.entries(helm.mods))config[key]*=factor;
   for(const [role,seat] of Object.entries(seats))if(weaponRole(role)){
     const id=players.find(p=>p.role===role)?.id??'bot:'+role;

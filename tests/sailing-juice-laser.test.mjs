@@ -22,12 +22,14 @@ test('The Juice is Loose is a unique helm upgrade; regeneration stacks across ro
   const fresh=createEncounter(defaults,course({}));assert.equal(fresh.ship.juiceRemaining,0);assert.equal(fresh.config.regeneration,0);
 });
 
-test('mine boost refreshes without stacking, boosts actual movement, expires and respects armor',()=>{
+test('mine boost stacks additively, expires independently, boosts actual movement and respects armor',()=>{
   const g=createEncounter({...defaults,juice:true,armor:2},course({mines:[{id:0,x:0,z:0}]}));
   g.step(neutral);near(g.ship.hp,95);
   for(let i=0;i<120;i++)g.step(forward);near(g.ship.speed,defaults.maxSpeed*2.5);near(g.ship.juiceRemaining,11);
-  g.mines.push({id:1,x:g.ship.x,z:g.ship.z,r:.65});g.step(forward);assert.equal(g.ship.juiceRemaining,15);near(g.ship.speed,defaults.maxSpeed*2.5);
-  for(let i=0;i<450;i++)g.step(forward);assert.equal(g.ship.juiceRemaining,0);near(g.ship.speed,defaults.maxSpeed);
+  g.mines.push({id:1,x:g.ship.x,z:g.ship.z,r:.65});g.step(forward);assert.equal(g.ship.juiceStacks,2);near(g.ship.juiceRemaining,11-1/30);near(g.ship.speed,defaults.maxSpeed*2.5);
+  for(let i=0;i<60;i++)g.step(forward);near(g.ship.speed,defaults.maxSpeed*4);
+  for(let i=0;i<269;i++)g.step(forward);assert.equal(g.ship.juiceStacks,1);near(g.ship.speed,defaults.maxSpeed*2.5);
+  for(let i=0;i<121;i++)g.step(forward);assert.equal(g.ship.juiceStacks,0);assert.equal(g.ship.juiceRemaining,0);near(g.ship.speed,defaults.maxSpeed);
   const blast=createEncounter({...defaults,juice:true},course({mines:[{id:0,x:0,z:-3}]}));
   assert.ok(blast.fire('a','#fff',0,1,'laser'));assert.ok(blast.ship.hp<100);assert.equal(blast.ship.juiceRemaining,0);
   const unboosted=createEncounter(defaults,course({mines:[{id:0,x:0,z:-3}]}));unboosted.fire('a','#fff',0,1,'laser');
@@ -86,11 +88,26 @@ test('both dedicated local developer scenarios equip the new mechanics',()=>{
 
 test('Juice caps every mine blast independently while preserving smaller hits and non-mine damage',()=>{
   const g=createEncounter({...defaults,juice:true},course({mines:[{id:0,x:0,z:0,damage:80},{id:1,x:0,z:1,damage:80}]}));
-  g.step(neutral);near(g.ship.hp,90);assert.equal(g.report().minesDetonated,2);
+  g.step(neutral);near(g.ship.hp,90);assert.equal(g.report().minesDetonated,2);assert.equal(g.ship.juiceStacks,1);
   const small=createEncounter({...defaults,juice:true,armor:2},course({mines:[{id:0,x:0,z:0,damage:10}]}));
   small.step(neutral);near(small.ship.hp,98);
   for(const juice of [false,true]){
     const bomb=createEncounter({...defaults,juice},course({enemies:[{id:0,type:'explosive',x:0,z:0,attributes:{activationRadius:0,blastDamage:40}}]}));
     bomb.step(neutral);near(bomb.ship.hp,60);assert.equal(bomb.ship.juiceRemaining,0);
   }
+});
+
+
+test('Juice stack cap replaces only the oldest timer and does not make chain blasts grant extra stacks',()=>{
+  const g=createEncounter({...defaults,juice:true},course({}));
+  for(let i=0;i<4;i++){
+    g.mines.push({id:i,x:g.ship.x,z:g.ship.z,r:.65});
+    g.step(neutral,1);
+    assert.equal(g.ship.juiceStacks,Math.min(3,i+1));
+  }
+  near(g.ship.juiceRemaining,13);
+  for(let i=0;i<13;i++)g.step(neutral,1);
+  assert.equal(g.ship.juiceStacks,2);
+  g.step(neutral,1);assert.equal(g.ship.juiceStacks,1);
+  g.step(neutral,1);assert.equal(g.ship.juiceStacks,0);
 });

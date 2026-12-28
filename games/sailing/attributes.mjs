@@ -5,10 +5,11 @@ export const isGuided=type=>type==='torpedo'||type==='harpoon-ii';
 
 export const defaults = Object.freeze({
   maxSpeed: 3.5, acceleration: 1.2, neutralBrake: .65, activeBrake: 2, turnSpeed: 70,
-  radius: .9, terrainRadius: .63, maxHp: 100, armor: 0, regeneration: 0, juice: false, sight: 22,
+  radius: .9, terrainRadius: .63, maxHp: 100, armor: 0, regeneration: 0, juice: false, hardHeaded: false, needForSpeed: false, sight: 22,
   minRange: 4, maxRange: 30, minShotSpeed: 4, maxShotSpeed: 5.5, reload: 2, shotDamage: 20,
   mineRadius: .65, mineDamage: 30, mineBlastRadius: 4.5, mineChainRadius: 3, blastDuration: .75,
 });
+export const juiceBoost=Object.freeze({duration:15,maxStacks:3,bonus:1.5});
 export const explosiveDefaults=Object.freeze({
   type:'explosive',radius:.65,maxSpeed:2.6,acceleration:1.5,turnSpeed:100,
   neutralBrake:defaults.neutralBrake,activeBrake:defaults.activeBrake,

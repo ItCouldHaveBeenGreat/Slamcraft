@@ -18,6 +18,7 @@ let activeTorpedoId=null,helmMode='direction';
 let lastDraft='',lastRound,lastLog='';
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const show=(id,on)=>{$(id).hidden=!on;};
+const juiceLabel=ship=>'The Juice is Loose! · ×'+ship.juiceStacks+' · '+(ship.juiceStacks>1?'Next expires: ':'')+Math.ceil(Math.max(0,ship.juiceRemaining-1e-8))+' s';
 const cues=createCueTracker();
 const sound=createSoundPlayer({onChange:({enabled,unlocked})=>{
   const b=$('sound-toggle');b.textContent=enabled?(unlocked?'Sound on':'Enable sound'):'Sound off';b.setAttribute('aria-pressed',String(enabled&&unlocked));
@@ -172,7 +173,7 @@ function render(){
     if(!local||s.round)$('encounter-title').textContent=encounterName(s.encounter)+(s.round?' · Round '+s.round:'');
     show('hull-armor',s.hullArmor>0);$('hull-armor').textContent='Armor: '+s.hullArmor;
     show('hull-regeneration',s.hullRegeneration>0);$('hull-regeneration').textContent='Regeneration: '+s.hullRegeneration+' HP/s';
-    show('juice-display',s.ship.juiceRemaining>0);$('juice-display').textContent='The Juice is Loose! · '+Math.ceil(s.ship.juiceRemaining)+' s';
+    show('juice-display',s.ship.juiceRemaining>0);$('juice-display').textContent=juiceLabel(s.ship);
     $('gold-count').textContent='Gold: '+(s.gold??0);
     show('treasure-count',s.pickupTotal>0);$('treasure-count').textContent='Treasure: '+s.collected+' / '+s.pickupTotal;
     show('treasure-markers',!!s.treasures?.length);$('treasure-markers').textContent=(s.treasures??[]).map(t=>{const {arrow,distance}=compassMarker(s.ship,t);return '◆ '+arrow+' '+distance+' m';}).join(' · ');
@@ -188,7 +189,7 @@ function render(){
     document.documentElement.style.setProperty('--player',me.color);
     $('controller-role').textContent=roleLabel(me.role);
     show('helm-speed',me.role==='helm');if(me.role==='helm')$('helm-speed').textContent=(s.ship.speed*3600/1852).toFixed(1)+' knots';
-    show('juice-helm',me.role==='helm'&&s.ship.juiceRemaining>0);$('juice-helm').textContent='The Juice is Loose! · '+Math.ceil(s.ship.juiceRemaining)+' s';
+    show('juice-helm',me.role==='helm'&&s.ship.juiceRemaining>0);$('juice-helm').textContent=juiceLabel(s.ship);
     show('helm-mode',me.role==='helm');show('helm',me.role==='helm');if(me.role==='helm')$('helm-ship').style.transform='translate(-50%,-50%) rotate('+s.ship.heading+'deg)';show('helm-hint',me.role==='helm');show('gunner',weaponRole(me.role));
     if(s.weapon){
       const w=s.weapon,kind=w.type??'mortar',guided=w.torpedo??w.guided,ready=w.remaining===0&&!w.active,pct=w.reload>0?clamp(1-w.remaining/w.reload,0,1)*100:100;

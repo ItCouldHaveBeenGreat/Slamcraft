@@ -19,7 +19,8 @@ export const scenarios=Object.freeze([
   Object.freeze({id:'dev-bots',name:'Helm — gunner bots',title:'Gunner bot test',role:'helm',description:'Watch three bot gunners defend the ship against approaching enemies.'}),
   Object.freeze({id:'dev-torpedo',name:'Gunner — guided torpedo',title:'Torpedo test',role:'gunner-1',description:'Press Launch, then steer into clustered ships.'}),
   Object.freeze({id:'dev-laser',name:'Gunner — charge laser',title:'Charge laser test',role:'gunner-1',description:'Pull back, charge for up to two seconds, then release through lined-up targets.'}),
-  Object.freeze({id:'dev-juice',name:'Helm — The Juice is Loose',title:'Mine boost and regeneration',role:'helm',description:'Strike mines to activate a 15-second speed boost; test passive hull recovery.'}),
+  Object.freeze({id:'dev-juice',name:'Helm — The Juice is Loose',title:'Mine boost and regeneration',role:'helm',description:'Strike mines for stacking 15-second speed boosts; test passive hull recovery.'}),
+  Object.freeze({id:'dev-ramming',name:'Helm — ramming',title:'Ramming upgrades test',role:'helm',description:'Build speed through spaced mines, then ram stationary ships with Hard Headed and Need for Speed.'}),
   Object.freeze({id:'dev-rapid',name:'Gunner — rapid-fire gun',title:'Rapid-fire test',role:'gunner-1',description:'Point and hold to fire at ships without pulling back.'}),
   Object.freeze({id:'dev-triple-mortar',name:'Gunner — triple mortar',title:'Triple mortar',role:'gunner-1',description:'Fire three closely clustered shells with double reload.'}),
   Object.freeze({id:'dev-mine-mortar',name:'Gunner — Mine Layer',title:'Mine Layer test',role:'gunner-1',description:'Deploy mines in open water or hit ships directly. Mines can damage your own ship.'}),
@@ -51,6 +52,7 @@ const laserCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'lase
  stationary(0,0,-5),stationary(1,0,-10),stationary(2,0,-15),stationary(3,5,-9),
 ],mines:[{id:0,x:0,z:-20}]});
 const juiceCourse=Object.freeze({...gunnerCourse,mines:[{id:0,x:0,z:-6},{id:1,x:0,z:-20},{id:2,x:10,z:-30}]});
+const ramCourse={...gunnerCourse,end:-100,mines:[{id:0,x:0,z:-6},{id:1,x:0,z:-14},{id:2,x:0,z:-22}],enemies:[stationary(0,0,-44),stationary(1,12,-44),stationary(2,-12,-44)]};
 const mortarCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},reefs:[{id:0,x:0,z:-7,r:2,kind:'palm'}],enemies:[
   stationary(0,0,-14),stationary(1,2.7,-14),stationary(2,-2.7,-14),
 ]});
@@ -58,7 +60,7 @@ const towerCourse=Object.freeze({...gunnerCourse,weaponsByRole:{'gunner-1':'mort
 const harpoonCourse={...gunnerCourse,startHp:70,pickups:[{id:0,x:0,z:-9},{id:1,x:8,z:-6,kind:'gold'},{id:2,x:-7,z:-6,kind:'repair'}],enemies:[stationary(0,9,0)]};
 const enclosureCourse={...gunnerCourse,harpoonBots:true,gunnerBots:false,walls:enclosureWalls(0,-10),pickups:[{id:0,x:0,z:-10}]};
 const mineMortarCourse={...gunnerCourse,weaponsByRole:{'gunner-1':'mortar'},enemies:[stationary(0,0,-14),stationary(1,7,-12),stationary(2,-10,-8)]};
-const scenarioCourses={'dev-mine-mortar':mineMortarCourse,'dev-harpoon':harpoonCourse,'dev-harpoon-ii':{...harpoonCourse,weaponsByRole:{harpooner:'harpoon-ii'}},'dev-enclosure':enclosureCourse,'dev-laser':laserCourse,'dev-juice':juiceCourse,'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-triple-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
+const scenarioCourses={'dev-ramming':ramCourse,'dev-mine-mortar':mineMortarCourse,'dev-harpoon':harpoonCourse,'dev-harpoon-ii':{...harpoonCourse,weaponsByRole:{harpooner:'harpoon-ii'}},'dev-enclosure':enclosureCourse,'dev-laser':laserCourse,'dev-juice':juiceCourse,'dev-minefield':minefieldMap,'dev-battle':{...battleMap,pickups:[]},'dev-torpedo':torpedoCourse,'dev-rapid':rapidCourse,'dev-mortar':mortarCourse,'dev-triple-mortar':mortarCourse,'dev-tower':towerCourse,'dev-gunner':gunnerCourse,'dev-mines':mineCourse,'dev-attacker':attackerCourse,'dev-cannon':cannonCourse,'dev-cannon-helm':cannonCourse,'dev-chasers':chaserCourse,'dev-bots':botsCourse};
 // The fixture catalog configures the same authoritative room, not a parallel simulation.
 export function scenarioRoomOptions(mode,scenario){
   const countdownMs=mode==='dev-voyage'?2000:scenario?0:5000;
@@ -71,6 +73,7 @@ export function scenarioRoomOptions(mode,scenario){
   if(!scenario)return {countdownMs};
   const overrides={
     'dev-juice':{juice:true,regeneration:1},
+    'dev-ramming':{juice:true,hardHeaded:true,needForSpeed:true},
     'dev-mine-mortar':{weaponOverrides:{mortar:{mineLayer:true}}},
     'dev-minefield':{sight:14},
     'dev-triple-mortar':{weaponOverrides:{mortar:{salvoCount:3,salvoSpread:.8,reload:7}}},
