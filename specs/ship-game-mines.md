@@ -25,4 +25,4 @@
 
 Final mine density, chain radius, damage and blast tuning; moving mines and future explosion effects. Enemy steering includes live mines in the same local avoidance checks as reefs, but actual contact and hostile projectiles still trigger mines. Mine damage to enemy ships and ship-to-mine interactions follow [explosive attackers](ship-game-explosive-ships.md). Carpenter repair, functional bots and progression remain separate iterations.
 
-- Crew-deployed mines from the [Mine Layer upgrade](ship-game-mine-mortar.md) share these rules with separate per-mine tuning and deployment semantics.
+- Crew-deployed mines from the [Mine Layer upgrade](ship-game-mine-mortar.md) share these rules with separate per-mine tuning and deployment semantics. The Juice is Loose caps each mine blast’s crew damage at 5 HP after its 75% reduction, including chain blasts.

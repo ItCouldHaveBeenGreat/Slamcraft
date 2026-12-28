@@ -31,7 +31,7 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Sea brake | +20% passive and active braking | Yes |
 | Crow's nest | +15% sight radius | Yes |
 | Treasure spotter | Reveal direction and distance to all remaining optional collectibles, even outside sight range | No |
-| The Juice is Loose | Take 75% less mine damage; directly striking a mine grants +150% max speed and acceleration for 15 seconds | No |
+| The Juice is Loose | Take 75% less mine damage (maximum 5 HP per blast); directly striking a mine grants +150% max speed and acceleration for 15 seconds | No |
 | Hull regeneration | +1 shared HP per second | Yes |
 | Reinforced hull | +20 shared maximum HP | Yes |
 | Iron bands | +1 shared flat armor | Yes |
@@ -44,7 +44,7 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Rapid-fire gun | Replace current weapon with rapid-fire gun | Only from starting Mortar |
 | Charge laser | Replace Rapid-fire gun with a piercing hold-to-charge beam | Only from Rapid-fire gun; human only |
 | Heavy mortar | Replace starting Mortar with higher damage (48) and splash radius (2.6) | Only from starting Mortar |
-| Mine Layer | Replace mortar shells with persistent high-damage mines | Mortar or Heavy mortar; human only |
+| Mine Layer | Mortar shells deploy persistent mines; +50% damage, +1 m blast radius, friendly fire (one-time perk) | Mortar or Heavy mortar; human only |
 | Triple salvo | Mortar / Heavy mortar fire three tightly clustered full-damage shells simultaneously; double reload time | No; mortar family only |
 | Incendiary rounds | Damaging hits add one burn stack (1 HP/s per stack) for 10s; refresh duration, cap 20 | No |
 | Heavy ammunition | +15% weapon damage | Yes |
@@ -55,7 +55,7 @@ Use a data-driven catalog with stable card IDs, eligibility predicates, display 
 | Reinforced hull | +20 shared maximum HP | Yes |
 | Iron bands | +1 shared flat armor | Yes |
 
-Proposed weapon-switch semantics: one equipped weapon per gunner in the first version; weapon changes replace it, not add a second control interface. Persistent gunner stat/effect upgrades apply to the equipped weapon even after switching; splash upgrades are dormant on weapons without splash. The starting Mortar branches into Heavy mortar, Rapid-fire gun, Guided torpedo or [Mine Layer](ship-game-mine-mortar.md); Heavy mortar can also upgrade to Mine Layer and Rapid-fire to Charge laser; no downgrade or cross-branch switching. Projectile-speed and splash bonuses are dormant on the laser. Incendiary rounds apply on damaging direct or splash hits to enemies only, not the crew or mines. Each damaging projectile adds one shared burn stack on the enemy (maximum 20), refreshes the ten-second lifetime without resetting the one-second tick cadence, and deals 1 HP per stack per tick (bypassing armor). Stop burn when target dies; pause freezes timers. The stack cap avoids unbounded rapid-fire or salvo stacks. Burn can destroy a target through normal death logic. Triple salvo is a single nonrepeatable card, eligible only while using Mortar, Heavy mortar or Mine Layer; it persists when upgrading within the mortar family and becomes dormant if switching to Rapid-fire gun or Guided torpedo. Its cooldown multiplier combines with Quick reload and other weapon modifiers. Each shell retains existing damage, splash, and on-hit effects. See [salvo behavior](ship-game-special-weapons.md#triple-salvo-upgrade).
+Proposed weapon-switch semantics: one equipped weapon per gunner in the first version; weapon changes replace it, not add a second control interface. Persistent gunner stat/effect upgrades apply to the equipped weapon even after switching; splash upgrades are dormant on weapons without splash. The starting Mortar branches into Heavy mortar, Rapid-fire gun or Guided torpedo; Rapid-fire can upgrade to Charge laser; [Mine Layer](ship-game-mine-mortar.md) is a separate nonrepeatable perk, not a weapon switch. It stacks with Triple salvo in either order, persists on Heavy mortar, and is dormant outside the mortar family; no downgrade or cross-branch switching. Projectile-speed and splash bonuses are dormant on the laser. Incendiary rounds apply on damaging direct or splash hits to enemies only, not the crew or mines. Each damaging projectile adds one shared burn stack on the enemy (maximum 20), refreshes the ten-second lifetime without resetting the one-second tick cadence, and deals 1 HP per stack per tick (bypassing armor). Stop burn when target dies; pause freezes timers. The stack cap avoids unbounded rapid-fire or salvo stacks. Burn can destroy a target through normal death logic. Triple salvo is a single nonrepeatable card, eligible only while using Mortar or Heavy mortar; it persists when upgrading within the mortar family and becomes dormant if switching to Rapid-fire gun or Guided torpedo. Its cooldown multiplier combines with Quick reload and other weapon modifiers. Each shell retains existing damage, splash, and on-hit effects. See [salvo behavior](ship-game-special-weapons.md#triple-salvo-upgrade).
 
 ### Harpooner
 
@@ -67,7 +67,7 @@ See [Harpooner specification](ship-game-harpooner.md). Start with the existing r
 
 ### The Juice is Loose
 
-- Single helm card. All mine blast damage to the crew (including chain reactions) is multiplied by 0.25 after normal falloff and flat armor. Enemy damage and non-mine damage are unchanged. Direct swept hull contact with a live mine starts or refreshes a 15-second boost; shooting a mine or getting caught in its blast alone does not grant a boost.
+- Single helm card. All mine blast damage to the crew (including chain reactions) is multiplied by 0.25 after normal falloff and flat armor, then capped at 5 HP per individual blast. Enemy damage and non-mine damage are unchanged. Direct swept hull contact with a live mine starts or refreshes a 15-second boost; shooting a mine or getting caught in its blast alone does not grant a boost.
 - While boosted, maximum speed and acceleration are 2.5× their upgraded normal values (+150%); existing steering/braking and collisions still apply. No stacking multiplier or instant speed jump; on expiry cap speed at the normal maximum. Only active simulation time counts, and reset transient boost on new encounter. Show remaining boost time on the display and helm phone. Provide static Helm — The Juice is Loose fixture with mines and +1 HP/s regeneration for isolated playtesting.
 
 ### Carpenter (future, not implemented)

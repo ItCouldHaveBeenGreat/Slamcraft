@@ -37,4 +37,4 @@
 
 - Verify authorization, ownership, input expiry, cooldowns, pause/reset, and distinct gunner weapons; verify continuous rapid fire stops on release/expiry, torpedo steering/first hit/time limit/splash, mortar overflight/landing/splash/falloff, direct self-immunity and secondary damage, and unchanged enemy surface-cannon behavior. Developer scenarios use clustered enemy targets, islands/mines where useful, and no destination or time limit. Tune numbers after phone playtesting.
 
-- See [Mine Layer](ship-game-mine-mortar.md) for the mine-deploying mortar branch and its friendly-fire rules.
+- See [Mine Layer](ship-game-mine-mortar.md) for the mine-deploying mortar perk and its friendly-fire rules.
