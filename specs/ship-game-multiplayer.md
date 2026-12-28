@@ -15,7 +15,7 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 
 ## Lobby and lifecycle
 
-- Reuse or adapt the existing lobby, room/session credentials, and WebSocket infrastructure. Open a room from the shared display, selecting Chase (default) or Battle for that room, show a scannable QR invite, and let phone players join with a name and role selection. The shared display and phone controllers join the same session; keep their capabilities distinct.
+- Reuse or adapt the existing lobby, room/session credentials, and WebSocket infrastructure. Open a room from the shared display with no encounter selector; always start the standard Chase → Minefield → Battle voyage, show a scannable QR invite, and let phone players join with a name and role selection. The shared display and phone controllers join the same session; keep their capabilities distinct.
 - Admit one to five human controllers, require a human on the helm to start, allow humans to choose roles when there is more than one player, and fill remaining non-helm roles with simple bots. The roster is one helm, three gunners and one [Harpooner](ship-game-harpooner.md), replacing the inactive Carpenter seat; the five-player cap is unchanged.
 - Any human in the lobby can choose the helm, provided exactly one human occupies it before starting. All human players must mark themselves Ready. When all humans are ready and the crew is valid, the server automatically starts a five-second countdown, then starts the encounter if those conditions still hold. Bots do not require a human ready action. If readiness or valid crew composition is lost during countdown, cancel it and require the start conditions again.
 - Players are locked to their assigned roles throughout each encounter; initially, roles are also fixed between encounters. No human may take over a bot during an active encounter. Do not hard-code away future role changes between encounters.
@@ -26,7 +26,7 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 
 - Reuse the existing [AWS Lightsail deployment](aws-deployment.md), static IP, Caddy HTTPS reverse proxy, Node.js process, same-origin WebSocket transport, site access/session gate, and release pipeline. No additional infrastructure is required for the initial design.
 - Host the phone and display clients under the new game's own path according to the [integration spec](second-browser-game.md). Scope game-specific endpoints, protocols and state so the existing Planet Ball lobby, invites, relay and solo mode continue to work.
-- Preserve authenticated room membership, origin checks, bounded payloads/rates/queues, and explicit hosted asset and API allowlists. Keep game state and any credentials out of public static assets.
+- Preserve authenticated room membership, origin checks, bounded payloads/rates/queues, and explicit hosted asset and API allowlists at both Node and the Caddy HTTPS proxy. Every browser-relative module in the Sailing entry graph must be served through both layers. Verify that graph in CI and fetch the shipped Sailing modules through the authenticated production HTTPS route during release health checks. Keep game state and any credentials out of public static assets.
 - The static frontend must remain repository-relative. Authoritative multiplayer requires the hosted service; standalone play uses the browser-local authority described in [local play](ship-game-local.md).
 
 ## Open decisions
@@ -38,6 +38,7 @@ Use the existing Slamcraft hosted browser platform for the [cooperative sailing 
 ## Acceptance checks
 
 - On the Node edition, connect a shared display and one phone to a room. Verify the display is not counted as a player, the phone occupies the helm, and the game state is owned by the server. Repeat with up to five phones and verify a sixth cannot take a player seat.
+- Verify Host on this display opens the standard Chase lobby without an encounter selector. Module initialization errors show a visible recovery message.
 - Verify a QR invite joins the intended room, any human can claim an available helm, and valid crew plus all human readiness triggers one five-second countdown. Verify a lost readiness/crew condition cancels countdown and role changes or bot takeovers during encounters are rejected.
 - Verify the server rejects commands from another room, unauthenticated clients, or a controller without the assigned role, and rejects a start without a human helm.
 - Verify human colors are distinct and stable on reconnect; test concurrent aim updates and cancellation, room isolation and update rate limits.
