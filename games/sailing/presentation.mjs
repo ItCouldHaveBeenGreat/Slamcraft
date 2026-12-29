@@ -66,3 +66,26 @@ export function redemptionProgress(reward,elapsedMs){
   const spent=fraction===1?reward.spent:Math.floor(reward.spent*fraction/10)*10;
   return {gold:reward.available-spent,rolls:Math.floor(spent/goldValues.roll),done:spent===reward.spent};
 }
+
+// Draft-only formatting. The numbers themselves are projected by the authority.
+const number=value=>Number(value.toFixed(2)).toString();
+const range=(lo,hi,unit)=>number(lo)+(lo===hi?'':'–'+number(hi))+' '+unit;
+export function perkSummary(history=[]){
+  const counts=new Map();
+  for(const name of history)counts.set(name,(counts.get(name)??0)+1);
+  return [...counts].map(([name,count])=>count>1?name+' ×'+count:name);
+}
+export function shipBuildStats(ship){
+  return [['Maximum HP',number(ship.maxHp)],['Armor',number(ship.armor)],['Regeneration',number(ship.regeneration)+' HP/s'],
+    ['Max speed',number(ship.maxSpeed*3600/1852)+' knots'],['Acceleration',number(ship.acceleration)+' m/s²'],
+    ['Turning',number(ship.turnSpeed)+'°/s'],['Passive brake',number(ship.neutralBrake)+' m/s²'],['Active brake',number(ship.activeBrake)+' m/s²'],
+    ['Sight radius',number(ship.sight)+' m']];
+}
+export function weaponBuildStats(w){
+  return [[w.type==='laser'?'Full-charge damage':'Damage',(w.salvoCount>1?w.salvoCount+' × ':'')+number(w.damage)],['Reload',number(w.reload)+' s'],
+    ['Projectile speed',w.type==='laser'?'Instant':range(w.minSpeed,w.maxSpeed,'m/s')],...(w.type==='torpedo'?[['Flight time',number(w.lifetime)+' s']]:[['Range',range(w.minRange,w.maxRange,'m')]]),
+    ...(w.blastRadius!==undefined?[['Blast radius',number(w.blastRadius)+' m']]:[]),
+    ...(w.triggerRadius!==undefined?[['Mine trigger',number(w.triggerRadius)+' m']]:[]),
+    ...(w.chargeTime!==undefined?[['Full charge',number(w.chargeTime)+' s']]:[]),
+    ...(w.retrieveSpeed!==undefined?[['Retrieval',number(w.retrieveSpeed)+' m/s']]:[])];
+}

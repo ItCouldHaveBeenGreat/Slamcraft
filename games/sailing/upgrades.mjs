@@ -1,4 +1,4 @@
-import {defaults,isMortar} from './attributes.mjs';
+import {defaults,isMortar,weaponProfile} from './attributes.mjs';
 import {defaultWeapon,weaponRole} from './crew.mjs';
 
 const card=(id,name,description,effect,eligible=()=>true)=>({id,name,description,effect,eligible});
@@ -68,4 +68,22 @@ export function runConfig(seats,players){
     config.weaponModifiers[id]={...seat.mods,burn:seat.burn,salvo:seat.salvo,mineLayer:seat.mineLayer};
   }
   return config;
+}
+
+
+// Project the persistent build using exactly the same configuration as the next round.
+// Select only public stats; transient encounter effects and draft offers are not included.
+export function buildSummary(seats,players){
+  const cfg=runConfig(seats,players);
+  const ship=Object.fromEntries(['maxHp','armor','regeneration','maxSpeed','acceleration','turnSpeed','neutralBrake','activeBrake','sight'].map(key=>[key,cfg[key]]));
+  const durabilityNames=new Set(durabilityCards.map(card=>card.name));
+  const shipPerks=Object.values(seats).flatMap(seat=>seat.role==='helm'?[...seat.history]:seat.history.filter(name=>durabilityNames.has(name)));
+  const weapons=Object.values(seats).filter(seat=>weaponRole(seat.role)).map(seat=>{
+    const owner=players.find(p=>p.role===seat.role)?.id??'bot:'+seat.role;
+    const w=weaponProfile(seat.weapon,cfg,owner);
+    return {role:seat.role,type:seat.weapon,name:w.name,damage:w.shotDamage,reload:w.reload,minSpeed:w.minShotSpeed,maxSpeed:w.maxShotSpeed,
+      minRange:w.minRange,maxRange:w.maxRange,salvoCount:w.salvoCount??1,blastRadius:w.blastRadius,triggerRadius:w.triggerRadius,
+      chargeTime:w.chargeTime,lifetime:w.lifetime,retrieveSpeed:w.retrieveSpeed,burn:!!w.burn,mineLayer:!!w.mineLayer};
+  });
+  return {ship,shipPerks,weapons};
 }

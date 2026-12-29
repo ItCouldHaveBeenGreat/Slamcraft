@@ -68,3 +68,26 @@ test('legacy solo encounter fragment now opens standard Chase',async t=>{
   assert.equal(get('lobby').hidden,false);assert.match(get('lobby-encounter').textContent,/^Chase/);
   assert.equal(globalThis.location.hash,'#solo');
 });
+
+test('gunner developer draft renders the actual current build alongside active upgrade choices',async t=>{
+  const {get,intervals}=await boot(t,{hosted:false,fragment:'#dev-upgrades-gunner',name:'draft-build'});
+  // Wait for the optional preview import (unavailable in this DOM-only fixture).
+  await import('../games/sailing/view.mjs').catch(()=>{});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(get('upgrade-panel').hidden,false);
+  assert.equal(get('upgrade-personal').hidden,false);
+  assert.equal(get('upgrade-weapon-name').textContent,'Mortar');
+  assert.equal(get('upgrade-hull').children.length,9);
+  assert.equal(get('upgrade-weapon-stats').children.length,5);
+  assert.equal(get('upgrade-choices').children.length,3);
+  assert.equal(get('upgrade-crew').children.length,5);
+  assert.equal(get('upgrade-personal-perks').children[0].textContent,'No upgrades yet');
+  const first=get('upgrade-choices').children[0],name=first.children[0].textContent;
+  first.onclick();
+  // The local transport broadcasts every other tick.
+  intervals.at(-1)();intervals.at(-1)();
+  assert.equal(get('upgrade-personal-perks').children[0].textContent,name);
+  assert.match(get('upgrade-status').textContent,/2 roll/);
+  assert.equal(get('upgrade-choices').children.length,3);
+  assert.equal(get('upgrade-ship-preview').hidden,true);
+});

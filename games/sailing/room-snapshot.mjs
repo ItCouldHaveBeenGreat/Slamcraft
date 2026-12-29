@@ -2,7 +2,7 @@ import {roles,weaponRole} from './crew.mjs';
 import {weaponType,laserCharge} from './crew-controls.mjs';
 import {weaponProfile,isHarpoon,isMortar} from './attributes.mjs';
 import {shotParameters,mortarSalvo} from './ballistics.mjs';
-import {sharedHull} from './upgrades.mjs';
+import {sharedHull,buildSummary} from './upgrades.mjs';
 
 // Convert private simulation state to the role-specific wire representation.
 // Strip private shot controls and room keys; filter world objects by sight.
@@ -29,7 +29,7 @@ export function snapshot(room, member, now, {progression,sinkingMs,celebrationMs
   const reward=room.rewards?.[role];
   if(room.seats){state.round=room.round;state.upgrades=Object.values(room.seats).map(({role,history,bot})=>({role,history,bot,gold:wallet(role),remaining:room.drafts?.[role]?.remaining??0}));}
   if(room.phase==='debrief'){state.reward=reward;state.redemptionElapsed=Math.max(0,debriefMs-state.remaining);}
-  if(room.drafts){state.reward=reward;state.nextHull=sharedHull(room.seats);if(member!==room.display)state.draft=room.drafts[member.role];}
+  if(room.drafts){state.reward=reward;state.nextHull=sharedHull(room.seats);state.nextBuild=buildSummary(room.seats,room.players);if(member!==room.display)state.draft=room.drafts[member.role];}
   if(g) {
     state.ship={...g.ship};state.hullArmor=g.config.armor;state.hullRegeneration=g.config.regeneration??0;state.elapsed=g.time;state.goal=g.goal;state.objective=g.objective;state.pursuit=g.pursuit;state.collected=g.collected;state.pickupTotal=g.collected+g.pickups.filter(p=>p.kind==='upgrade').length;state.gold=room.phase==='celebrating'&&reward?reward.available:wallet(role);
     if(g.config.treasureSpotter)state.treasures=g.pickups.map(({id,x,z})=>({id,x,z}));

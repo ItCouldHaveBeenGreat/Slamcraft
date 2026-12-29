@@ -93,7 +93,27 @@
   </section>
   <section id="success-phone" class="transition-phone" hidden><h2 id="success-phone-title" role="status"></h2></section>
   <section id="sinking-phone" hidden><h2 role="status">Ship sinking…</h2><p>All hands, abandon ship!</p></section>
-  <section id="upgrade-panel" class="panel" hidden><h1 id="upgrade-title">Encounter complete</h1><p id="upgrade-reward"></p><p id="upgrade-gold" class="log-compact"></p><p id="upgrade-hull" class="log-compact"></p><h2 id="upgrade-status"></h2><div id="upgrade-choices"></div><p id="upgrade-last-report" class="log-compact"></p><h3>Crew upgrades</h3><div id="upgrade-crew"></div></section>
+  <section id="upgrade-panel" class="panel" hidden>
+    <h1 id="upgrade-title">Upgrade your ship</h1>
+    <p id="upgrade-last-report" class="log-compact"></p>
+    <p id="upgrade-reward"></p><p id="upgrade-gold" class="log-compact"></p>
+    <div class="upgrade-layout">
+      <div class="upgrade-choice-pane">
+        <h2 id="upgrade-status"></h2><div id="upgrade-choices"></div>
+        <section id="upgrade-personal" class="build-card" hidden>
+          <h3>Your loadout</h3><h4 id="upgrade-weapon-name" hidden></h4><dl id="upgrade-weapon-stats" class="build-stats" hidden></dl>
+          <h4>Your acquired upgrades</h4><ul id="upgrade-personal-perks" class="perk-list"></ul>
+        </section>
+      </div>
+      <section class="build-card upgrade-ship-pane" aria-labelledby="upgrade-ship-title">
+        <h2 id="upgrade-ship-title">Ship build</h2><p class="build-caption">Next encounter</p>
+        <div id="upgrade-ship-preview" aria-hidden="true" hidden></div>
+        <dl id="upgrade-hull" class="build-stats"></dl>
+        <h3>Ship perks</h3><ul id="upgrade-ship-perks" class="perk-list"></ul>
+      </section>
+      <section class="upgrade-crew-pane"><h3>Crew upgrades</h3><div id="upgrade-crew"></div></section>
+    </div>
+  </section>
   <section id="log-panel" class="panel voyage-card" hidden>
     <p id="log-kicker" class="voyage-kicker"></p><h1 id="log-title"></h1><p id="log-subtitle" class="voyage-subtitle"></p>
     <div id="log-advance" class="log-advance" hidden>

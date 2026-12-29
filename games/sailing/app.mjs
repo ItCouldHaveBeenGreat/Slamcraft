@@ -2,7 +2,7 @@ import {isMortar} from './attributes.mjs';
 import {roles,roleLabel,weaponRole} from './crew.mjs';
 import {clamp} from './geometry.mjs';
 import { createLocalSession, scenarios } from './local-session.mjs';
-import { crewRecap, compassMarker, redemptionProgress } from './presentation.mjs';
+import { crewRecap, compassMarker, redemptionProgress, perkSummary, shipBuildStats, weaponBuildStats } from './presentation.mjs';
 import { createCueTracker, createSoundPlayer, soundtrackForState } from './audio.mjs';
 import { createHelmLever, directionStickPoint } from './helm-input.mjs';
 const $=id=>document.getElementById(id);
@@ -15,6 +15,7 @@ const saved=()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)||'null
 let session=saved(),ws,state,view,viewLoading=false,retry=0,stopped=false,activePointer=null,activeMode=null;
 const helmLever=createHelmLever(),torpedoLever=createHelmLever();
 let activeTorpedoId=null,helmMode='direction';
+let shipPreview,previewLoading=false,lastBuild='';
 let lastDraft='',lastRound,lastLog='',redemptionFrame=0;
 let aim={angle:0,power:0,dx:0,dy:0},lastRoster='',lastOptions='',lastCards='',errorTimer;
 const show=(id,on)=>{$(id).hidden=!on;};
@@ -123,6 +124,53 @@ function renderLog(s){
     v.textContent=value;l.textContent=label;card.append(person,v,l);return card;
   }));
 }
+function statGrid(id,rows){
+  $(id).replaceChildren(...rows.map(([label,value])=>{
+    const row=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');
+    dt.textContent=label;dd.textContent=value;row.append(dt,dd);return row;
+  }));
+}
+function perkList(id,history){
+  const perks=perkSummary(history);
+  $(id).replaceChildren(...(perks.length?perks:['No upgrades yet']).map(name=>{
+    const li=document.createElement('li');li.textContent=name;if(!perks.length)li.className='empty';return li;
+  }));
+}
+function updateShipPreview(active){
+  if(shipPreview){shipPreview.setActive(active);return;}
+  if(!active||previewLoading)return;
+  previewLoading=true;
+  import('./view.mjs').then(m=>{
+    if(state?.phase!=='upgrading'){previewLoading=false;return;}
+    show('upgrade-ship-preview',true);
+    shipPreview=m.createShipPreview($('upgrade-ship-preview'));
+    shipPreview.setActive(true);
+  }).catch(()=>show('upgrade-ship-preview',false)); // Decorative; never block choosing cards.
+}
+function renderBuild(s,me){
+  const build=s.nextBuild;
+  if(!build)return;
+  const key=JSON.stringify([build,s.upgrades,me?.role]);
+  if(key===lastBuild)return;
+  lastBuild=key;
+  statGrid('upgrade-hull',shipBuildStats(build.ship));
+  perkList('upgrade-ship-perks',build.shipPerks);
+  const personal=s.upgrades.find(u=>u.role===me?.role),weapon=build.weapons.find(w=>w.role===me?.role);
+  show('upgrade-personal',!!personal);show('upgrade-weapon-name',!!weapon);show('upgrade-weapon-stats',!!weapon);
+  if(personal)perkList('upgrade-personal-perks',personal.history);
+  if(weapon){
+    $('upgrade-weapon-name').textContent=weapon.name+(weapon.mineLayer?' · Mine Layer':'');
+    statGrid('upgrade-weapon-stats',weaponBuildStats(weapon));
+  }
+  $('upgrade-crew').replaceChildren(...s.upgrades.map(u=>{
+    const row=document.createElement('div'),heading=document.createElement('strong'),detail=document.createElement('small'),perks=document.createElement('span');
+    const w=build.weapons.find(w=>w.role===u.role);
+    heading.textContent=roleLabel(u.role)+(u.bot?' (bot)':'')+(u.role===me?.role?' · You':'')+' · '+u.remaining+' left';
+    detail.textContent=w?w.name+(w.mineLayer?' · Mine Layer':'')+' · '+weaponBuildStats(w).slice(0,2).map(([label,value])=>label.toLowerCase()+' '+value).join(' · '):'Ship handling';
+    perks.textContent=perkSummary(u.history).join(' · ')||'No upgrades yet';
+    row.append(heading,detail,perks);return row;
+  }));
+}
 function render(){
   const s=state,display=s.you==='display',local=!!localMode,shared=display||local,me=s.players.find(p=>p.id===s.you),lobby=s.phase==='lobby',finished=['won','failed','victory'].includes(s.phase);
   const sinking=s.phase==='sinking',success=['celebrating','triumph'].includes(s.phase),drafting=s.phase==='upgrading',intro=s.phase==='countdown'||s.phase==='next',logging=!!s.report&&(s.phase==='debrief'||finished),intermission=drafting||logging;
@@ -130,7 +178,7 @@ function render(){
   show('sound-toggle',shared);sound.setMusic(soundtrackForState(shared,s.phase,s.encounter));if(shared)for(const cue of cues.update(s))sound.play(cue);
   show('start',false);show('lobby',lobby);show('display',hasWorld);show('controller',!display&&!lobby&&!finished&&!intermission&&!sinking&&!success&&!intro);
   show('sinking-phone',sinking&&!display);show('sinking-banner',sinking&&shared);show('success-phone',success&&!display);
-  show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);show('intro-panel',intro&&!display);show('log-panel',logging);
+  show('result',!logging&&(finished||(s.phase==='paused'&&shared)));show('upgrade-panel',drafting);updateShipPreview(drafting);show('intro-panel',intro&&!display);show('log-panel',logging);
   document.body.classList.toggle('local-playing',local&&hasWorld);
   show('world-intro',hasWorld&&(intro||go));show('world-success',hasWorld&&success);
   if((intermission||intro||sinking||success)&&(activePointer!==null||helmLever.command()||torpedoLever.command()))release(false);
@@ -153,20 +201,19 @@ function render(){
     $('upgrade-title').textContent='Upgrade your ship';
     $('upgrade-last-report').textContent=s.report?'Round '+s.report.round+' complete':'';
     $('upgrade-reward').textContent=s.reward.spent+' gold redeemed · '+s.reward.total+' upgrade roll'+(s.reward.total===1?'':'s');
-    $('upgrade-hull').textContent='Next encounter · '+s.nextHull.maxHp+' maximum HP · '+s.nextHull.armor+' armor'+(s.nextHull.regeneration?' · '+s.nextHull.regeneration+' HP/s regeneration':'');
     $('upgrade-gold').textContent='Gold carried forward: '+(s.gold??0);
     $('upgrade-status').textContent=s.draft?.remaining?'Choose one · '+s.draft.remaining+' roll(s) left':'Waiting for crew';
-    const key=JSON.stringify([s.phase,s.draft,s.upgrades]);
+    const key=JSON.stringify([s.phase,s.draft]);
     if(key!==lastDraft){
       lastDraft=key;
       $('upgrade-choices').replaceChildren(...(s.draft?.options??[]).map(c=>{
         const b=document.createElement('button'),title=document.createElement('strong'),desc=document.createElement('small');title.textContent=c.name;desc.textContent=c.description;b.append(title,desc);b.onclick=()=>{send('upgrade',{cardId:c.id,rollId:s.draft.rollId});for(const choice of $('upgrade-choices').children)choice.disabled=true;};return b;
       }));
-      $('upgrade-crew').replaceChildren(...s.upgrades.map(u=>{const line=document.createElement('div');line.textContent=roleLabel(u.role)+(u.bot?' (bot)':'')+' · '+u.remaining+' left — '+(u.history.join(', ')||'No upgrades yet');return line;}));
     }
+    renderBuild(s,me);
     return;
   }
-  if(s.round!==lastRound){lastRound=s.round;release(false);lastDraft='';}
+  if(s.round!==lastRound){lastRound=s.round;release(false);lastDraft='';lastBuild='';}
 
   if(lobby){
     roster(s);$('lobby-encounter').textContent=encounterName(s.encounter)+(s.encounter==='battle'?' · Defeat the boss':' · Reach the destination');show('invite',display);show('player-lobby',!display);show('role-choice',!local);

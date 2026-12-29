@@ -74,7 +74,7 @@ export function createView(container){
   }
   function frame(t){
     requestAnimationFrame(frame);
-    if(!state)return;
+    if(!state||!container.clientWidth||!container.clientHeight)return;
     const s=state.ship;
     if(!current)current={...s};
     const alpha=state.phase==='playing'?.22:1;
@@ -266,4 +266,42 @@ export function createView(container){
   }
   requestAnimationFrame(frame);
   return {update};
+}
+
+
+// Cosmetic turntable: reuse the actual crew mesh, not a second interpretation of it.
+// Keep one lightweight scene per client; animate only while the draft is visible.
+export function createShipPreview(container){
+  const scene=new THREE.Scene(),camera=new THREE.OrthographicCamera(-2,2,2,-2,.1,40);
+  const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.outputColorSpace=THREE.SRGBColorSpace;
+  container.append(renderer.domElement);
+  camera.position.set(4,3.5,5);camera.lookAt(0,.9,0);
+  scene.add(new THREE.HemisphereLight(0xfff2d7,0x578194,2.2));
+  const sun=new THREE.DirectionalLight(0xffefd8,2.5);sun.position.set(-4,6,3);scene.add(sun);
+  const ship=makeShip();ship.rotation.y=.4;scene.add(ship);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  let active=false,frameId=null,last=null;
+  function draw(){renderer.render(scene,camera);}
+  function resize(){
+    if(!active)return;
+    const width=container.clientWidth,height=container.clientHeight;
+    if(!width||!height)return;
+    const aspect=width/height,half=Math.max(1.45,1.45/aspect);
+    camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();
+    renderer.setSize(width,height,false);draw();
+  }
+  function frame(now){
+    frameId=null;if(!active||reduced.matches)return;
+    if(last!==null)ship.rotation.y+=Math.min(.1,(now-last)/1000)*Math.PI/9;
+    last=now;draw();frameId=requestAnimationFrame(frame);
+  }
+  function syncMotion(){
+    if(frameId!==null)cancelAnimationFrame(frameId);
+    frameId=null;last=null;
+    if(active){resize();if(!reduced.matches)frameId=requestAnimationFrame(frame);}
+  }
+  new ResizeObserver(resize).observe(container);
+  reduced.addEventListener('change',syncMotion);
+  return {setActive(value){if(active===value)return;active=value;syncMotion();}};
 }
